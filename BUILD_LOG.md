@@ -177,3 +177,9 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - M1 supports package-level accept-exceptions and reject-package decisions. Field-level corrections, rescan, reviewer claims, and adjudication remain M4 scope.
 - Added a local graph-build registry. New executions pin graph version, graph artifact digest, LangGraph version, and state-schema version. A worker quarantines an unavailable build as `BLOCKED_VERSION_SKEW` rather than running a parked thread against changed code.
 - Production worker invokes and direct fixture graph invokes now request synchronous LangGraph durability, so a completed graph step is checkpointed before the next step proceeds.
+
+## 2026-11-05 — M2 saved parse structural contract
+
+- Hardened the saved-JSON parser boundary to require artifact and source identifiers, a 64-character hexadecimal source digest, unique positive page numbers, finite positive page dimensions, image-pixel coordinates, and right-angle rotations.
+- Required unique element IDs, existing page references, finite page-bounded boxes, and recognized text, signature, and table shapes. Table rows and cells require text, identifiers and page-bounded boxes; duplicate JSON keys and cell IDs are rejected.
+- This validates the declared parse structure, not the authenticity of the original document digest, OCR geometry, rendering transforms, or a live parser. The uploaded JSON artifact's own identity remains separate from the source document identity declared inside it.
