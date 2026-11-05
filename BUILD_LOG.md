@@ -154,6 +154,11 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - A crash after ledger completion but before checkpoint recovery reuses the stored update rather than repeating fixture work. A later fencing generation may adopt an unfinished reservation only because the current fixture adapter is deterministic and local.
 - This is not an exactly-once guarantee for future external model calls. Provider-backed operations require idempotency support or an explicit unknown-result reconciliation state before reservation adoption is allowed.
 
+## 2026-11-04 — Application completion plan
+
+- Consolidated documentation discovery into `docs/application-completion-plan.md`. Completion is a production-capable sector-neutral runtime and governed Trade Finance proving path, with an extension contract rather than prebuilt schemas for every sector.
+- The enforced order is M0 acceptance/CI, reusable elements/parser, packet workflow, calibrated evaluation/model routing, secure review/learning ingestion, then promotion/operations/deployment.
+
 ## 2026-11-04 — Durable review parking and resume
 
 - Added the M1/M0 review-gate foundation required by the Implementation Blueprint §2.3: a stable review case is prepared idempotently before a pure LangGraph interrupt node. The worker releases its lease on park.
