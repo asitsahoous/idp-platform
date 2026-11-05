@@ -53,6 +53,12 @@ class ReviewCaseUnavailable(ValueError):
     """A review case is unavailable for a new decision."""
 
 
+@dataclass(frozen=True, slots=True)
+class AttemptReservation:
+    attempt_id: UUID
+    completed_result: dict[str, Any] | None
+
+
 class ExecutionRepository:
     def __init__(self, pool: ConnectionPool):
         self.pool = pool
@@ -521,6 +527,72 @@ class ExecutionRepository:
                     (status, current_node, run_id),
                 )
             return True
+
+    def reserve_execution_attempt(self, run_id: UUID, token: UUID, generation: int,
+                                  operation_key: str, request_digest: str) -> AttemptReservation:
+        """Reserve a deterministic graph operation or return its persisted update."""
+        attempt_id = uuid5(NAMESPACE_URL, f"idp://package/{run_id}/attempt/{operation_key}")
+        with self.pool.connection() as conn, conn.transaction():
+            lease = conn.execute(
+                "SELECT 1 FROM execution_leases WHERE run_id=%s AND fencing_token=%s "
+                "AND generation=%s AND expires_at > clock_timestamp() FOR UPDATE",
+                (run_id, token, generation),
+            ).fetchone()
+            if lease is None:
+                raise ReviewCaseUnavailable("Worker lost its execution lease")
+            current = conn.execute(
+                "SELECT attempt_id,request_digest,status,result FROM execution_attempts "
+                "WHERE run_id=%s AND operation_key=%s FOR UPDATE", (run_id, operation_key)
+            ).fetchone()
+            if current is None:
+                conn.execute(
+                    "INSERT INTO execution_attempts(attempt_id,run_id,operation_key,request_digest,status,owner_token,owner_generation) "
+                    "VALUES (%s,%s,%s,%s,'RESERVED',%s,%s)",
+                    (attempt_id, run_id, operation_key, request_digest, token, generation),
+                )
+                return AttemptReservation(attempt_id, None)
+            if current["request_digest"] != request_digest:
+                raise IdempotencyConflict("Attempt operation key was reused with different input")
+            if current["status"] == "COMPLETED":
+                return AttemptReservation(current["attempt_id"], current["result"])
+            conn.execute(
+                "UPDATE execution_attempts SET owner_token=%s,owner_generation=%s,updated_at=now() WHERE attempt_id=%s",
+                (token, generation, current["attempt_id"]),
+            )
+            return AttemptReservation(current["attempt_id"], None)
+
+    def complete_execution_attempt(self, run_id: UUID, token: UUID, generation: int,
+                                   attempt_id: UUID, request_digest: str, result: dict[str, Any]) -> dict[str, Any]:
+        """Store one node update and its audit event under the current lease fence."""
+        with self.pool.connection() as conn, conn.transaction():
+            lease = conn.execute(
+                "SELECT 1 FROM execution_leases WHERE run_id=%s AND fencing_token=%s "
+                "AND generation=%s AND expires_at > clock_timestamp() FOR UPDATE",
+                (run_id, token, generation),
+            ).fetchone()
+            if lease is None:
+                raise ReviewCaseUnavailable("Worker lost its execution lease")
+            attempt = conn.execute(
+                "SELECT operation_key,request_digest,status,owner_token,owner_generation,result "
+                "FROM execution_attempts WHERE attempt_id=%s AND run_id=%s FOR UPDATE", (attempt_id, run_id)
+            ).fetchone()
+            if attempt is None or attempt["request_digest"] != request_digest:
+                raise IdempotencyConflict("Attempt completion does not match its reservation")
+            if attempt["status"] == "COMPLETED":
+                if attempt["result"] != result:
+                    raise IdempotencyConflict("Attempt was already completed with a different result")
+                return attempt["result"]
+            if attempt["owner_token"] != token or attempt["owner_generation"] != generation:
+                raise ReviewCaseUnavailable("Attempt reservation belongs to a newer worker")
+            conn.execute(
+                "UPDATE execution_attempts SET status='COMPLETED',result=%s,completed_at=now(),updated_at=now() WHERE attempt_id=%s",
+                (Jsonb(result), attempt_id),
+            )
+            conn.execute(
+                "INSERT INTO execution_events(run_id,event_type,payload) VALUES (%s,%s,%s)",
+                (run_id, "EXECUTION_ATTEMPT_COMPLETED", Jsonb({"attempt_id": str(attempt_id), "operation_key": attempt["operation_key"]})),
+            )
+            return result
 
     def release_execution_lease(self, run_id: UUID, token: UUID, generation: int) -> bool:
         """Release a parked run so a later resume worker may acquire it."""

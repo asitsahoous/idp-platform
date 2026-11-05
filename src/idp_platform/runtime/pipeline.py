@@ -24,6 +24,9 @@ class DomainHarness(Protocol):
     def apply_rules(self, extraction: dict[str, Any], attempts: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
 
 
+AttemptExecutor = Callable[[str, dict[str, Any], Callable[[], dict[str, Any]]], dict[str, Any]]
+
+
 class PipelineState(TypedDict, total=False):
     """Durable graph state with explicit overwrite-only channel semantics.
 
@@ -186,6 +189,7 @@ def build_package_graph(
     domain_harness: DomainHarness,
     checkpointer: Any = None,
     prepare_review_case: Callable[[str, list[str]], str] | None = None,
+    execute_attempt: AttemptExecutor | None = None,
 ):
     """Build a bounded graph with an optional durable review interrupt.
 
@@ -195,12 +199,20 @@ def build_package_graph(
     """
 
     def extract(state: PipelineState) -> dict[str, Any]:
-        return {
-            "extraction": domain_harness.extract(state["parse_artifact"]),
-            "attempts": domain_harness.initial_attempts(state["parse_artifact"]),
-            "retry_count": 0,
-            "execution_status": ExecutionStatus.RUNNING,
-        }
+        def compute() -> dict[str, Any]:
+            return {
+                "extraction": domain_harness.extract(state["parse_artifact"]),
+                "attempts": domain_harness.initial_attempts(state["parse_artifact"]),
+                "retry_count": 0,
+                "execution_status": ExecutionStatus.RUNNING,
+            }
+        if execute_attempt is None:
+            return compute()
+        return execute_attempt(
+            "extract:1",
+            {"source_artifact_sha256": state["source_artifact_sha256"], "type_snapshot": state["type_snapshot"]},
+            compute,
+        )
 
     def validate(state: PipelineState) -> dict[str, Any]:
         return {"validation_errors": _validate_values(state)}
@@ -217,15 +229,22 @@ def build_package_graph(
 
     def retry(state: PipelineState) -> dict[str, Any]:
         field_id = state["retry_fields"][0]
-        updated = domain_harness.retry(
-            state["parse_artifact"], state["extraction"], field_id
+        operation_key = f"retry:{field_id}:{state['retry_count'] + 2}"
+        def compute() -> dict[str, Any]:
+            updated = domain_harness.retry(state["parse_artifact"], state["extraction"], field_id)
+            new_attempt = domain_harness.retry_attempt(updated, field_id)
+            return {
+                "extraction": updated,
+                "attempts": [*state["attempts"], new_attempt],
+                "retry_count": state["retry_count"] + 1,
+            }
+        if execute_attempt is None:
+            return compute()
+        return execute_attempt(
+            operation_key,
+            {"field_id": field_id, "retry_count": state["retry_count"], "extraction": state["extraction"]},
+            compute,
         )
-        new_attempt = domain_harness.retry_attempt(updated, field_id)
-        return {
-            "extraction": updated,
-            "attempts": [*state["attempts"], new_attempt],
-            "retry_count": state["retry_count"] + 1,
-        }
 
     def rules(state: PipelineState) -> dict[str, Any]:
         return {

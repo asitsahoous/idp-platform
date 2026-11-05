@@ -148,6 +148,12 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Added generic evidence checks for source element identity, matching page, declared coordinate system, page-bounded box, box overlap, and source quote presence. The fixture score's separate element-ID metric remains intentionally narrower than this runtime gate.
 - These checks establish the baseline contract for a future parser adapter; they do not yet validate OCR glyph geometry, layout transforms, or source-document rendering.
 
+## 2026-11-04 — Durable fixture attempt ledger
+
+- Added a fenced, idempotent ledger for logical graph operations. Each extraction or retry reserves a stable operation key, then persists the complete node update before the graph checkpoint advances.
+- A crash after ledger completion but before checkpoint recovery reuses the stored update rather than repeating fixture work. A later fencing generation may adopt an unfinished reservation only because the current fixture adapter is deterministic and local.
+- This is not an exactly-once guarantee for future external model calls. Provider-backed operations require idempotency support or an explicit unknown-result reconciliation state before reservation adoption is allowed.
+
 ## 2026-11-04 — Durable review parking and resume
 
 - Added the M1/M0 review-gate foundation required by the Implementation Blueprint §2.3: a stable review case is prepared idempotently before a pure LangGraph interrupt node. The worker releases its lease on park.

@@ -276,6 +276,39 @@ class LocalWorker:
                 )
             )
 
+        def execute_attempt(
+            operation_key: str, attempt_input: dict[str, Any], compute: Any
+        ) -> dict[str, Any]:
+            request_digest = hashlib.sha256(
+                json.dumps(
+                    {
+                        "execution_context": context,
+                        "operation_key": operation_key,
+                        "input": attempt_input,
+                    },
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    default=str,
+                ).encode("utf-8")
+            ).hexdigest()
+            reservation = repository.reserve_execution_attempt(
+                run_id, lease["fencing_token"], lease["generation"], operation_key, request_digest
+            )
+            if reservation.completed_result is not None:
+                return reservation.completed_result
+            # Automatic reservation adoption is limited to this deterministic
+            # fixture adapter. External providers need explicit unknown-result
+            # reconciliation or provider-supported idempotency before reuse.
+            result = compute()
+            return repository.complete_execution_attempt(
+                run_id,
+                lease["fencing_token"],
+                lease["generation"],
+                reservation.attempt_id,
+                request_digest,
+                result,
+            )
+
         with open_checkpointer(
             self.settings.database_url,
             run_id=run_id,
@@ -286,6 +319,7 @@ class LocalWorker:
                 BillOfLadingFixtureHarness(),
                 checkpointer,
                 prepare_review_case=prepare_review_case,
+                execute_attempt=execute_attempt,
             )
             config = {"configurable": {"thread_id": str(run_id)}}
             checkpoint = checkpointer.get_tuple(config)

@@ -32,8 +32,10 @@ def current_graph_build() -> GraphBuild:
     source_root = runtime_root.parent
     digest_inputs = (
         runtime_root / "pipeline.py",
+        runtime_root / "worker.py",
         source_root / "contracts" / "base.py",
         source_root / "contracts" / "review.py",
+        source_root / "fixtures" / "trade_finance" / "bill_of_lading.py",
     )
     graph_source = b"".join(
         path.relative_to(source_root).as_posix().encode("utf-8") + b"\0" + path.read_bytes() + b"\0"
