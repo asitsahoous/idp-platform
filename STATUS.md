@@ -4,8 +4,8 @@
 
 - M0 worker durability acceptance and the M3 packet persistence foundation are implemented in this worktree. The latest logged M0/M3 validation is a nine-test run against an isolated PostgreSQL database; see `BUILD_LOG.md` for scope and remaining milestone boundaries.
 - Phase 1 governance closure is documented: Git mutations require explicit, operation-specific user approval, and model routing follows the Sol/Terra/Luna policy in `docs/model-reasoning-allocation.md`.
-- Local PostgreSQL and artifact backup/restore procedures are documented in `docs/local-backup-restore.md`. The helper's five focused safety tests, source compilation, and whitespace validation passed. Those tests did not perform a live database restore or touch user data.
-- Current phase 1 changes remain local and uncommitted. No commit, push, or merge was performed.
+- Local PostgreSQL and artifact backup/restore procedures are documented in `docs/local-backup-restore.md`. The final focused suite passed 14 tests, along with source compilation and whitespace validation. Those checks did not perform a live database restore or touch user data.
+- Phase-1 safeguards were committed locally as `c4bbdb0`; the commit was not pushed. No live user-data restore was performed.
 
 ## Next validation boundary
 
