@@ -106,6 +106,17 @@ app = FastAPI(
 )
 
 
+@app.middleware("http")
+async def request_correlation(request: Request, call_next):
+    """Attach a bounded correlation ID without trusting arbitrary headers."""
+    supplied = request.headers.get("X-Request-ID", "").strip()
+    request_id = supplied if 1 <= len(supplied) <= 128 else str(uuid4())
+    request.state.request_id = request_id
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
 def _tenant(tenant_id: str) -> str:
     value = tenant_id.strip()
     if not value or len(value) > 120:
@@ -113,8 +124,15 @@ def _tenant(tenant_id: str) -> str:
     return value
 
 
-@app.get("/health")
-def health(request: Request) -> dict[str, str]:
+@app.get("/healthz")
+def liveness(request: Request) -> dict[str, str]:
+    """Process liveness probe; it intentionally does not require dependencies."""
+    return {"status": "ok", "environment": request.app.state.settings.env}
+
+
+@app.get("/readyz")
+def readiness(request: Request) -> dict[str, str]:
+    """Dependency readiness probe for local process supervision."""
     try:
         with request.app.state.pool.connection() as conn:
             conn.execute("SELECT 1").fetchone()
@@ -122,6 +140,12 @@ def health(request: Request) -> dict[str, str]:
         logger.exception("Database health check failed")
         raise HTTPException(503, "Database unavailable") from exc
     return {"status": "ok", "database": "ok", "environment": request.app.state.settings.env}
+
+
+@app.get("/health")
+def health(request: Request) -> dict[str, str]:
+    """Backward-compatible alias for the dependency readiness probe."""
+    return readiness(request)
 
 
 @app.post("/v1/packages", status_code=202)
