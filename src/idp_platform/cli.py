@@ -15,7 +15,7 @@ from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
 from idp_platform.storage.database import apply_migrations
 from idp_platform.runtime.checkpointer import open_checkpointer
 from idp_platform.runtime.graph_registry import current_graph_build
-from idp_platform.domains.trade_finance.bill_of_lading.v1.fixture_harness import BillOfLadingFixtureHarness
+from idp_platform.fixtures.trade_finance.bill_of_lading import BillOfLadingFixtureHarness
 from idp_platform.runtime.pipeline import build_package_graph
 
 

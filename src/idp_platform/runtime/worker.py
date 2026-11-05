@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+import hashlib
 from pathlib import Path
 from threading import Event, Thread
 from typing import Any
@@ -14,7 +15,7 @@ from langgraph.types import Command
 
 from idp_platform.config import Settings
 from idp_platform.domains.registry import resolve_type_snapshot
-from idp_platform.domains.trade_finance.bill_of_lading.v1.fixture_harness import BillOfLadingFixtureHarness
+from idp_platform.fixtures.trade_finance.bill_of_lading import BillOfLadingFixtureHarness
 from idp_platform.providers.parser_gateway import SavedParseArtifactParser
 from idp_platform.runtime.checkpointer import LeaseLost, open_checkpointer
 from idp_platform.runtime.graph_registry import GraphVersionSkew, require_compatible_graph
@@ -251,11 +252,16 @@ class LocalWorker:
         require_compatible_graph(context)
         ref = ArtifactRef(**row["source_artifact"])
         raw = LocalFilesystemArtifactStore(self.settings.artifact_root).get(ref)
+        pack = Path(__file__).parents[1] / "domains" / row["sector_id"] / row["document_type_id"] / row["type_version"]
+        fixture_digest = hashlib.sha256((pack / "fixture_parse_artifact.json").read_bytes()).hexdigest()
+        if ref.sha256 != fixture_digest:
+            raise UnsupportedInput(
+                "The Bill of Lading v1 fixture harness only accepts the checked-in synthetic parse artifact"
+            )
         try:
             parse_artifact = SavedParseArtifactParser().parse(ref, raw)
         except ValueError as exc:
             raise UnsupportedInput(str(exc)) from exc
-        pack = Path(__file__).parents[1] / "domains" / row["sector_id"] / row["document_type_id"] / row["type_version"]
         schema = json.loads((pack / "schema.json").read_text(encoding="utf-8"))
 
         def prepare_review_case(graph_run_id: str, exception_fields: list[str]) -> str:

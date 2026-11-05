@@ -137,6 +137,12 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Kept replacement semantics for collection-valued channels. The graph is sequential today, and an append reducer would duplicate stale attempts or rules after replay. Any future parallel branch must add a keyed, idempotent reducer together with its write identity.
 - Bumped the graph and state-schema pins. Existing runs continue to fail closed on version skew rather than resuming against changed state semantics.
 
+## 2026-11-04 — Bounded fixture adapter boundary
+
+- Merged the independent fixture-evidence hardening stream into the M1 fixture-safety branch.
+- Moved the executable Bill of Lading fixture harness out of the immutable domain type pack. Type-pack pins now describe declarative contract data, while executable development adapters live under `idp_platform.fixtures`.
+- Restricted worker execution to the exact checked-in synthetic parse artifact. Any other JSON parse artifact is rejected until a real parser/extractor adapter and strict evidence grounding contract are implemented.
+
 ## 2026-11-04 — Durable review parking and resume
 
 - Added the M1/M0 review-gate foundation required by the Implementation Blueprint §2.3: a stable review case is prepared idempotently before a pure LangGraph interrupt node. The worker releases its lease on park.
