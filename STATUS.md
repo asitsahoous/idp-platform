@@ -22,11 +22,12 @@ private GitHub branches, then reviewed and integrated in dependency order.
 | Registry-driven fixture CLI | `codex/m2-generic-fixture-cli` | `4d6567d` |
 | Canonical parse validation | `codex/m2-parser-contract` | `215b971` |
 | Domain-configured retry budgets | `codex/m2-attempt-budgets` | `3bd62fb` |
+| Declarative element contracts | `codex/m2-element-contract` | `81d7277` |
 
 ## Next module
 
-`codex/m2-element-contract`: declarative field-to-element contracts, pinned
-evidence requirements, and retry eligibility. It has not yet made a commit.
+Next: generic extractor boundary over the pinned element contracts, followed by
+the M0 executable recovery/concurrency acceptance suite.
 
 ## Open milestone gates
 
