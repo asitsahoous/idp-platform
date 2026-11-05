@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import re
 from typing import Any, NotRequired, Protocol, Required, TypedDict
 
 from jsonschema import Draft202012Validator
@@ -109,6 +110,7 @@ def _validate_values(state: PipelineState) -> list[str]:
 def _verify_evidence(state: PipelineState) -> list[str]:
     parse_artifact = state["parse_artifact"]
     elements = {item["element_id"]: item for item in parse_artifact.get("elements", [])}
+    pages = {item.get("page_number"): item for item in parse_artifact.get("pages", [])}
     errors: list[str] = []
     for field_id, field in state["extraction"].items():
         value = field.get("normalized_value")
@@ -122,10 +124,62 @@ def _verify_evidence(state: PipelineState) -> list[str]:
             if element is None:
                 errors.append(f"{field_id}: evidence references unknown element {region.get('element_id')}")
                 continue
-            bbox = region.get("bbox", element.get("bbox"))
-            if not isinstance(bbox, list) or len(bbox) != 4 or bbox[2] < bbox[0] or bbox[3] < bbox[1]:
+            page_number = region.get("page")
+            page = pages.get(page_number)
+            if page is None or page_number != element.get("page"):
+                errors.append(f"{field_id}: evidence page does not match the source element")
+                continue
+            if not page.get("coordinate_system"):
+                errors.append(f"{field_id}: source page has no coordinate system")
+                continue
+            bbox = region.get("bbox")
+            element_bbox = element.get("bbox")
+            if (
+                not _valid_bbox(bbox)
+                or not _valid_bbox(element_bbox)
+                or bbox[2] > page.get("width", 0)
+                or bbox[3] > page.get("height", 0)
+            ):
                 errors.append(f"{field_id}: evidence has an invalid bounding box")
+                continue
+            if not _overlaps(bbox, element_bbox):
+                errors.append(f"{field_id}: evidence region does not overlap its source element")
+            quote = region.get("quote")
+            if not isinstance(quote, str) or not quote.strip():
+                errors.append(f"{field_id}: evidence is missing its source quote")
+            elif not _quote_is_in_element(quote, element):
+                errors.append(f"{field_id}: evidence quote is not present in its source element")
     return errors
+
+
+def _valid_bbox(bbox: Any) -> bool:
+    return (
+        isinstance(bbox, list)
+        and len(bbox) == 4
+        and all(isinstance(value, (int, float)) for value in bbox)
+        and bbox[2] > bbox[0]
+        and bbox[3] > bbox[1]
+    )
+
+
+def _overlaps(left: list[float], right: list[float]) -> bool:
+    return left[0] < right[2] and right[0] < left[2] and left[1] < right[3] and right[1] < left[3]
+
+
+def _quote_is_in_element(quote: str, element: dict[str, Any]) -> bool:
+    """Verify normalized text against a text block or a table-cell source."""
+    candidates = [element.get("text", "")]
+    candidates.extend(
+        cell.get("text", "")
+        for row in element.get("rows", [])
+        for cell in row.get("cells", [])
+    )
+    normalized_quote = _normalize_quote(quote)
+    return any(normalized_quote in _normalize_quote(candidate) for candidate in candidates)
+
+
+def _normalize_quote(value: str) -> str:
+    return re.sub(r"\s+", " ", value).strip().casefold()
 
 
 def build_package_graph(
