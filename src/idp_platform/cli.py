@@ -9,13 +9,13 @@ from uuid import uuid4
 import uvicorn
 
 from idp_platform.config import get_settings
-from idp_platform.domains.registry import resolve_type_snapshot
+from idp_platform.domains.registry import domain_pack_path, resolve_domain_binding, resolve_type_snapshot
 from idp_platform.evaluation.scoring import score_manifest
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
 from idp_platform.storage.database import apply_migrations
 from idp_platform.runtime.checkpointer import open_checkpointer
 from idp_platform.runtime.graph_registry import current_graph_build
-from idp_platform.fixtures.trade_finance.bill_of_lading import BillOfLadingFixtureHarness
+from idp_platform.providers.domain_harness import create_domain_harness
 from idp_platform.runtime.pipeline import build_package_graph
 
 
@@ -23,7 +23,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="idp")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("migrate", help="apply local PostgreSQL migrations")
-    commands.add_parser("fixture-run", help="run the synthetic Bill of Lading M1 pipeline")
+    fixture = commands.add_parser("fixture-run", help="run a registered synthetic fixture")
+    fixture.add_argument("--sector-id", default="trade_finance")
+    fixture.add_argument("--document-type-id", default="bill_of_lading")
+    fixture.add_argument("--type-version", default="v1")
     evaluate = commands.add_parser("fixture-score", help="score a fixture manifest against its independent expected output")
     evaluate.add_argument("manifest", type=Path)
     evaluate.add_argument("--output", type=Path, help="write the evaluation report as JSON")
@@ -40,7 +43,7 @@ def main() -> None:
         applied = apply_migrations(settings.database_url)
         print("Applied: " + (", ".join(applied) if applied else "no pending migrations"))
     elif args.command == "fixture-run":
-        _run_fixture(settings)
+        _run_fixture(settings, args.sector_id, args.document_type_id, args.type_version)
     elif args.command == "fixture-score":
         _score_fixture(args.manifest, args.output)
     elif args.command == "worker":
@@ -55,19 +58,20 @@ def main() -> None:
         uvicorn.run("idp_platform.api.app:app", host=args.host, port=args.port, reload=False)
 
 
-def _run_fixture(settings) -> None:
-    pack = Path(__file__).parent / "domains" / "trade_finance" / "bill_of_lading" / "v1"
-    parse_path = pack / "fixture_parse_artifact.json"
+def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: str) -> None:
+    binding = resolve_domain_binding(sector_id, document_type_id, type_version)
+    pack = domain_pack_path(sector_id, document_type_id, type_version)
+    parse_path = pack / binding.fixture_filename
     parse_bytes = parse_path.read_bytes()
     parse_artifact = json.loads(parse_bytes)
     schema = json.loads((pack / "schema.json").read_text(encoding="utf-8"))
-    type_ref = resolve_type_snapshot("trade_finance", "bill_of_lading", "v1")
+    type_ref = resolve_type_snapshot(sector_id, document_type_id, type_version)
     graph_build = current_graph_build()
     run_id = str(uuid4())
     store = LocalFilesystemArtifactStore(settings.artifact_root)
     store.put(f"runs/{run_id}/parse_fixture.json", parse_bytes, "application/json")
     with open_checkpointer(settings.database_url) as checkpointer:
-        graph = build_package_graph(BillOfLadingFixtureHarness(), checkpointer)
+        graph = build_package_graph(create_domain_harness(binding.harness_id), checkpointer)
         result = graph.invoke(
             {
                 "run_id": run_id,
@@ -89,9 +93,9 @@ def _run_fixture(settings) -> None:
                         "version": type_ref.version,
                         "digest": type_ref.digest,
                     },
-                    "rules_version": "bill-of-lading-rules-v1",
-                    "model_registry_version": "fixture-v1",
-                    "prompt_builder_version": "fixture-harness-v1",
+                    "rules_version": binding.rules_version,
+                    "model_registry_version": binding.model_registry_version,
+                    "prompt_builder_version": binding.prompt_builder_version,
                 },
                 "parse_artifact": parse_artifact,
                 "source_artifact_id": f"runs/{run_id}/parse_fixture.json",
@@ -122,9 +126,13 @@ def _score_fixture(manifest_path: Path, output_path: Path | None = None) -> None
         raise SystemExit(f"Manifest not found: {manifest_path}")
     manifest_bytes = manifest_path.read_bytes()
     manifest = json.loads(manifest_bytes)
-    expected_path = (
-        Path(__file__).parent / "domains" / "trade_finance" / "bill_of_lading" / "v1" / "fixture_expected_extraction.json"
+    type_snapshot = manifest.get("type_snapshot", {})
+    binding = resolve_domain_binding(
+        type_snapshot["sector_id"], type_snapshot["document_type_id"], type_snapshot["version"]
     )
+    expected_path = domain_pack_path(
+        binding.sector_id, binding.document_type_id, binding.version
+    ) / binding.expected_filename
     expected_bytes = expected_path.read_bytes()
     expected = json.loads(expected_bytes)
     report = score_manifest(manifest, expected)
