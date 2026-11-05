@@ -9,10 +9,28 @@ from uuid import UUID
 from psycopg import Connection
 from psycopg.rows import dict_row
 from langgraph.checkpoint.postgres import PostgresSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 
 
 class LeaseLost(RuntimeError):
     """Raised when an execution may no longer write its durable state."""
+
+
+def _checkpoint_serde() -> JsonPlusSerializer:
+    """Explicitly allow only the platform's durable state enums.
+
+    LangGraph is moving its MessagePack serde to a strict allow-list.  The
+    graph deliberately stores these ``StrEnum`` values, so leaving the default
+    permissive behavior would make existing threads unreadable after that
+    upstream switch.
+    """
+    return JsonPlusSerializer(
+        allowed_msgpack_modules=[
+            ("idp_platform.contracts.base", "AcceptanceState"),
+            ("idp_platform.contracts.base", "ExecutionStatus"),
+            ("idp_platform.contracts.base", "GovernanceStatus"),
+        ]
+    )
 
 
 class FencedPostgresSaver(PostgresSaver):
@@ -25,7 +43,7 @@ class FencedPostgresSaver(PostgresSaver):
     """
 
     def __init__(self, conn: Connection, run_id: UUID, token: UUID, generation: int) -> None:
-        super().__init__(conn)
+        super().__init__(conn, serde=_checkpoint_serde())
         self._run_id = run_id
         self._token = token
         self._generation = generation
@@ -71,11 +89,15 @@ def open_checkpointer(
     generation: int | None = None,
 ) -> Iterator[PostgresSaver]:
     """Open a plain saver for setup or a saver fenced to one execution lease."""
-    with PostgresSaver.from_conn_string(database_url) as bootstrap:
-        bootstrap.setup()
+    with Connection.connect(
+        database_url, autocommit=True, prepare_threshold=0, row_factory=dict_row
+    ) as bootstrap_connection:
+        PostgresSaver(bootstrap_connection, serde=_checkpoint_serde()).setup()
     if run_id is None and token is None and generation is None:
-        with PostgresSaver.from_conn_string(database_url) as saver:
-            yield saver
+        with Connection.connect(
+            database_url, autocommit=True, prepare_threshold=0, row_factory=dict_row
+        ) as connection:
+            yield PostgresSaver(connection, serde=_checkpoint_serde())
         return
     if run_id is None or token is None or generation is None:
         raise ValueError("Fenced checkpointers require run_id, token, and generation")

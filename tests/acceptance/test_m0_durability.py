@@ -10,16 +10,31 @@ from __future__ import annotations
 import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
+from multiprocessing import get_context
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import sleep
 from typing import TypedDict
 from urllib.parse import urlparse
 from uuid import uuid4
 
 from langgraph.graph import START, StateGraph
 
+from idp_platform.config import Settings
+from idp_platform.contracts.base import ExecutionContext
 from idp_platform.contracts.review import ReviewAction, ReviewDecisionSubmission
+from idp_platform.domains.registry import (
+    domain_pack_path,
+    resolve_domain_binding,
+    resolve_retry_policy,
+    resolve_type_snapshot,
+)
 from idp_platform.runtime.checkpointer import LeaseLost, open_checkpointer
+from idp_platform.runtime.graph_registry import current_graph_build
+from idp_platform.runtime.worker import LocalWorker
+from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
 from idp_platform.storage.database import apply_migrations, create_pool
 from idp_platform.storage.execution_repository import ExecutionRepository, PackageSubmission
 
@@ -59,6 +74,26 @@ def _counter_graph(checkpointer):
     return graph.compile(checkpointer=checkpointer)
 
 
+class _CrashAfterCheckpointWorker(LocalWorker):
+    """Terminate the process after the graph checkpoint, before terminal publication."""
+
+    def _execute_graph(self, *args, **kwargs):
+        super()._execute_graph(*args, **kwargs)
+        os._exit(47)
+
+
+def _run_crashing_worker(database_url: str, artifact_root: str) -> None:
+    """Separate-process target used to prove recovery from an abrupt worker death."""
+    settings = Settings(database_url=database_url, artifact_root=Path(artifact_root))
+    _CrashAfterCheckpointWorker(
+        settings,
+        owner_id="acceptance-crash-worker",
+        execution_lease_seconds=1,
+        outbox_lease_seconds=1,
+        heartbeat_interval_seconds=60,
+    ).run_once()
+
+
 class M0DurabilityAcceptanceTests(unittest.TestCase):
     """Acceptance scenarios for idempotency, leases, retries, review, and checkpoints."""
 
@@ -68,10 +103,16 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         apply_migrations(cls.database_url)
         cls.pool = create_pool(cls.database_url)
         cls.repository = ExecutionRepository(cls.pool)
+        cls.artifact_directory = TemporaryDirectory(prefix="idp-m0-acceptance-")
+        cls.settings = Settings(
+            database_url=cls.database_url,
+            artifact_root=Path(cls.artifact_directory.name),
+        )
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.pool.close()
+        cls.artifact_directory.cleanup()
 
     def _submission(self, *, idempotency_key: str | None = None) -> PackageSubmission:
         nonce = uuid4().hex
@@ -91,6 +132,52 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         lease = self.repository.acquire_execution_lease(run_id, "acceptance-worker", lease_seconds=60)
         self.assertIsNotNone(lease)
         return lease
+
+    def _worker_submission(
+        self,
+        sector_id: str,
+        document_type_id: str,
+        type_version: str = "v1",
+    ) -> PackageSubmission:
+        """Create a fully pinned package with the registered synthetic parse artifact."""
+        binding = resolve_domain_binding(sector_id, document_type_id, type_version)
+        snapshot = resolve_type_snapshot(sector_id, document_type_id, type_version)
+        retry_policy = resolve_retry_policy(binding)
+        pack = domain_pack_path(sector_id, document_type_id, type_version)
+        artifact = LocalFilesystemArtifactStore(self.settings.artifact_root).put(
+            f"acceptance-inputs/{uuid4().hex}.json",
+            (pack / binding.fixture_filename).read_bytes(),
+            "application/vnd.idp.parse+json",
+        )
+        graph_build = current_graph_build()
+        context = asdict(
+            ExecutionContext(
+                context_id=str(uuid4()),
+                graph_version=graph_build.graph_version,
+                graph_artifact_digest=graph_build.graph_artifact_digest,
+                langgraph_version=graph_build.langgraph_version,
+                state_schema_version=graph_build.state_schema_version,
+                type_snapshot=snapshot,
+                rules_version=binding.rules_version,
+                model_registry_version=binding.model_registry_version,
+                prompt_builder_version=binding.prompt_builder_version,
+                retry_policy=retry_policy,
+                element_contract=binding.element_contract,
+            )
+        )
+        return PackageSubmission(
+            tenant_id="acceptance-tenant",
+            idempotency_key=f"worker-package-{uuid4().hex}",
+            request_digest=f"worker-request-{uuid4().hex}",
+            source_artifact=asdict(artifact),
+            sector_id=sector_id,
+            document_type_id=document_type_id,
+            type_version=type_version,
+            type_digest=snapshot.digest,
+            execution_context=context,
+            graph_version=graph_build.graph_version,
+            state_schema_version=graph_build.state_schema_version,
+        )
 
     def test_duplicate_intake_is_idempotent_and_conflicts_are_rejected(self) -> None:
         submission = self._submission(idempotency_key=f"duplicate-{uuid4().hex}")
@@ -217,6 +304,53 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         ) as saver:
             with self.assertRaises(LeaseLost):
                 _counter_graph(saver).invoke({"counter": 1}, config)
+
+    def test_aa_worker_parks_then_resumes_the_same_bill_of_lading_thread(self) -> None:
+        run_id = self.repository.submit_package(
+            self._worker_submission("trade_finance", "bill_of_lading")
+        ).run_id
+        worker = LocalWorker(self.settings, owner_id="acceptance-review-worker")
+        self.assertTrue(worker.run_once())
+        self.assertEqual(self.repository.get_package_by_id(run_id)["status"], "WAITING_REVIEW")
+
+        decision = ReviewDecisionSubmission(
+            tenant_id="acceptance-tenant",
+            run_id=run_id,
+            decision_id=uuid4(),
+            request_digest=f"resume-{uuid4().hex}",
+            action=ReviewAction.ACCEPT_EXCEPTIONS,
+            reviewer_id="acceptance-reviewer",
+            decided_at=datetime.now(UTC).isoformat(),
+            rationale_code="acceptance-test",
+        )
+        self.assertTrue(self.repository.record_review_decision(decision).created)
+        self.assertTrue(worker.run_once())
+        package = self.repository.get_package_by_id(run_id)
+        self.assertEqual(package["status"], "COMPLETED")
+        event_types = [event["event_type"] for event in self.repository.list_events("acceptance-tenant", run_id) or []]
+        self.assertIn("EXECUTION_PARKED", event_types)
+        self.assertIn("REVIEW_DECISION_APPLIED", event_types)
+        self.assertIn("EXECUTION_COMPLETED", event_types)
+
+    def test_a_fresh_worker_recovers_after_process_death_post_checkpoint(self) -> None:
+        run_id = self.repository.submit_package(
+            self._worker_submission("insurance", "certificate_of_insurance")
+        ).run_id
+        process = get_context("spawn").Process(
+            target=_run_crashing_worker,
+            args=(self.database_url, str(self.settings.artifact_root)),
+        )
+        process.start()
+        process.join(timeout=30)
+        self.assertEqual(process.exitcode, 47)
+        self.assertEqual(self.repository.get_package_by_id(run_id)["status"], "RUNNING")
+
+        sleep(1.25)  # Both test-only one-second leases must expire before takeover.
+        recovery_worker = LocalWorker(self.settings, owner_id="acceptance-recovery-worker")
+        self.assertTrue(recovery_worker.run_once())
+        self.assertEqual(self.repository.get_package_by_id(run_id)["status"], "COMPLETED")
+        events = self.repository.list_events("acceptance-tenant", run_id) or []
+        self.assertEqual(sum(event["event_type"] == "EXECUTION_COMPLETED" for event in events), 1)
 
 
 if __name__ == "__main__":

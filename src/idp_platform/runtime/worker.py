@@ -38,13 +38,16 @@ class _LeaseHeartbeat:
 
     def __init__(
         self, repository: ExecutionRepository, run_id: UUID, lease: dict[str, Any],
-        event_id: UUID, claim_token: UUID, interval_seconds: float = 90.0,
+        event_id: UUID, claim_token: UUID, *, execution_lease_seconds: int,
+        outbox_lease_seconds: int, interval_seconds: float = 90.0,
     ) -> None:
         self.repository = repository
         self.run_id = run_id
         self.lease = lease
         self.event_id = event_id
         self.claim_token = claim_token
+        self.execution_lease_seconds = execution_lease_seconds
+        self.outbox_lease_seconds = outbox_lease_seconds
         self.interval_seconds = interval_seconds
         self.stop_event = Event()
         self.lost = Event()
@@ -65,10 +68,13 @@ class _LeaseHeartbeat:
         while not self.stop_event.wait(self.interval_seconds):
             try:
                 execution_ok = self.repository.renew_execution_lease(
-                    self.run_id, self.lease["fencing_token"], self.lease["generation"], 600
+                    self.run_id,
+                    self.lease["fencing_token"],
+                    self.lease["generation"],
+                    self.execution_lease_seconds,
                 )
                 outbox_ok = self.repository.renew_outbox_claim(
-                    self.event_id, self.claim_token, 300
+                    self.event_id, self.claim_token, self.outbox_lease_seconds
                 )
             except Exception:
                 logger.exception("Lease heartbeat failed", extra={"run_id": str(self.run_id)})
@@ -80,15 +86,35 @@ class _LeaseHeartbeat:
 
 
 class LocalWorker:
-    def __init__(self, settings: Settings, owner_id: str = "local-worker"):
+    """Run one durable local execution at a time.
+
+    Production uses conservative lease and claim durations.  Explicit shorter
+    values are useful only for controlled local recovery tests, where a killed
+    process must become reclaimable without a multi-minute wait.
+    """
+
+    def __init__(
+        self,
+        settings: Settings,
+        owner_id: str = "local-worker",
+        *,
+        execution_lease_seconds: int = 600,
+        outbox_lease_seconds: int = 300,
+        heartbeat_interval_seconds: float = 90.0,
+    ):
+        if execution_lease_seconds < 1 or outbox_lease_seconds < 1 or heartbeat_interval_seconds <= 0:
+            raise ValueError("Worker lease, claim, and heartbeat intervals must be positive")
         self.settings = settings
         self.owner_id = owner_id
+        self.execution_lease_seconds = execution_lease_seconds
+        self.outbox_lease_seconds = outbox_lease_seconds
+        self.heartbeat_interval_seconds = heartbeat_interval_seconds
 
     def run_once(self) -> bool:
         pool = create_pool(self.settings.database_url)
         try:
             repository = ExecutionRepository(pool)
-            event = repository.claim_next_outbox(self.owner_id, lease_seconds=300)
+            event = repository.claim_next_outbox(self.owner_id, lease_seconds=self.outbox_lease_seconds)
             if event is None:
                 return False
             run_id = event["aggregate_id"]
@@ -115,7 +141,9 @@ class LocalWorker:
                     resume_decision = decision
                 elif event["event_type"] != "PACKAGE_SUBMITTED":
                     raise UnsupportedInput(f"Unsupported outbox event: {event['event_type']}")
-                lease = repository.acquire_execution_lease(run_id, self.owner_id, lease_seconds=600)
+                lease = repository.acquire_execution_lease(
+                    run_id, self.owner_id, lease_seconds=self.execution_lease_seconds
+                )
                 if lease is None:
                     repository.release_outbox_claim(event["event_id"], claim_token)
                     return False
@@ -132,7 +160,14 @@ class LocalWorker:
                     repository.release_outbox_claim(event["event_id"], claim_token)
                     return False
                 heartbeat = _LeaseHeartbeat(
-                    repository, run_id, lease, event["event_id"], claim_token
+                    repository,
+                    run_id,
+                    lease,
+                    event["event_id"],
+                    claim_token,
+                    execution_lease_seconds=self.execution_lease_seconds,
+                    outbox_lease_seconds=self.outbox_lease_seconds,
+                    interval_seconds=self.heartbeat_interval_seconds,
                 )
                 heartbeat.start()
                 try:
@@ -153,7 +188,10 @@ class LocalWorker:
                     return True
                 manifest = result["manifest"]
                 if not repository.renew_execution_lease(
-                    run_id, lease["fencing_token"], lease["generation"], 600
+                    run_id,
+                    lease["fencing_token"],
+                    lease["generation"],
+                    self.execution_lease_seconds,
                 ):
                     raise LeaseLost("Lost lease before immutable manifest publication")
                 manifest_bytes = json.dumps(manifest, indent=2, ensure_ascii=False).encode("utf-8")
@@ -182,7 +220,9 @@ class LocalWorker:
             except GraphVersionSkew as exc:
                 logger.warning("Package quarantined for graph version skew", extra={"run_id": str(run_id)})
                 if lease is None:
-                    lease = repository.acquire_execution_lease(run_id, self.owner_id, lease_seconds=600)
+                    lease = repository.acquire_execution_lease(
+                        run_id, self.owner_id, lease_seconds=self.execution_lease_seconds
+                    )
                 if lease:
                     quarantined = repository.append_fenced_event(
                         run_id,
@@ -208,7 +248,9 @@ class LocalWorker:
             except Exception as exc:
                 logger.exception("Package execution failed", extra={"run_id": str(run_id)})
                 if lease is None:
-                    lease = repository.acquire_execution_lease(run_id, self.owner_id, lease_seconds=600)
+                    lease = repository.acquire_execution_lease(
+                        run_id, self.owner_id, lease_seconds=self.execution_lease_seconds
+                    )
                 if lease:
                     recorded = repository.append_fenced_event(
                         run_id,
