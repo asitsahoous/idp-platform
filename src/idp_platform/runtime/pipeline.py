@@ -11,7 +11,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from idp_platform.contracts.base import AcceptanceState, ExecutionStatus, GovernanceStatus
-from idp_platform.contracts.domain import DomainHarness, RetryPolicy
+from idp_platform.contracts.domain import DomainHarness, ElementContract, RetryPolicy
 
 
 AttemptExecutor = Callable[[str, dict[str, Any], Callable[[], dict[str, Any]]], dict[str, Any]]
@@ -33,6 +33,7 @@ class PipelineState(TypedDict, total=False):
     parse_artifact: Required[dict[str, Any]]
     schema: Required[dict[str, Any]]
     retry_policy: Required[RetryPolicy]
+    element_contract: Required[ElementContract]
     source_artifact_id: Required[str]
     source_artifact_sha256: Required[str]
     extraction: NotRequired[dict[str, Any]]
@@ -103,15 +104,19 @@ def _validate_values(state: PipelineState) -> list[str]:
 
 def _verify_evidence(state: PipelineState) -> list[str]:
     parse_artifact = state["parse_artifact"]
+    declarations = {field["field_id"]: field for field in state["element_contract"]["fields"]}
     elements = {item["element_id"]: item for item in parse_artifact.get("elements", [])}
     pages = {item.get("page_number"): item for item in parse_artifact.get("pages", [])}
     errors: list[str] = []
     for field_id, field in state["extraction"].items():
+        declaration = declarations.get(field_id)
+        if declaration is None:
+            errors.append(f"{field_id}: extraction emitted an undeclared element field")
         value = field.get("normalized_value")
         evidence = field.get("evidence", [])
         if value is None and not field.get("null_reason"):
             errors.append(f"{field_id}: null value is missing null_reason")
-        if value is not None and not evidence:
+        if value is not None and declaration and declaration["evidence_required"] and not evidence:
             errors.append(f"{field_id}: non-null value has no evidence")
         for region in evidence:
             element = elements.get(region.get("element_id"))
@@ -216,6 +221,8 @@ def build_package_graph(
     def extract(state: PipelineState) -> dict[str, Any]:
         if state["execution_context"].get("retry_policy") != state["retry_policy"]:
             raise ValueError("Graph retry policy does not match the pinned execution context")
+        if state["execution_context"].get("element_contract") != state["element_contract"]:
+            raise ValueError("Graph element contract does not match the pinned execution context")
         def compute() -> dict[str, Any]:
             return {
                 "extraction": domain_harness.extract(state["parse_artifact"]),
@@ -241,9 +248,19 @@ def build_package_graph(
         domain_result = domain_harness.verify(
             state["parse_artifact"], state["extraction"]
         )
+        declarations = {field["field_id"]: field for field in state["element_contract"]["fields"]}
+        retry_fields = []
+        for field_id in domain_result["retry_fields"]:
+            declaration = declarations.get(field_id)
+            if declaration is None:
+                generic_errors.append(f"{field_id}: retry requested for an undeclared element field")
+            elif not declaration["retry_eligible"]:
+                generic_errors.append(f"{field_id}: retry requested but element contract is not retry_eligible")
+            else:
+                retry_fields.append(field_id)
         return {
             "evidence_errors": [*generic_errors, *domain_result["errors"]],
-            "retry_fields": domain_result["retry_fields"],
+            "retry_fields": retry_fields,
         }
 
     def retry(state: PipelineState) -> dict[str, Any]:
@@ -316,10 +333,11 @@ def build_package_graph(
         return {
             "manifest": {
                 "manifest_version": "1",
-                "pipeline_version": "m2.0",
+                "pipeline_version": "m2.1",
                 "run_id": state["run_id"],
                 "type_snapshot": state["type_snapshot"],
                 "execution_context": state["execution_context"],
+                "element_contract": state["element_contract"],
                 "parse_artifact_id": document.get("artifact_id"),
                 "source_artifact_id": state["source_artifact_id"],
                 "source_artifact_sha256": state["source_artifact_sha256"],

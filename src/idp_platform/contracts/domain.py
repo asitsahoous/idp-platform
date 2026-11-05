@@ -2,7 +2,23 @@
 
 from __future__ import annotations
 
-from typing import Any, Protocol, TypedDict
+from typing import Any, Literal, Protocol, TypedDict
+
+
+class ElementFieldContract(TypedDict):
+    """Declarative element behavior for one schema field."""
+
+    field_id: str
+    kind: Literal["Text", "Table", "Presence", "Derived"]
+    evidence_required: bool
+    retry_eligible: bool
+
+
+class ElementContract(TypedDict):
+    """Complete element declarations pinned with a domain snapshot."""
+
+    contract_version: str
+    fields: list[ElementFieldContract]
 
 
 class RetryPolicy(TypedDict):

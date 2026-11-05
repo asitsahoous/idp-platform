@@ -168,6 +168,7 @@ def submit_package(
         snapshot = resolve_type_snapshot(sector_id, document_type_id, type_version)
         binding = resolve_domain_binding(sector_id, document_type_id, type_version)
         retry_policy = resolve_retry_policy(binding)
+        element_contract = binding.element_contract
     except UnknownTypeSnapshot as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
@@ -215,6 +216,7 @@ def submit_package(
             model_registry_version=binding.model_registry_version,
             prompt_builder_version=binding.prompt_builder_version,
             retry_policy=retry_policy,
+            element_contract=element_contract,
         )),
         graph_version=graph_build.graph_version,
         state_schema_version=graph_build.state_schema_version,

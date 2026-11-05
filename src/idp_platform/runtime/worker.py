@@ -241,11 +241,12 @@ class LocalWorker:
         lease: dict[str, Any],
         resume_decision: dict[str, Any] | None,
     ) -> dict[str, Any]:
-        # Reject unavailable builds before interpreting their type/policy pins.
+        # Reject unavailable builds before interpreting their domain pins.
         context = row["execution_context"]
         require_compatible_graph(context)
         binding = resolve_domain_binding(row["sector_id"], row["document_type_id"], row["type_version"])
         retry_policy = resolve_retry_policy(binding)
+        element_contract = binding.element_contract
         snapshot = resolve_type_snapshot(row["sector_id"], row["document_type_id"], row["type_version"])
         if snapshot.digest != row["type_digest"]:
             raise UnsupportedInput("Pinned type snapshot digest does not match the local pack")
@@ -254,7 +255,8 @@ class LocalWorker:
                 or context.get("rules_version") != binding.rules_version
                 or context.get("model_registry_version") != binding.model_registry_version
                 or context.get("prompt_builder_version") != binding.prompt_builder_version
-                or context.get("retry_policy") != retry_policy):
+                or context.get("retry_policy") != retry_policy
+                or context.get("element_contract") != element_contract):
             raise UnsupportedInput("Pinned execution context does not match package version fields")
         ref = ArtifactRef(**row["source_artifact"])
         raw = LocalFilesystemArtifactStore(self.settings.artifact_root).get(ref)
@@ -362,6 +364,7 @@ class LocalWorker:
                     "source_artifact_sha256": ref.sha256,
                     "schema": schema,
                     "retry_policy": retry_policy,
+                    "element_contract": element_contract,
                 },
                 config=config,
                 durability="sync",

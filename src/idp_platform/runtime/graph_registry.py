@@ -31,6 +31,7 @@ def current_graph_build() -> GraphBuild:
     runtime_root = Path(__file__).parent
     source_root = runtime_root.parent
     digest_inputs = (
+        runtime_root / "graph_registry.py",
         runtime_root / "pipeline.py",
         runtime_root / "worker.py",
         source_root / "api" / "app.py",
@@ -39,6 +40,8 @@ def current_graph_build() -> GraphBuild:
         source_root / "contracts" / "domain.py",
         source_root / "contracts" / "review.py",
         source_root / "domains" / "registry.py",
+        source_root / "domains" / "trade_finance" / "bill_of_lading" / "v1" / "element_contract.json",
+        source_root / "domains" / "insurance" / "certificate_of_insurance" / "v1" / "element_contract.json",
         source_root / "providers" / "domain_harness.py",
         source_root / "fixtures" / "trade_finance" / "bill_of_lading.py",
         source_root / "fixtures" / "insurance" / "certificate_of_insurance.py",
@@ -48,10 +51,10 @@ def current_graph_build() -> GraphBuild:
         for path in digest_inputs
     )
     return GraphBuild(
-        graph_version="m2.0",
+        graph_version="m2.1",
         graph_artifact_digest=hashlib.sha256(graph_source).hexdigest(),
         langgraph_version=version("langgraph"),
-        state_schema_version="3",
+        state_schema_version="4",
     )
 
 

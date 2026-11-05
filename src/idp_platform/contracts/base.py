@@ -6,7 +6,7 @@ Domain-specific fields and rules belong in versioned type snapshots, not here.
 from dataclasses import dataclass
 from enum import StrEnum
 
-from idp_platform.contracts.domain import RetryPolicy
+from idp_platform.contracts.domain import ElementContract, RetryPolicy
 
 
 class ExecutionStatus(StrEnum):
@@ -70,4 +70,5 @@ class ExecutionContext:
     model_registry_version: str
     prompt_builder_version: str
     retry_policy: RetryPolicy
+    element_contract: ElementContract
 

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from idp_platform.contracts.base import TypeSnapshotRef
-from idp_platform.contracts.domain import RetryPolicy
+from idp_platform.contracts.domain import ElementContract, ElementFieldContract, RetryPolicy
 
 _IDENTIFIER = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
 
@@ -30,6 +30,12 @@ class DomainBinding:
     fixture_filename: str
     expected_filename: str
     retry_policy_filename: str
+    element_contract_filename: str
+
+    @property
+    def element_contract(self) -> ElementContract:
+        """Resolve and validate this binding's complete element declaration."""
+        return resolve_element_contract(self)
 
 
 _BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
@@ -37,11 +43,13 @@ _BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
         "trade_finance", "bill_of_lading", "v1", "trade_finance.bill_of_lading.v1",
         "bill-of-lading-rules-v1", "fixture-v1", "fixture-harness-v1",
         "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
+        "element_contract.json",
     ),
     ("insurance", "certificate_of_insurance", "v1"): DomainBinding(
         "insurance", "certificate_of_insurance", "v1", "insurance.certificate_of_insurance.v1",
         "certificate-of-insurance-rules-v1", "fixture-v1", "fixture-harness-v1",
         "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
+        "element_contract.json",
     ),
 }
 
@@ -126,3 +134,48 @@ def resolve_retry_policy(binding: DomainBinding) -> RetryPolicy:
         "default_max_attempts": policy["default_max_attempts"],
         "field_max_attempts": overrides,
     }
+
+
+def resolve_element_contract(binding: DomainBinding) -> ElementContract:
+    """Require exactly one well-typed element declaration per schema field."""
+    pack = domain_pack_path(binding.sector_id, binding.document_type_id, binding.version)
+    contract = json.loads((pack / binding.element_contract_filename).read_text(encoding="utf-8"))
+    if not isinstance(contract, dict) or set(contract) != {"contract_version", "fields"}:
+        raise ValueError("Element contract must declare its version and fields")
+    if contract["contract_version"] != "1":
+        raise ValueError("Unsupported element contract version")
+    if not isinstance(contract["fields"], list):
+        raise ValueError("Element contract fields must be an array")
+    schema = json.loads((pack / "schema.json").read_text(encoding="utf-8"))
+    schema_fields = [field["name"] for field in schema["fields"]]
+    if len(schema_fields) != len(set(schema_fields)):
+        raise ValueError("Schema fields must have unique names")
+    declared: set[str] = set()
+    fields: list[ElementFieldContract] = []
+    for field in contract["fields"]:
+        if not isinstance(field, dict) or set(field) != {
+            "field_id", "kind", "evidence_required", "retry_eligible"
+        }:
+            raise ValueError("Element declarations must contain field_id, kind and boolean flags")
+        field_id = field["field_id"]
+        if not isinstance(field_id, str) or field_id not in schema_fields:
+            raise ValueError(f"Element contract references unknown schema field: {field_id!r}")
+        if field_id in declared:
+            raise ValueError(f"Element contract declares a schema field more than once: {field_id}")
+        if not isinstance(field["kind"], str) or field["kind"] not in {
+            "Text", "Table", "Presence", "Derived"
+        }:
+            raise ValueError(f"Unsupported element kind for {field_id}: {field['kind']!r}")
+        if any(type(field[flag]) is not bool for flag in ("evidence_required", "retry_eligible")):
+            raise ValueError(f"Element contract flags must be booleans for {field_id}")
+        declared.add(field_id)
+        fields.append({
+            "field_id": field_id,
+            "kind": field["kind"],
+            "evidence_required": field["evidence_required"],
+            "retry_eligible": field["retry_eligible"],
+        })
+    missing = set(schema_fields) - declared
+    if missing:
+        raise ValueError(f"Element contract is missing schema fields: {sorted(missing)}")
+    return {"contract_version": contract["contract_version"], "fields": fields}

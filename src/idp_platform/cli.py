@@ -63,6 +63,7 @@ def main() -> None:
 def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: str) -> None:
     binding = resolve_domain_binding(sector_id, document_type_id, type_version)
     retry_policy = resolve_retry_policy(binding)
+    element_contract = binding.element_contract
     pack = domain_pack_path(sector_id, document_type_id, type_version)
     parse_path = pack / binding.fixture_filename
     parse_bytes = parse_path.read_bytes()
@@ -100,12 +101,14 @@ def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: 
                     "model_registry_version": binding.model_registry_version,
                     "prompt_builder_version": binding.prompt_builder_version,
                     "retry_policy": retry_policy,
+                    "element_contract": element_contract,
                 },
                 "parse_artifact": parse_artifact,
                 "source_artifact_id": f"runs/{run_id}/parse_fixture.json",
                 "source_artifact_sha256": hashlib.sha256(parse_bytes).hexdigest(),
                 "schema": schema,
                 "retry_policy": retry_policy,
+                "element_contract": element_contract,
             },
             config={
                 "configurable": {"thread_id": run_id},
