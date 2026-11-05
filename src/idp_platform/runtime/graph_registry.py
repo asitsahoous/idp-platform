@@ -34,8 +34,12 @@ def current_graph_build() -> GraphBuild:
         runtime_root / "pipeline.py",
         runtime_root / "worker.py",
         source_root / "contracts" / "base.py",
+        source_root / "contracts" / "domain.py",
         source_root / "contracts" / "review.py",
+        source_root / "domains" / "registry.py",
+        source_root / "providers" / "domain_harness.py",
         source_root / "fixtures" / "trade_finance" / "bill_of_lading.py",
+        source_root / "fixtures" / "insurance" / "certificate_of_insurance.py",
     )
     graph_source = b"".join(
         path.relative_to(source_root).as_posix().encode("utf-8") + b"\0" + path.read_bytes() + b"\0"

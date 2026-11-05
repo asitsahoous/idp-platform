@@ -1,0 +1,14 @@
+{
+  "artifact_id": "parse-fixture-coi-0001",
+  "source_artifact_id": "source-fixture-coi-0001",
+  "source_sha256": "b7f0a040e7416ff767a9db0cf44fd3b85a693a6d82e513f8637f523c6460b488",
+  "parser": {"name": "fixture", "version": "1"},
+  "schema_version": "1.0",
+  "synthetic": true,
+  "pages": [{"page_number": 1, "width": 1000, "height": 1200, "rotation": 0, "coordinate_system": "image_pixels"}],
+  "elements": [
+    {"element_id": "coi_e01", "page": 1, "bbox": [50, 80, 600, 120], "kind": "text_block", "text": "Certificate Number: COI-2026-1001"},
+    {"element_id": "coi_e02", "page": 1, "bbox": [50, 150, 800, 190], "kind": "text_block", "text": "Insured: NORTHSTAR LOGISTICS LTD"},
+    {"element_id": "coi_e03", "page": 1, "bbox": [50, 220, 600, 260], "kind": "text_block", "text": "Coverage Status: ACTIVE"}
+  ]
+}

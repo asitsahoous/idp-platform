@@ -164,6 +164,12 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Added bounded request correlation, a shallow liveness probe, a dependency-backed readiness probe, and a compatibility health alias for local supervision.
 - Added the first CI workflow. It enforces locked dependencies, static compilation, and whitespace checks; acceptance scenarios are added in the next M0 increment.
 
+## 2026-11-04 — M2 registered domain bindings
+
+- Replaced the worker's Bill-of-Lading-specific dispatch with an explicit typed domain-binding registry. Intake, execution-context pins, fixture admission, schema lookup, and harness selection now derive from the same registered binding.
+- Added an Insurance Certificate of Insurance synthetic pack and deterministic fixture adapter. It runs through the existing graph contract without a sector-specific graph branch.
+- Kept type packs declarative and adapters outside pack directories. Added registry, provider, contract, and adapter files to the graph build digest so resumed work fails closed after executable behavior changes.
+
 ## 2026-11-04 — Durable review parking and resume
 
 - Added the M1/M0 review-gate foundation required by the Implementation Blueprint §2.3: a stable review case is prepared idempotently before a pure LangGraph interrupt node. The worker releases its lease on park.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 from idp_platform.contracts.base import TypeSnapshotRef
@@ -13,6 +14,33 @@ _IDENTIFIER = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
 
 class UnknownTypeSnapshot(LookupError):
     pass
+
+
+@dataclass(frozen=True, slots=True)
+class DomainBinding:
+    sector_id: str
+    document_type_id: str
+    version: str
+    harness_id: str
+    rules_version: str
+    model_registry_version: str
+    prompt_builder_version: str
+    fixture_filename: str
+    expected_filename: str
+
+
+_BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
+    ("trade_finance", "bill_of_lading", "v1"): DomainBinding(
+        "trade_finance", "bill_of_lading", "v1", "trade_finance.bill_of_lading.v1",
+        "bill-of-lading-rules-v1", "fixture-v1", "fixture-harness-v1",
+        "fixture_parse_artifact.json", "fixture_expected_extraction.json",
+    ),
+    ("insurance", "certificate_of_insurance", "v1"): DomainBinding(
+        "insurance", "certificate_of_insurance", "v1", "insurance.certificate_of_insurance.v1",
+        "certificate-of-insurance-rules-v1", "fixture-v1", "fixture-harness-v1",
+        "fixture_parse_artifact.json", "fixture_expected_extraction.json",
+    ),
+}
 
 
 def resolve_type_snapshot(
@@ -51,3 +79,20 @@ def resolve_type_snapshot(
         digest.update(path.read_bytes())
         digest.update(b"\0")
     return TypeSnapshotRef(sector_id, document_type_id, version, digest.hexdigest())
+
+
+def domain_pack_path(sector_id: str, document_type_id: str, version: str) -> Path:
+    """Resolve a declarative pack path using the same identifier boundary as pins."""
+    resolve_type_snapshot(sector_id, document_type_id, version)
+    return Path(__file__).parent / sector_id / document_type_id / version
+
+
+def resolve_domain_binding(sector_id: str, document_type_id: str, version: str) -> DomainBinding:
+    """Return the explicitly registered executable adapter or fail closed."""
+    resolve_type_snapshot(sector_id, document_type_id, version)
+    try:
+        return _BINDINGS[(sector_id, document_type_id, version)]
+    except KeyError as exc:
+        raise UnknownTypeSnapshot(
+            f"No executable domain binding: {sector_id}/{document_type_id}/{version}"
+        ) from exc

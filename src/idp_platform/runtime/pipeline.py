@@ -4,24 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import re
-from typing import Any, NotRequired, Protocol, Required, TypedDict
+from typing import Any, NotRequired, Required, TypedDict
 
 from jsonschema import Draft202012Validator
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from idp_platform.contracts.base import AcceptanceState, ExecutionStatus, GovernanceStatus
-
-
-class DomainHarness(Protocol):
-    """Domain pack operations plugged into the sector-neutral graph."""
-
-    def extract(self, parse_artifact: dict[str, Any]) -> dict[str, Any]: ...
-    def initial_attempts(self, parse_artifact: dict[str, Any]) -> list[dict[str, Any]]: ...
-    def verify(self, parse_artifact: dict[str, Any], extraction: dict[str, Any]) -> dict[str, Any]: ...
-    def retry(self, parse_artifact: dict[str, Any], extraction: dict[str, Any], field_id: str) -> dict[str, Any]: ...
-    def retry_attempt(self, extraction: dict[str, Any], field_id: str) -> dict[str, Any]: ...
-    def apply_rules(self, extraction: dict[str, Any], attempts: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
+from idp_platform.contracts.domain import DomainHarness
 
 
 AttemptExecutor = Callable[[str, dict[str, Any], Callable[[], dict[str, Any]]], dict[str, Any]]

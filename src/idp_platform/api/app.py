@@ -27,7 +27,7 @@ from idp_platform.contracts.learning import (
     LearningEvidenceSubmission,
 )
 from idp_platform.contracts.review import ReviewAction, ReviewDecisionSubmission
-from idp_platform.domains.registry import UnknownTypeSnapshot, resolve_type_snapshot
+from idp_platform.domains.registry import UnknownTypeSnapshot, resolve_domain_binding, resolve_type_snapshot
 from idp_platform.runtime.graph_registry import current_graph_build
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
 from idp_platform.storage.database import apply_migrations, create_pool
@@ -164,6 +164,7 @@ def submit_package(
     settings = request.app.state.settings
     try:
         snapshot = resolve_type_snapshot(sector_id, document_type_id, type_version)
+        binding = resolve_domain_binding(sector_id, document_type_id, type_version)
     except UnknownTypeSnapshot as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
@@ -207,9 +208,9 @@ def submit_package(
             langgraph_version=graph_build.langgraph_version,
             state_schema_version=graph_build.state_schema_version,
             type_snapshot=snapshot,
-            rules_version="bill-of-lading-rules-v1",
-            model_registry_version="fixture-v1",
-            prompt_builder_version="fixture-harness-v1",
+            rules_version=binding.rules_version,
+            model_registry_version=binding.model_registry_version,
+            prompt_builder_version=binding.prompt_builder_version,
         )),
         graph_version=graph_build.graph_version,
     )

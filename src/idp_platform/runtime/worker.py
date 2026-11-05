@@ -14,8 +14,8 @@ from uuid import UUID
 from langgraph.types import Command
 
 from idp_platform.config import Settings
-from idp_platform.domains.registry import resolve_type_snapshot
-from idp_platform.fixtures.trade_finance.bill_of_lading import BillOfLadingFixtureHarness
+from idp_platform.domains.registry import domain_pack_path, resolve_domain_binding, resolve_type_snapshot
+from idp_platform.providers.domain_harness import create_domain_harness
 from idp_platform.providers.parser_gateway import SavedParseArtifactParser
 from idp_platform.runtime.checkpointer import LeaseLost, open_checkpointer
 from idp_platform.runtime.graph_registry import GraphVersionSkew, require_compatible_graph
@@ -239,24 +239,25 @@ class LocalWorker:
         lease: dict[str, Any],
         resume_decision: dict[str, Any] | None,
     ) -> dict[str, Any]:
-        if (row["sector_id"], row["document_type_id"], row["type_version"]) != (
-            "trade_finance", "bill_of_lading", "v1"
-        ):
-            raise UnsupportedInput("No executable handler is registered for the pinned type snapshot")
+        binding = resolve_domain_binding(row["sector_id"], row["document_type_id"], row["type_version"])
         snapshot = resolve_type_snapshot(row["sector_id"], row["document_type_id"], row["type_version"])
         if snapshot.digest != row["type_digest"]:
             raise UnsupportedInput("Pinned type snapshot digest does not match the local pack")
         context = row["execution_context"]
-        if context.get("graph_version") != row["graph_version"] or context.get("type_snapshot", {}).get("digest") != row["type_digest"]:
+        if (context.get("graph_version") != row["graph_version"]
+                or context.get("type_snapshot", {}).get("digest") != row["type_digest"]
+                or context.get("rules_version") != binding.rules_version
+                or context.get("model_registry_version") != binding.model_registry_version
+                or context.get("prompt_builder_version") != binding.prompt_builder_version):
             raise UnsupportedInput("Pinned execution context does not match package version fields")
         require_compatible_graph(context)
         ref = ArtifactRef(**row["source_artifact"])
         raw = LocalFilesystemArtifactStore(self.settings.artifact_root).get(ref)
-        pack = Path(__file__).parents[1] / "domains" / row["sector_id"] / row["document_type_id"] / row["type_version"]
-        fixture_digest = hashlib.sha256((pack / "fixture_parse_artifact.json").read_bytes()).hexdigest()
+        pack = domain_pack_path(row["sector_id"], row["document_type_id"], row["type_version"])
+        fixture_digest = hashlib.sha256((pack / binding.fixture_filename).read_bytes()).hexdigest()
         if ref.sha256 != fixture_digest:
             raise UnsupportedInput(
-                "The Bill of Lading v1 fixture harness only accepts the checked-in synthetic parse artifact"
+                "The registered fixture harness only accepts its checked-in synthetic parse artifact"
             )
         try:
             parse_artifact = SavedParseArtifactParser().parse(ref, raw)
@@ -316,7 +317,7 @@ class LocalWorker:
             generation=lease["generation"],
         ) as checkpointer:
             graph = build_package_graph(
-                BillOfLadingFixtureHarness(),
+                create_domain_harness(binding.harness_id),
                 checkpointer,
                 prepare_review_case=prepare_review_case,
                 execute_attempt=execute_attempt,
