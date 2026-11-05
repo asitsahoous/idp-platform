@@ -28,12 +28,22 @@ def current_graph_build() -> GraphBuild:
     implementation deliberately supports one build at a time, which makes an
     unsafe resume fail closed rather than silently running changed graph code.
     """
-    graph_source = Path(__file__).with_name("pipeline.py").read_bytes()
+    runtime_root = Path(__file__).parent
+    source_root = runtime_root.parent
+    digest_inputs = (
+        runtime_root / "pipeline.py",
+        source_root / "contracts" / "base.py",
+        source_root / "contracts" / "review.py",
+    )
+    graph_source = b"".join(
+        path.relative_to(source_root).as_posix().encode("utf-8") + b"\0" + path.read_bytes() + b"\0"
+        for path in digest_inputs
+    )
     return GraphBuild(
-        graph_version="m1.0",
+        graph_version="m1.1",
         graph_artifact_digest=hashlib.sha256(graph_source).hexdigest(),
         langgraph_version=version("langgraph"),
-        state_schema_version="1",
+        state_schema_version="2",
     )
 
 

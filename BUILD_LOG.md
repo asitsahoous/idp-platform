@@ -130,6 +130,13 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - The fenced saver depends on the inspected LangGraph/PostgresSaver API contract (LangGraph 1.2.20, checkpoint-postgres 3.2.0). Future dependency upgrades require revalidation of the `_cursor(pipeline=True)` write path.
 - Static compilation passed. Durable worker-termination, concurrency, and review-race acceptance tests remain open before M0 can be declared complete.
 
+## 2026-11-04 — M0 state-contract alignment
+
+- Created `codex/m0-state-contracts` from the durability branch, so changes to state mechanics build on the fenced checkpoint boundary rather than competing with it.
+- Reconciled durable graph values with the shared acceptance and governance vocabularies; graph state now distinguishes required bootstrap inputs from optional, checkpoint-derived channels.
+- Kept replacement semantics for collection-valued channels. The graph is sequential today, and an append reducer would duplicate stale attempts or rules after replay. Any future parallel branch must add a keyed, idempotent reducer together with its write identity.
+- Bumped the graph and state-schema pins. Existing runs continue to fail closed on version skew rather than resuming against changed state semantics.
+
 ## 2026-11-04 — Durable review parking and resume
 
 - Added the M1/M0 review-gate foundation required by the Implementation Blueprint §2.3: a stable review case is prepared idempotently before a pure LangGraph interrupt node. The worker releases its lease on park.

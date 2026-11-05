@@ -11,7 +11,7 @@ class ExecutionStatus(StrEnum):
     PENDING = "PENDING"
     RUNNING = "RUNNING"
     WAITING_REVIEW = "WAITING_REVIEW"
-    PARKED = "PARKED"  # Backward-compatible alias for pre-review M0 records.
+    PARKED = "PARKED"  # Legacy persisted value; do not emit for new review waits.
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
     BLOCKED_VERSION_SKEW = "BLOCKED_VERSION_SKEW"
@@ -21,10 +21,13 @@ class GovernanceStatus(StrEnum):
     ALLOWED = "ALLOWED"
     BLOCKED = "BLOCKED"
     REVIEW_REQUIRED = "REVIEW_REQUIRED"
+    GOVERNED_COMPLETE = "GOVERNED_COMPLETE"
+    FAILED_VALIDATION = "FAILED_VALIDATION"
 
 
 class AcceptanceState(StrEnum):
     AUTO_ACCEPTED = "AUTO_ACCEPTED"
+    PENDING_REVIEW = "PENDING_REVIEW"
     ACCEPTED_AFTER_REVIEW = "ACCEPTED_AFTER_REVIEW"
     EXCEPTIONED = "EXCEPTIONED"
     REJECTED = "REJECTED"

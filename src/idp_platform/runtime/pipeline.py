@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Protocol, TypedDict
+from typing import Any, NotRequired, Protocol, Required, TypedDict
 
 from jsonschema import Draft202012Validator
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
+
+from idp_platform.contracts.base import AcceptanceState, ExecutionStatus, GovernanceStatus
 
 
 class DomainHarness(Protocol):
@@ -22,28 +24,37 @@ class DomainHarness(Protocol):
 
 
 class PipelineState(TypedDict, total=False):
-    run_id: str
-    type_snapshot: dict[str, str]
-    execution_context: dict[str, Any]
-    parse_artifact: dict[str, Any]
-    schema: dict[str, Any]
-    source_artifact_id: str
-    source_artifact_sha256: str
-    extraction: dict[str, Any]
-    attempts: list[dict[str, Any]]
-    retry_count: int
-    retry_fields: list[str]
-    evidence_errors: list[str]
-    validation_errors: list[str]
-    rules: list[dict[str, Any]]
-    exception_fields: list[str]
-    acceptance_state: str
-    governance_status: str
-    execution_status: str
-    review_case_id: str
-    review_decision: dict[str, Any]
-    review_outcome: str
-    manifest: dict[str, Any]
+    """Durable graph state with explicit overwrite-only channel semantics.
+
+    This graph is sequential: each node emits a complete replacement for its
+    collection-valued fields. It intentionally has no append reducer; one
+    would duplicate attempts/rules whenever a checkpointed node replays.
+    A future parallel graph must introduce a domain-specific reducer and
+    idempotency identity for every concurrently written collection.
+    """
+
+    run_id: Required[str]
+    type_snapshot: Required[dict[str, str]]
+    execution_context: Required[dict[str, Any]]
+    parse_artifact: Required[dict[str, Any]]
+    schema: Required[dict[str, Any]]
+    source_artifact_id: Required[str]
+    source_artifact_sha256: Required[str]
+    extraction: NotRequired[dict[str, Any]]
+    attempts: NotRequired[list[dict[str, Any]]]
+    retry_count: NotRequired[int]
+    retry_fields: NotRequired[list[str]]
+    evidence_errors: NotRequired[list[str]]
+    validation_errors: NotRequired[list[str]]
+    rules: NotRequired[list[dict[str, Any]]]
+    exception_fields: NotRequired[list[str]]
+    acceptance_state: NotRequired[AcceptanceState]
+    governance_status: NotRequired[GovernanceStatus]
+    execution_status: NotRequired[ExecutionStatus]
+    review_case_id: NotRequired[str]
+    review_decision: NotRequired[dict[str, Any]]
+    review_outcome: NotRequired[AcceptanceState]
+    manifest: NotRequired[dict[str, Any]]
 
 
 def _json_schema(type_schema: dict[str, Any]) -> dict[str, Any]:
@@ -134,6 +145,7 @@ def build_package_graph(
             "extraction": domain_harness.extract(state["parse_artifact"]),
             "attempts": domain_harness.initial_attempts(state["parse_artifact"]),
             "retry_count": 0,
+            "execution_status": ExecutionStatus.RUNNING,
         }
 
     def validate(state: PipelineState) -> dict[str, Any]:
@@ -173,7 +185,9 @@ def build_package_graph(
             return {
                 "exception_fields": state["exception_fields"],
                 "acceptance_state": state["review_outcome"],
-                "governance_status": "GOVERNED_COMPLETE",
+                "governance_status": state.get(
+                    "governance_status", GovernanceStatus.GOVERNED_COMPLETE
+                ),
             }
         exception_fields = sorted(
             {rule["field_id"] for rule in state["rules"] if rule.get("result") == "exception"}
@@ -187,8 +201,14 @@ def build_package_graph(
             exception_fields = sorted(set(exception_fields) | {"schema_validation"})
         return {
             "exception_fields": exception_fields,
-            "acceptance_state": "PENDING_REVIEW" if exception_fields else "AUTO_ACCEPTED",
-            "governance_status": "GOVERNED_COMPLETE",
+            "acceptance_state": (
+                AcceptanceState.PENDING_REVIEW if exception_fields else AcceptanceState.AUTO_ACCEPTED
+            ),
+            "governance_status": (
+                GovernanceStatus.FAILED_VALIDATION
+                if state.get("validation_errors")
+                else GovernanceStatus.GOVERNED_COMPLETE
+            ),
         }
 
     def manifest(state: PipelineState) -> dict[str, Any]:
@@ -225,7 +245,7 @@ def build_package_graph(
         review_case_id = prepare_review_case(state["run_id"], state["exception_fields"])
         return {
             "review_case_id": review_case_id,
-            "execution_status": "WAITING_REVIEW",
+            "execution_status": ExecutionStatus.WAITING_REVIEW,
         }
 
     def review_gate(state: PipelineState) -> dict[str, Any]:
@@ -238,14 +258,14 @@ def build_package_graph(
         )
         if not isinstance(decision, dict):
             raise ValueError("Review resume payload must be an object")
-        return {"review_decision": decision, "execution_status": "RUNNING"}
+        return {"review_decision": decision, "execution_status": ExecutionStatus.RUNNING}
 
     def apply_review(state: PipelineState) -> dict[str, Any]:
         action = state["review_decision"].get("action")
         if action == "ACCEPT_EXCEPTIONS":
-            return {"review_outcome": "HUMAN_ACCEPTED"}
+            return {"review_outcome": AcceptanceState.ACCEPTED_AFTER_REVIEW}
         if action == "REJECT_PACKAGE":
-            return {"review_outcome": "REJECTED"}
+            return {"review_outcome": AcceptanceState.REJECTED}
         raise ValueError(f"Unsupported review action: {action!r}")
 
     def after_validation(state: PipelineState) -> str:
@@ -255,7 +275,7 @@ def build_package_graph(
         return "retry" if state.get("retry_fields") and state["retry_count"] < 1 else "rules"
 
     def after_rollup(state: PipelineState) -> str:
-        if state["acceptance_state"] == "PENDING_REVIEW" and prepare_review_case is not None:
+        if state["acceptance_state"] == AcceptanceState.PENDING_REVIEW and prepare_review_case is not None:
             return "prepare_review"
         return "manifest"
 
@@ -270,8 +290,8 @@ def build_package_graph(
     graph.add_node("failed", lambda state: {
         "rules": [{"rule_id": "schema_validation", "field_id": "schema_validation", "result": "exception"}],
         "exception_fields": ["schema_validation"],
-        "acceptance_state": "PENDING_REVIEW",
-        "governance_status": "FAILED_VALIDATION",
+        "acceptance_state": AcceptanceState.PENDING_REVIEW,
+        "governance_status": GovernanceStatus.FAILED_VALIDATION,
     })
     graph.add_edge(START, "extract")
     graph.add_edge("extract", "validate")
