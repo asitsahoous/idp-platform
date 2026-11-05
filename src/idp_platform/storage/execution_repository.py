@@ -286,7 +286,7 @@ class ExecutionRepository:
             if lease is None:
                 return False
             review_case = conn.execute(
-                "SELECT 1 FROM review_cases WHERE run_id=%s AND status='OPEN' FOR UPDATE",
+                "SELECT 1 FROM review_cases WHERE run_id=%s AND status IN ('OPEN','DECIDED') FOR UPDATE",
                 (run_id,),
             ).fetchone()
             if review_case is None:
@@ -529,6 +529,30 @@ class ExecutionRepository:
                 "UPDATE execution_leases SET expires_at=now(),heartbeat_at=now() "
                 "WHERE run_id=%s AND fencing_token=%s AND generation=%s",
                 (run_id, token, generation),
+            )
+            return cursor.rowcount == 1
+
+    def renew_execution_lease(
+        self, run_id: UUID, token: UUID, generation: int, lease_seconds: int
+    ) -> bool:
+        """Extend only a still-current lease; an expired worker cannot revive itself."""
+        with self.pool.connection() as conn, conn.transaction():
+            cursor = conn.execute(
+                "UPDATE execution_leases SET expires_at=now() + (%s * interval '1 second'), "
+                "heartbeat_at=now() WHERE run_id=%s AND fencing_token=%s AND generation=%s "
+                "AND expires_at > now()",
+                (lease_seconds, run_id, token, generation),
+            )
+            return cursor.rowcount == 1
+
+    def renew_outbox_claim(self, event_id: UUID, claim_token: UUID, lease_seconds: int) -> bool:
+        """Extend only the worker's live outbox claim."""
+        with self.pool.connection() as conn:
+            cursor = conn.execute(
+                "UPDATE outbox_events SET claimed_until=now() + (%s * interval '1 second') "
+                "WHERE event_id=%s AND claim_token=%s AND published_at IS NULL "
+                "AND claimed_until > now()",
+                (lease_seconds, event_id, claim_token),
             )
             return cursor.rowcount == 1
 

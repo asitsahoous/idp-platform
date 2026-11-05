@@ -122,6 +122,14 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Kept M0 open: checkpointer-level fencing, lease heartbeat, checkpoint-aware crash recovery, and executable recovery acceptance checks remain required.
 - Confirmed local Git and authenticated GitHub access. No prior parallel Git branches or worktrees existed; parallel work so far was read-only audit only.
 
+## 2026-11-04 — M0 durability: fenced checkpoints and restart recovery
+
+- Added a run-bound `FencedPostgresSaver`. Every LangGraph checkpoint write now validates the execution lease token and generation in the same PostgreSQL transaction as the upstream checkpoint SQL. A stale worker cannot publish a later checkpoint after lease takeover.
+- Added heartbeat renewal for both the execution lease and claimed outbox event while the graph runs. Renewal cannot revive an expired lease; heartbeat loss leaves the outbox event available for recovery rather than recording a false terminal failure.
+- Changed recovery to inspect the durable LangGraph state. An existing incomplete thread continues with checkpoint recovery instead of replaying fresh extraction input; a persisted interrupt is reconciled as parked, and only a real interrupt receives `Command(resume=...)`.
+- The fenced saver depends on the inspected LangGraph/PostgresSaver API contract (LangGraph 1.2.20, checkpoint-postgres 3.2.0). Future dependency upgrades require revalidation of the `_cursor(pipeline=True)` write path.
+- Static compilation passed. Durable worker-termination, concurrency, and review-race acceptance tests remain open before M0 can be declared complete.
+
 ## 2026-11-04 — Durable review parking and resume
 
 - Added the M1/M0 review-gate foundation required by the Implementation Blueprint §2.3: a stable review case is prepared idempotently before a pure LangGraph interrupt node. The worker releases its lease on park.

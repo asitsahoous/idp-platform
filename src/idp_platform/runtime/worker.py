@@ -6,6 +6,7 @@ import json
 import logging
 import time
 from pathlib import Path
+from threading import Event, Thread
 from typing import Any
 from uuid import UUID
 
@@ -15,7 +16,7 @@ from idp_platform.config import Settings
 from idp_platform.domains.registry import resolve_type_snapshot
 from idp_platform.domains.trade_finance.bill_of_lading.v1.fixture_harness import BillOfLadingFixtureHarness
 from idp_platform.providers.parser_gateway import SavedParseArtifactParser
-from idp_platform.runtime.checkpointer import open_checkpointer
+from idp_platform.runtime.checkpointer import LeaseLost, open_checkpointer
 from idp_platform.runtime.graph_registry import GraphVersionSkew, require_compatible_graph
 from idp_platform.runtime.pipeline import build_package_graph
 from idp_platform.storage.artifact_store import ArtifactRef, LocalFilesystemArtifactStore
@@ -27,6 +28,52 @@ logger = logging.getLogger("idp_platform.worker")
 
 class UnsupportedInput(ValueError):
     pass
+
+
+class _LeaseHeartbeat:
+    """Keep worker ownership live while a graph step is executing."""
+
+    def __init__(
+        self, repository: ExecutionRepository, run_id: UUID, lease: dict[str, Any],
+        event_id: UUID, claim_token: UUID, interval_seconds: float = 90.0,
+    ) -> None:
+        self.repository = repository
+        self.run_id = run_id
+        self.lease = lease
+        self.event_id = event_id
+        self.claim_token = claim_token
+        self.interval_seconds = interval_seconds
+        self.stop_event = Event()
+        self.lost = Event()
+        self.thread = Thread(target=self._run, name=f"idp-lease-{run_id}", daemon=True)
+
+    def start(self) -> None:
+        self.thread.start()
+
+    def close(self) -> None:
+        self.stop_event.set()
+        self.thread.join(timeout=self.interval_seconds + 5)
+
+    def ensure_current(self) -> None:
+        if self.lost.is_set():
+            raise LeaseLost("Lease or outbox claim was lost while the graph was running")
+
+    def _run(self) -> None:
+        while not self.stop_event.wait(self.interval_seconds):
+            try:
+                execution_ok = self.repository.renew_execution_lease(
+                    self.run_id, self.lease["fencing_token"], self.lease["generation"], 600
+                )
+                outbox_ok = self.repository.renew_outbox_claim(
+                    self.event_id, self.claim_token, 300
+                )
+            except Exception:
+                logger.exception("Lease heartbeat failed", extra={"run_id": str(self.run_id)})
+                self.lost.set()
+                return
+            if not execution_ok or not outbox_ok:
+                self.lost.set()
+                return
 
 
 class LocalWorker:
@@ -81,7 +128,15 @@ class LocalWorker:
                 ):
                     repository.release_outbox_claim(event["event_id"], claim_token)
                     return False
-                result = self._execute_graph(repository, row, run_id, lease, resume_decision)
+                heartbeat = _LeaseHeartbeat(
+                    repository, run_id, lease, event["event_id"], claim_token
+                )
+                heartbeat.start()
+                try:
+                    result = self._execute_graph(repository, row, run_id, lease, resume_decision)
+                    heartbeat.ensure_current()
+                finally:
+                    heartbeat.close()
                 if "__interrupt__" in result:
                     if not repository.mark_execution_parked(
                         run_id, lease["fencing_token"], lease["generation"]
@@ -94,6 +149,10 @@ class LocalWorker:
                     repository.mark_outbox_published(event["event_id"], claim_token)
                     return True
                 manifest = result["manifest"]
+                if not repository.renew_execution_lease(
+                    run_id, lease["fencing_token"], lease["generation"], 600
+                ):
+                    raise LeaseLost("Lost lease before immutable manifest publication")
                 manifest_bytes = json.dumps(manifest, indent=2, ensure_ascii=False).encode("utf-8")
                 manifest_ref = LocalFilesystemArtifactStore(self.settings.artifact_root).put(
                     f"runs/{run_id}/manifest.json", manifest_bytes, "application/json"
@@ -137,6 +196,10 @@ class LocalWorker:
                             run_id, lease["fencing_token"], lease["generation"]
                         )
                         return True
+                repository.release_outbox_claim(event["event_id"], claim_token)
+                return False
+            except LeaseLost:
+                logger.warning("Worker ownership lost; leaving outbox event for recovery", extra={"run_id": str(run_id)})
                 repository.release_outbox_claim(event["event_id"], claim_token)
                 return False
             except Exception as exc:
@@ -207,19 +270,34 @@ class LocalWorker:
                 )
             )
 
-        with open_checkpointer(self.settings.database_url) as checkpointer:
+        with open_checkpointer(
+            self.settings.database_url,
+            run_id=run_id,
+            token=lease["fencing_token"],
+            generation=lease["generation"],
+        ) as checkpointer:
             graph = build_package_graph(
                 BillOfLadingFixtureHarness(),
                 checkpointer,
                 prepare_review_case=prepare_review_case,
             )
             config = {"configurable": {"thread_id": str(run_id)}}
+            checkpoint = checkpointer.get_tuple(config)
+            if checkpoint is not None:
+                snapshot = graph.get_state(config)
+                if snapshot.values.get("manifest") and not snapshot.interrupts:
+                    return dict(snapshot.values)
+                if snapshot.interrupts:
+                    if resume_decision:
+                        return graph.invoke(
+                            Command(resume=resume_decision["decision"]), config=config, durability="sync"
+                        )
+                    return {"__interrupt__": snapshot.interrupts}
+                # This is crash recovery after an ordinary graph step. It must
+                # continue the saved thread rather than replay initial input.
+                return graph.invoke(None, config=config, durability="sync")
             if resume_decision:
-                return graph.invoke(
-                    Command(resume=resume_decision["decision"]),
-                    config=config,
-                    durability="sync",
-                )
+                raise UnsupportedInput("Resume requested without a durable graph checkpoint")
             return graph.invoke(
                 {
                     "run_id": str(run_id),
