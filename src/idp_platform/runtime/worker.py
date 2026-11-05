@@ -14,12 +14,14 @@ from uuid import UUID
 from langgraph.types import Command
 
 from idp_platform.config import Settings
-from idp_platform.domains.registry import domain_pack_path, resolve_domain_binding, resolve_type_snapshot
+from idp_platform.domains.registry import (
+    domain_pack_path, resolve_domain_binding, resolve_retry_policy, resolve_type_snapshot,
+)
 from idp_platform.providers.domain_harness import create_domain_harness
 from idp_platform.providers.parser_gateway import SavedParseArtifactParser
 from idp_platform.runtime.checkpointer import LeaseLost, open_checkpointer
 from idp_platform.runtime.graph_registry import GraphVersionSkew, require_compatible_graph
-from idp_platform.runtime.pipeline import build_package_graph
+from idp_platform.runtime.pipeline import build_package_graph, package_recursion_limit
 from idp_platform.storage.artifact_store import ArtifactRef, LocalFilesystemArtifactStore
 from idp_platform.storage.database import create_pool
 from idp_platform.storage.execution_repository import ExecutionRepository
@@ -239,18 +241,21 @@ class LocalWorker:
         lease: dict[str, Any],
         resume_decision: dict[str, Any] | None,
     ) -> dict[str, Any]:
+        # Reject unavailable builds before interpreting their type/policy pins.
+        context = row["execution_context"]
+        require_compatible_graph(context)
         binding = resolve_domain_binding(row["sector_id"], row["document_type_id"], row["type_version"])
+        retry_policy = resolve_retry_policy(binding)
         snapshot = resolve_type_snapshot(row["sector_id"], row["document_type_id"], row["type_version"])
         if snapshot.digest != row["type_digest"]:
             raise UnsupportedInput("Pinned type snapshot digest does not match the local pack")
-        context = row["execution_context"]
         if (context.get("graph_version") != row["graph_version"]
                 or context.get("type_snapshot", {}).get("digest") != row["type_digest"]
                 or context.get("rules_version") != binding.rules_version
                 or context.get("model_registry_version") != binding.model_registry_version
-                or context.get("prompt_builder_version") != binding.prompt_builder_version):
+                or context.get("prompt_builder_version") != binding.prompt_builder_version
+                or context.get("retry_policy") != retry_policy):
             raise UnsupportedInput("Pinned execution context does not match package version fields")
-        require_compatible_graph(context)
         ref = ArtifactRef(**row["source_artifact"])
         raw = LocalFilesystemArtifactStore(self.settings.artifact_root).get(ref)
         pack = domain_pack_path(row["sector_id"], row["document_type_id"], row["type_version"])
@@ -322,7 +327,10 @@ class LocalWorker:
                 prepare_review_case=prepare_review_case,
                 execute_attempt=execute_attempt,
             )
-            config = {"configurable": {"thread_id": str(run_id)}}
+            config = {
+                "configurable": {"thread_id": str(run_id)},
+                "recursion_limit": package_recursion_limit(schema, retry_policy),
+            }
             checkpoint = checkpointer.get_tuple(config)
             if checkpoint is not None:
                 snapshot = graph.get_state(config)
@@ -353,6 +361,7 @@ class LocalWorker:
                     "source_artifact_id": ref.artifact_id,
                     "source_artifact_sha256": ref.sha256,
                     "schema": schema,
+                    "retry_policy": retry_policy,
                 },
                 config=config,
                 durability="sync",

@@ -11,7 +11,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from idp_platform.contracts.base import AcceptanceState, ExecutionStatus, GovernanceStatus
-from idp_platform.contracts.domain import DomainHarness
+from idp_platform.contracts.domain import DomainHarness, RetryPolicy
 
 
 AttemptExecutor = Callable[[str, dict[str, Any], Callable[[], dict[str, Any]]], dict[str, Any]]
@@ -32,11 +32,12 @@ class PipelineState(TypedDict, total=False):
     execution_context: Required[dict[str, Any]]
     parse_artifact: Required[dict[str, Any]]
     schema: Required[dict[str, Any]]
+    retry_policy: Required[RetryPolicy]
     source_artifact_id: Required[str]
     source_artifact_sha256: Required[str]
     extraction: NotRequired[dict[str, Any]]
     attempts: NotRequired[list[dict[str, Any]]]
-    retry_count: NotRequired[int]
+    attempt_counts: NotRequired[dict[str, int]]
     retry_fields: NotRequired[list[str]]
     evidence_errors: NotRequired[list[str]]
     validation_errors: NotRequired[list[str]]
@@ -175,6 +176,30 @@ def _normalize_quote(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip().casefold()
 
 
+def _next_retry_field(state: PipelineState) -> str | None:
+    """Choose one eligible field deterministically from the pinned policy."""
+    policy = state["retry_policy"]
+    for field_id in sorted(set(state.get("retry_fields", []))):
+        max_attempts = policy["field_max_attempts"].get(field_id, policy["default_max_attempts"])
+        if state["attempt_counts"][field_id] < max_attempts:
+            return field_id
+    return None
+
+
+def package_recursion_limit(schema: dict[str, Any], retry_policy: RetryPolicy) -> int:
+    """Allow the complete configured retry budget and the terminal graph path.
+
+    The longest acyclic path has ten node executions, including the review
+    path. Each retry adds retry/validate/verify; two extra steps cover graph
+    input and termination bookkeeping. Recovery can use the same full bound.
+    """
+    max_retries = sum(
+        retry_policy["field_max_attempts"].get(field["name"], retry_policy["default_max_attempts"]) - 1
+        for field in schema["fields"]
+    )
+    return 12 + 3 * max_retries
+
+
 def build_package_graph(
     domain_harness: DomainHarness,
     checkpointer: Any = None,
@@ -189,11 +214,15 @@ def build_package_graph(
     """
 
     def extract(state: PipelineState) -> dict[str, Any]:
+        if state["execution_context"].get("retry_policy") != state["retry_policy"]:
+            raise ValueError("Graph retry policy does not match the pinned execution context")
         def compute() -> dict[str, Any]:
             return {
                 "extraction": domain_harness.extract(state["parse_artifact"]),
                 "attempts": domain_harness.initial_attempts(state["parse_artifact"]),
-                "retry_count": 0,
+                # Extraction attempts every schema field, including fields
+                # without a detailed fixture trace in the attempts list.
+                "attempt_counts": {field["name"]: 1 for field in state["schema"]["fields"]},
                 "execution_status": ExecutionStatus.RUNNING,
             }
         if execute_attempt is None:
@@ -218,21 +247,29 @@ def build_package_graph(
         }
 
     def retry(state: PipelineState) -> dict[str, Any]:
-        field_id = state["retry_fields"][0]
-        operation_key = f"retry:{field_id}:{state['retry_count'] + 2}"
+        field_id = _next_retry_field(state)
+        if field_id is None:
+            raise ValueError("Retry was reached without an eligible field attempt")
+        attempt_number = state["attempt_counts"][field_id] + 1
+        operation_key = f"retry:{field_id}:{attempt_number}"
         def compute() -> dict[str, Any]:
             updated = domain_harness.retry(state["parse_artifact"], state["extraction"], field_id)
-            new_attempt = domain_harness.retry_attempt(updated, field_id)
+            new_attempt = {
+                **domain_harness.retry_attempt(updated, field_id),
+                # The graph owns logical attempt identity and numbering.
+                "field_id": field_id,
+                "attempt": attempt_number,
+            }
             return {
                 "extraction": updated,
                 "attempts": [*state["attempts"], new_attempt],
-                "retry_count": state["retry_count"] + 1,
+                "attempt_counts": {**state["attempt_counts"], field_id: attempt_number},
             }
         if execute_attempt is None:
             return compute()
         return execute_attempt(
             operation_key,
-            {"field_id": field_id, "retry_count": state["retry_count"], "extraction": state["extraction"]},
+            {"field_id": field_id, "attempt": attempt_number, "extraction": state["extraction"]},
             compute,
         )
 
@@ -279,7 +316,7 @@ def build_package_graph(
         return {
             "manifest": {
                 "manifest_version": "1",
-                "pipeline_version": "m1.0",
+                "pipeline_version": "m2.0",
                 "run_id": state["run_id"],
                 "type_snapshot": state["type_snapshot"],
                 "execution_context": state["execution_context"],
@@ -291,6 +328,7 @@ def build_package_graph(
                 "parse_element_ids": [item["element_id"] for item in document.get("elements", [])],
                 "extraction": state["extraction"],
                 "attempts": state["attempts"],
+                "attempt_counts": state["attempt_counts"],
                 "validation_errors": state.get("validation_errors", []),
                 "evidence_errors": state.get("evidence_errors", []),
                 "rules": state["rules"],
@@ -335,7 +373,7 @@ def build_package_graph(
         return "failed" if state.get("validation_errors") else "verify"
 
     def after_verification(state: PipelineState) -> str:
-        return "retry" if state.get("retry_fields") and state["retry_count"] < 1 else "rules"
+        return "retry" if _next_retry_field(state) is not None else "rules"
 
     def after_rollup(state: PipelineState) -> str:
         if state["acceptance_state"] == AcceptanceState.PENDING_REVIEW and prepare_review_case is not None:

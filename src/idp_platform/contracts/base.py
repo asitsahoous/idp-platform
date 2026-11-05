@@ -6,6 +6,8 @@ Domain-specific fields and rules belong in versioned type snapshots, not here.
 from dataclasses import dataclass
 from enum import StrEnum
 
+from idp_platform.contracts.domain import RetryPolicy
+
 
 class ExecutionStatus(StrEnum):
     PENDING = "PENDING"
@@ -67,4 +69,5 @@ class ExecutionContext:
     rules_version: str
     model_registry_version: str
     prompt_builder_version: str
+    retry_policy: RetryPolicy
 

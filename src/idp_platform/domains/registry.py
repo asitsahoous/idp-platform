@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from idp_platform.contracts.base import TypeSnapshotRef
+from idp_platform.contracts.domain import RetryPolicy
 
 _IDENTIFIER = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
 
@@ -27,18 +29,19 @@ class DomainBinding:
     prompt_builder_version: str
     fixture_filename: str
     expected_filename: str
+    retry_policy_filename: str
 
 
 _BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
     ("trade_finance", "bill_of_lading", "v1"): DomainBinding(
         "trade_finance", "bill_of_lading", "v1", "trade_finance.bill_of_lading.v1",
         "bill-of-lading-rules-v1", "fixture-v1", "fixture-harness-v1",
-        "fixture_parse_artifact.json", "fixture_expected_extraction.json",
+        "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
     ),
     ("insurance", "certificate_of_insurance", "v1"): DomainBinding(
         "insurance", "certificate_of_insurance", "v1", "insurance.certificate_of_insurance.v1",
         "certificate-of-insurance-rules-v1", "fixture-v1", "fixture-harness-v1",
-        "fixture_parse_artifact.json", "fixture_expected_extraction.json",
+        "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
     ),
 }
 
@@ -96,3 +99,30 @@ def resolve_domain_binding(sector_id: str, document_type_id: str, version: str) 
         raise UnknownTypeSnapshot(
             f"No executable domain binding: {sector_id}/{document_type_id}/{version}"
         ) from exc
+
+
+def resolve_retry_policy(binding: DomainBinding) -> RetryPolicy:
+    """Load the registered pack's declarative attempt limits or fail closed."""
+    pack = domain_pack_path(binding.sector_id, binding.document_type_id, binding.version)
+    policy = json.loads((pack / binding.retry_policy_filename).read_text(encoding="utf-8"))
+    if not isinstance(policy, dict) or set(policy) != {
+        "policy_version", "default_max_attempts", "field_max_attempts"
+    }:
+        raise ValueError("Retry policy must declare its version, default and field attempt limits")
+    if policy["policy_version"] != "1":
+        raise ValueError("Unsupported retry policy version")
+    overrides = policy["field_max_attempts"]
+    if not isinstance(overrides, dict):
+        raise ValueError("Retry policy field_max_attempts must be an object")
+    limits = [policy["default_max_attempts"], *overrides.values()]
+    if any(type(limit) is not int or limit < 1 for limit in limits):
+        raise ValueError("Retry policy limits must be positive integers including the initial attempt")
+    schema = json.loads((pack / "schema.json").read_text(encoding="utf-8"))
+    unknown_fields = set(overrides) - {field["name"] for field in schema["fields"]}
+    if unknown_fields:
+        raise ValueError(f"Retry policy references unknown schema fields: {sorted(unknown_fields)}")
+    return {
+        "policy_version": policy["policy_version"],
+        "default_max_attempts": policy["default_max_attempts"],
+        "field_max_attempts": overrides,
+    }

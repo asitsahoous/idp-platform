@@ -1,0 +1,5 @@
+{
+  "policy_version": "1",
+  "default_max_attempts": 1,
+  "field_max_attempts": {}
+}

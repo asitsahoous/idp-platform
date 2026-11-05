@@ -9,14 +9,16 @@ from uuid import uuid4
 import uvicorn
 
 from idp_platform.config import get_settings
-from idp_platform.domains.registry import domain_pack_path, resolve_domain_binding, resolve_type_snapshot
+from idp_platform.domains.registry import (
+    domain_pack_path, resolve_domain_binding, resolve_retry_policy, resolve_type_snapshot,
+)
 from idp_platform.evaluation.scoring import score_manifest
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
 from idp_platform.storage.database import apply_migrations
 from idp_platform.runtime.checkpointer import open_checkpointer
 from idp_platform.runtime.graph_registry import current_graph_build
 from idp_platform.providers.domain_harness import create_domain_harness
-from idp_platform.runtime.pipeline import build_package_graph
+from idp_platform.runtime.pipeline import build_package_graph, package_recursion_limit
 
 
 def main() -> None:
@@ -60,6 +62,7 @@ def main() -> None:
 
 def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: str) -> None:
     binding = resolve_domain_binding(sector_id, document_type_id, type_version)
+    retry_policy = resolve_retry_policy(binding)
     pack = domain_pack_path(sector_id, document_type_id, type_version)
     parse_path = pack / binding.fixture_filename
     parse_bytes = parse_path.read_bytes()
@@ -96,13 +99,18 @@ def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: 
                     "rules_version": binding.rules_version,
                     "model_registry_version": binding.model_registry_version,
                     "prompt_builder_version": binding.prompt_builder_version,
+                    "retry_policy": retry_policy,
                 },
                 "parse_artifact": parse_artifact,
                 "source_artifact_id": f"runs/{run_id}/parse_fixture.json",
                 "source_artifact_sha256": hashlib.sha256(parse_bytes).hexdigest(),
                 "schema": schema,
+                "retry_policy": retry_policy,
             },
-            config={"configurable": {"thread_id": run_id}},
+            config={
+                "configurable": {"thread_id": run_id},
+                "recursion_limit": package_recursion_limit(schema, retry_policy),
+            },
             durability="sync",
         )
     manifest = result["manifest"]
