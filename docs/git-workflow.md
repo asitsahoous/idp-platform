@@ -42,14 +42,18 @@ Parallel branches may own non-overlapping work such as fixture evaluation,
 documentation, static infrastructure, or a new domain pack once its shared
 interfaces are stable.
 
-## Integration rule
+## Approval-only Git operations
 
-1. Commit small, coherent changes on the owning branch.
-2. Compile and run the approved acceptance checks in that worktree.
-3. Push the branch to the private remote.
-4. Review the branch against its parent, then merge in dependency order.
-5. Merge into `main` only after the milestone exit criteria are met.
+The assistant may inspect repository state, edit files, run local checks, and
+prepare a reviewable diff. It must not commit, push, merge, rebase, cherry-pick,
+create or delete branches/worktrees, or change remotes unless the user explicitly
+approves that specific Git operation in the current task. Approval for one
+operation does not authorize another. Never infer approval from a request to
+implement, test, or prepare a change.
 
-No branch is evidence that a milestone passed. For example, the current M0
-branches are intentionally not merged into `main` until crash, takeover,
-checkpoint-recovery, and review-race acceptance checks have passed.
+Before requesting approval, finish the requested local work and report the exact
+branch, files, checks, and Git operation proposed. Leave all changes uncommitted
+by default. No operation may bypass normal review or milestone acceptance.
+
+No branch is evidence that a milestone passed. M0 acceptance and local backup
+and restore procedures must be reviewed before integration is proposed.
