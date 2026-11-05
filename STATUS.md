@@ -23,11 +23,12 @@ private GitHub branches, then reviewed and integrated in dependency order.
 | Canonical parse validation | `codex/m2-parser-contract` | `215b971` |
 | Domain-configured retry budgets | `codex/m2-attempt-budgets` | `3bd62fb` |
 | Declarative element contracts | `codex/m2-element-contract` | `81d7277` |
+| Declarative simple-field extractor | `codex/m2-declarative-extractor` | `245ece5` |
 
 ## Next module
 
-Next: generic extractor boundary over the pinned element contracts, followed by
-the M0 executable recovery/concurrency acceptance suite.
+Next: M0 executable recovery/concurrency acceptance suite, then M3 package
+classification and packet completeness.
 
 ## Open milestone gates
 
