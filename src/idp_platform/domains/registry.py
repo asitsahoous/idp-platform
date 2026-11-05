@@ -10,6 +10,7 @@ from pathlib import Path
 
 from idp_platform.contracts.base import TypeSnapshotRef
 from idp_platform.contracts.domain import ElementContract, ElementFieldContract, RetryPolicy
+from idp_platform.contracts.packet import PacketManifest
 
 _IDENTIFIER = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
 
@@ -197,3 +198,59 @@ def resolve_element_contract(binding: DomainBinding) -> ElementContract:
     if missing:
         raise ValueError(f"Element contract is missing schema fields: {sorted(missing)}")
     return {"contract_version": contract["contract_version"], "fields": fields}
+
+
+def resolve_packet_manifest(
+    sector_id: str, packet_type_id: str, version: str
+) -> tuple[PacketManifest, str]:
+    """Load a packet policy and its byte-level pin without executing its rules.
+
+    Packet policy is declarative.  The first M3 increment records whether a
+    packet has every required document; later rule-pack code may evaluate only
+    the already-pinned comparison declarations.
+    """
+    for value in (sector_id, packet_type_id, version):
+        if not _IDENTIFIER.fullmatch(value):
+            raise ValueError("Packet identifiers may contain lowercase letters, digits, _ and -")
+    root = Path(__file__).parent
+    path = (root / sector_id / packet_type_id / version / "packet_manifest.json").resolve()
+    if not path.is_relative_to(root.resolve()) or not path.is_file():
+        raise UnknownTypeSnapshot(f"Unknown packet manifest: {sector_id}/{packet_type_id}/{version}")
+    raw = path.read_bytes()
+    try:
+        manifest = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError("Packet manifest must be valid JSON") from exc
+    required = {"packet_type_id", "version", "required_document_types", "comparison_rules"}
+    if not isinstance(manifest, dict) or set(manifest) != required:
+        raise ValueError("Packet manifest has an unsupported shape")
+    if manifest["packet_type_id"] != packet_type_id or manifest["version"] != version:
+        raise ValueError("Packet manifest identity does not match its path")
+    document_types = manifest["required_document_types"]
+    if (
+        not isinstance(document_types, list)
+        or not document_types
+        or len(document_types) != len(set(document_types))
+        or any(not isinstance(item, str) or not _IDENTIFIER.fullmatch(item) for item in document_types)
+    ):
+        raise ValueError("Packet required document types must be unique valid identifiers")
+    rules = manifest["comparison_rules"]
+    if not isinstance(rules, list):
+        raise ValueError("Packet comparison_rules must be a list")
+    rule_ids: set[str] = set()
+    for rule in rules:
+        if not isinstance(rule, dict) or set(rule) != {"rule_id", "version", "depends_on"}:
+            raise ValueError("Packet comparison rules have an unsupported shape")
+        if not isinstance(rule["rule_id"], str) or not _IDENTIFIER.fullmatch(rule["rule_id"]):
+            raise ValueError("Packet comparison rule IDs must be valid identifiers")
+        if rule["rule_id"] in rule_ids or not isinstance(rule["version"], str) or not rule["version"]:
+            raise ValueError("Packet comparison rules must have unique IDs and versions")
+        dependencies = rule["depends_on"]
+        if (
+            not isinstance(dependencies, list)
+            or not dependencies
+            or any(item not in document_types for item in dependencies)
+        ):
+            raise ValueError("Packet comparison rules may depend only on required document types")
+        rule_ids.add(rule["rule_id"])
+    return manifest, hashlib.sha256(raw).hexdigest()

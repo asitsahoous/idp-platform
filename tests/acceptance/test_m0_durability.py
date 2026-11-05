@@ -24,10 +24,12 @@ from langgraph.graph import START, StateGraph
 
 from idp_platform.config import Settings
 from idp_platform.contracts.base import ExecutionContext
+from idp_platform.contracts.packet import PacketSubmission
 from idp_platform.contracts.review import ReviewAction, ReviewDecisionSubmission
 from idp_platform.domains.registry import (
     domain_pack_path,
     resolve_domain_binding,
+    resolve_packet_manifest,
     resolve_retry_policy,
     resolve_type_snapshot,
 )
@@ -37,6 +39,7 @@ from idp_platform.runtime.worker import LocalWorker
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
 from idp_platform.storage.database import apply_migrations, create_pool
 from idp_platform.storage.execution_repository import ExecutionRepository, PackageSubmission
+from idp_platform.storage.packet_repository import PacketRepository
 
 
 def _database_name(url: str) -> str:
@@ -351,6 +354,96 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         self.assertEqual(self.repository.get_package_by_id(run_id)["status"], "COMPLETED")
         events = self.repository.list_events("acceptance-tenant", run_id) or []
         self.assertEqual(sum(event["event_type"] == "EXECUTION_COMPLETED" for event in events), 1)
+
+
+class PacketFoundationAcceptanceTests(unittest.TestCase):
+    """M3 foundation: incomplete packets remain inspectable, never rejected."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.database_url = _acceptance_database_url()
+        apply_migrations(cls.database_url)
+        cls.pool = create_pool(cls.database_url)
+        cls.documents = ExecutionRepository(cls.pool)
+        cls.packets = PacketRepository(cls.pool)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.pool.close()
+
+    def _document_submission(self) -> PackageSubmission:
+        nonce = uuid4().hex
+        return PackageSubmission(
+            tenant_id="acceptance-tenant",
+            idempotency_key=f"packet-document-{nonce}",
+            request_digest=f"packet-document-request-{nonce}",
+            source_artifact={"artifact_id": f"packet-source-{nonce}", "sha256": nonce},
+            sector_id="trade_finance",
+            document_type_id="bill_of_lading",
+            type_version="v1",
+            type_digest=f"snapshot-{nonce}",
+            execution_context={"packet_acceptance": nonce},
+        )
+
+    def test_partial_letter_of_credit_packet_preserves_document_and_missing_set(self) -> None:
+        manifest, manifest_digest = resolve_packet_manifest(
+            "trade_finance", "letter_of_credit", "v1"
+        )
+        submission = PacketSubmission(
+            tenant_id="acceptance-tenant",
+            idempotency_key=f"lc-presentation-{uuid4().hex}",
+            request_digest=f"packet-request-{uuid4().hex}",
+            sector_id="trade_finance",
+            packet_type_id="letter_of_credit",
+            packet_version="v1",
+            manifest_digest=manifest_digest,
+        )
+        packet = self.packets.submit_packet(submission)
+        replay = self.packets.submit_packet(submission)
+        document_run_id = self.documents.submit_package(self._document_submission()).run_id
+
+        self.assertTrue(packet.created)
+        self.assertFalse(replay.created)
+        self.assertTrue(
+            self.packets.attach_document(
+                "acceptance-tenant",
+                packet.packet_id,
+                document_run_id,
+                provenance={"classification": "declared", "segmentation": "single_document"},
+            )
+        )
+        self.assertFalse(
+            self.packets.attach_document(
+                "acceptance-tenant",
+                packet.packet_id,
+                document_run_id,
+                provenance={"classification": "declared", "segmentation": "single_document"},
+            )
+        )
+        evaluation = self.packets.evaluate_completeness(
+            "acceptance-tenant", packet.packet_id, manifest, manifest_digest
+        )
+
+        self.assertEqual(evaluation["status"], "INCOMPLETE")
+        self.assertEqual(
+            evaluation["missing_document_types"],
+            ["certificate_of_origin", "commercial_invoice", "insurance_document", "packing_list"],
+        )
+        self.assertEqual(self.packets.get_packet("acceptance-tenant", packet.packet_id)["status"], "INCOMPLETE")
+        events = self.packets.list_packet_events("acceptance-tenant", packet.packet_id) or []
+        self.assertEqual(
+            [event["event_type"] for event in events],
+            ["PACKET_REGISTERED", "PACKET_DOCUMENT_ATTACHED", "PACKET_COMPLETENESS_EVALUATED"],
+        )
+        self.assertEqual(
+            evaluation["comparison_rules_deferred"],
+            [
+                "ports_match_credit",
+                "gross_weight_consistent",
+                "beneficiary_name_variance",
+                "insurance_coverage_matches_cif",
+            ],
+        )
 
 
 if __name__ == "__main__":
