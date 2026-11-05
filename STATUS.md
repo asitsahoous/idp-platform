@@ -33,5 +33,8 @@ classification and packet completeness.
 ## Open milestone gates
 
 - M0: executable recovery/takeover/review-race acceptance suite.
-- M2: reusable element contract and generic extractor boundary.
+- M2: implementation is materially advanced but **not milestone-complete**:
+  the second-sector end-to-end acceptance run was not performed, and the
+  generic extractor currently supports only simple Text/Presence fields.
+  Table/Derived behavior remains specialized behind the same registry.
 - M3–M5: see the canonical plan.
