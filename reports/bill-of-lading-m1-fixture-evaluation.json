@@ -1,0 +1,118 @@
+{
+  "evaluation_version": "1",
+  "fixture": "parse-fixture-bol-0001",
+  "metrics": {
+    "field_exact_match": {
+      "correct": 15,
+      "total": 15,
+      "rate": 1.0
+    },
+    "evidence_grounding": {
+      "grounded": 15,
+      "total": 15,
+      "rate": 1.0
+    },
+    "field_completeness": {
+      "complete": 15,
+      "total": 15,
+      "rate": 1.0
+    },
+    "downstream_decision_correct": true,
+    "fully_loaded_cost_per_accepted_page": null
+  },
+  "cost_note": "Not measured for this fixture run; local compute and labor cost accounting is not wired yet.",
+  "per_field": [
+    {
+      "field_id": "bl_number",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "booking_number",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "shipper_name",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "consignee_name",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "notify_party",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "issued_to_order",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "vessel_name",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "voyage_number",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "port_of_loading",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "port_of_discharge",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "original_or_copy",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "goods_lines",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "gross_weight_kg",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "endorsement_present",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    },
+    {
+      "field_id": "endorsement_legibility",
+      "exact_value_match": true,
+      "grounded": true,
+      "complete": true
+    }
+  ],
+  "manifest_sha256": "13a15031d08f2589d52c9e87114d99f505c6a5757e4078c4fc2e37ac493157a8",
+  "expected_fixture_sha256": "7364ecc8d1e25ce19c96609a3173c47b23e358d873a9c06b985919c24abe3e77"
+}

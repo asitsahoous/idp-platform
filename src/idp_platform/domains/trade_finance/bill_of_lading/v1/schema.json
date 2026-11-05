@@ -1,0 +1,30 @@
+{
+  "type_id": "bill-of-lading",
+  "snapshot_version": "1.4.0",
+  "source": "Implementation Blueprint, section 5.3. A field declared without a consequence class fails snapshot validation and the type cannot be activated.",
+  "fields": [
+    {"name": "bl_number", "type": "string", "consequence_class": "high", "normalization": "uppercase-strip"},
+    {"name": "booking_number", "type": "string", "consequence_class": "medium"},
+    {"name": "shipper_name", "type": "string", "consequence_class": "high"},
+    {"name": "consignee_name", "type": "string", "consequence_class": "high"},
+    {"name": "notify_party", "type": "string", "consequence_class": "medium"},
+    {"name": "issued_to_order", "type": "boolean", "consequence_class": "high"},
+    {"name": "vessel_name", "type": "string", "consequence_class": "medium"},
+    {"name": "voyage_number", "type": "string", "consequence_class": "low"},
+    {"name": "port_of_loading", "type": "port_code", "consequence_class": "medium", "reference_data": "UN/LOCODE table, version pinned in the ExecutionContext"},
+    {"name": "port_of_discharge", "type": "port_code", "consequence_class": "medium", "reference_data": "UN/LOCODE table, version pinned in the ExecutionContext"},
+    {"name": "original_or_copy", "type": "enum", "values": ["original", "copy", "draft"], "consequence_class": "medium"},
+    {"name": "goods_lines", "type": "table", "consequence_class": "medium", "element": "Table", "key_column": "line_id",
+     "columns": [
+       {"name": "line_id", "type": "string"},
+       {"name": "description", "type": "string"},
+       {"name": "marks", "type": "string"},
+       {"name": "packages", "type": "integer"},
+       {"name": "gross_weight_kg", "type": "decimal"},
+       {"name": "measurement_cbm", "type": "decimal"}
+     ]},
+    {"name": "gross_weight_kg", "type": "decimal", "consequence_class": "medium", "derived_from": "goods_lines", "note": "Derived by summing goods_lines gross_weight_kg. The footer total is a cross-check only, never the source."},
+    {"name": "endorsement_present", "type": "boolean", "consequence_class": "high", "element": "Presence"},
+    {"name": "endorsement_legibility", "type": "enum", "values": ["legible", "low", "illegible"], "consequence_class": "high", "element": "Presence", "note": "Meaningful only when endorsement_present is true. When presence is false this field is null with null_reason not_applicable."}
+  ]
+}

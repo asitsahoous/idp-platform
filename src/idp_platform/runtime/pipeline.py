@@ -1,0 +1,298 @@
+"""Explicit, resumable graph for schema-bound document processing."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any, Protocol, TypedDict
+
+from jsonschema import Draft202012Validator
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
+
+
+class DomainHarness(Protocol):
+    """Domain pack operations plugged into the sector-neutral graph."""
+
+    def extract(self, parse_artifact: dict[str, Any]) -> dict[str, Any]: ...
+    def initial_attempts(self, parse_artifact: dict[str, Any]) -> list[dict[str, Any]]: ...
+    def verify(self, parse_artifact: dict[str, Any], extraction: dict[str, Any]) -> dict[str, Any]: ...
+    def retry(self, parse_artifact: dict[str, Any], extraction: dict[str, Any], field_id: str) -> dict[str, Any]: ...
+    def retry_attempt(self, extraction: dict[str, Any], field_id: str) -> dict[str, Any]: ...
+    def apply_rules(self, extraction: dict[str, Any], attempts: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
+
+
+class PipelineState(TypedDict, total=False):
+    run_id: str
+    type_snapshot: dict[str, str]
+    execution_context: dict[str, Any]
+    parse_artifact: dict[str, Any]
+    schema: dict[str, Any]
+    source_artifact_id: str
+    source_artifact_sha256: str
+    extraction: dict[str, Any]
+    attempts: list[dict[str, Any]]
+    retry_count: int
+    retry_fields: list[str]
+    evidence_errors: list[str]
+    validation_errors: list[str]
+    rules: list[dict[str, Any]]
+    exception_fields: list[str]
+    acceptance_state: str
+    governance_status: str
+    execution_status: str
+    review_case_id: str
+    review_decision: dict[str, Any]
+    review_outcome: str
+    manifest: dict[str, Any]
+
+
+def _json_schema(type_schema: dict[str, Any]) -> dict[str, Any]:
+    properties: dict[str, Any] = {}
+    for field in type_schema["fields"]:
+        field_type = field["type"]
+        if field_type == "table":
+            columns = {}
+            for column in field["columns"]:
+                kind = column["type"]
+                columns[column["name"]] = {
+                    "type": "integer" if kind == "integer" else "string",
+                    **({"pattern": r"^-?\d+(?:\.\d+)?$"} if kind == "decimal" else {}),
+                }
+            schema = {
+                "type": ["array", "null"],
+                "items": {
+                    "type": "object",
+                    "properties": columns,
+                    "required": list(columns),
+                    "additionalProperties": False,
+                },
+            }
+        elif field_type == "boolean":
+            schema = {"type": ["boolean", "null"]}
+        elif field_type == "enum":
+            schema = {"type": ["string", "null"], "enum": [*field["values"], None]}
+        elif field_type == "integer":
+            schema = {"type": ["integer", "null"]}
+        else:
+            schema = {"type": ["string", "null"]}
+            if field_type == "decimal":
+                schema["pattern"] = r"^-?\d+(?:\.\d+)?$"
+        properties[field["name"]] = schema
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
+
+
+def _validate_values(state: PipelineState) -> list[str]:
+    values = {
+        field_id: field.get("normalized_value")
+        for field_id, field in state["extraction"].items()
+    }
+    return [error.message for error in Draft202012Validator(_json_schema(state["schema"])).iter_errors(values)]
+
+
+def _verify_evidence(state: PipelineState) -> list[str]:
+    parse_artifact = state["parse_artifact"]
+    elements = {item["element_id"]: item for item in parse_artifact.get("elements", [])}
+    errors: list[str] = []
+    for field_id, field in state["extraction"].items():
+        value = field.get("normalized_value")
+        evidence = field.get("evidence", [])
+        if value is None and not field.get("null_reason"):
+            errors.append(f"{field_id}: null value is missing null_reason")
+        if value is not None and not evidence:
+            errors.append(f"{field_id}: non-null value has no evidence")
+        for region in evidence:
+            element = elements.get(region.get("element_id"))
+            if element is None:
+                errors.append(f"{field_id}: evidence references unknown element {region.get('element_id')}")
+                continue
+            bbox = region.get("bbox", element.get("bbox"))
+            if not isinstance(bbox, list) or len(bbox) != 4 or bbox[2] < bbox[0] or bbox[3] < bbox[1]:
+                errors.append(f"{field_id}: evidence has an invalid bounding box")
+    return errors
+
+
+def build_package_graph(
+    domain_harness: DomainHarness,
+    checkpointer: Any = None,
+    prepare_review_case: Callable[[str, list[str]], str] | None = None,
+):
+    """Build a bounded graph with an optional durable review interrupt.
+
+    `prepare_review_case` performs the idempotent business-side effect before
+    the graph reaches `interrupt`. The interrupt node itself remains pure so a
+    LangGraph resume can safely re-enter it on the same checkpoint thread.
+    """
+
+    def extract(state: PipelineState) -> dict[str, Any]:
+        return {
+            "extraction": domain_harness.extract(state["parse_artifact"]),
+            "attempts": domain_harness.initial_attempts(state["parse_artifact"]),
+            "retry_count": 0,
+        }
+
+    def validate(state: PipelineState) -> dict[str, Any]:
+        return {"validation_errors": _validate_values(state)}
+
+    def verify(state: PipelineState) -> dict[str, Any]:
+        generic_errors = _verify_evidence(state)
+        domain_result = domain_harness.verify(
+            state["parse_artifact"], state["extraction"]
+        )
+        return {
+            "evidence_errors": [*generic_errors, *domain_result["errors"]],
+            "retry_fields": domain_result["retry_fields"],
+        }
+
+    def retry(state: PipelineState) -> dict[str, Any]:
+        field_id = state["retry_fields"][0]
+        updated = domain_harness.retry(
+            state["parse_artifact"], state["extraction"], field_id
+        )
+        new_attempt = domain_harness.retry_attempt(updated, field_id)
+        return {
+            "extraction": updated,
+            "attempts": [*state["attempts"], new_attempt],
+            "retry_count": state["retry_count"] + 1,
+        }
+
+    def rules(state: PipelineState) -> dict[str, Any]:
+        return {
+            "rules": domain_harness.apply_rules(
+                state["extraction"], state["attempts"]
+            )
+        }
+
+    def rollup(state: PipelineState) -> dict[str, Any]:
+        if state.get("review_outcome"):
+            return {
+                "exception_fields": state["exception_fields"],
+                "acceptance_state": state["review_outcome"],
+                "governance_status": "GOVERNED_COMPLETE",
+            }
+        exception_fields = sorted(
+            {rule["field_id"] for rule in state["rules"] if rule.get("result") == "exception"}
+            | {
+                error.split(":", 1)[0]
+                for error in state.get("evidence_errors", [])
+                if ":" in error
+            }
+        )
+        if state.get("validation_errors"):
+            exception_fields = sorted(set(exception_fields) | {"schema_validation"})
+        return {
+            "exception_fields": exception_fields,
+            "acceptance_state": "PENDING_REVIEW" if exception_fields else "AUTO_ACCEPTED",
+            "governance_status": "GOVERNED_COMPLETE",
+        }
+
+    def manifest(state: PipelineState) -> dict[str, Any]:
+        document = state["parse_artifact"]
+        return {
+            "manifest": {
+                "manifest_version": "1",
+                "pipeline_version": "m1.0",
+                "run_id": state["run_id"],
+                "type_snapshot": state["type_snapshot"],
+                "execution_context": state["execution_context"],
+                "parse_artifact_id": document.get("artifact_id"),
+                "source_artifact_id": state["source_artifact_id"],
+                "source_artifact_sha256": state["source_artifact_sha256"],
+                "parsed_document_source_sha256": document.get("source_sha256"),
+                "page_count": len(document.get("pages", [])),
+                "parse_element_ids": [item["element_id"] for item in document.get("elements", [])],
+                "extraction": state["extraction"],
+                "attempts": state["attempts"],
+                "validation_errors": state.get("validation_errors", []),
+                "evidence_errors": state.get("evidence_errors", []),
+                "rules": state["rules"],
+                "acceptance_state": state["acceptance_state"],
+                "governance_status": state["governance_status"],
+                "exception_fields": state["exception_fields"],
+                "review_case_id": state.get("review_case_id"),
+                "review_decision": state.get("review_decision"),
+            }
+        }
+
+    def prepare_review(state: PipelineState) -> dict[str, Any]:
+        if prepare_review_case is None:
+            raise RuntimeError("Review preparation was reached without a review-case port")
+        review_case_id = prepare_review_case(state["run_id"], state["exception_fields"])
+        return {
+            "review_case_id": review_case_id,
+            "execution_status": "WAITING_REVIEW",
+        }
+
+    def review_gate(state: PipelineState) -> dict[str, Any]:
+        decision = interrupt(
+            {
+                "review_case_id": state["review_case_id"],
+                "run_id": state["run_id"],
+                "exception_fields": state["exception_fields"],
+            }
+        )
+        if not isinstance(decision, dict):
+            raise ValueError("Review resume payload must be an object")
+        return {"review_decision": decision, "execution_status": "RUNNING"}
+
+    def apply_review(state: PipelineState) -> dict[str, Any]:
+        action = state["review_decision"].get("action")
+        if action == "ACCEPT_EXCEPTIONS":
+            return {"review_outcome": "HUMAN_ACCEPTED"}
+        if action == "REJECT_PACKAGE":
+            return {"review_outcome": "REJECTED"}
+        raise ValueError(f"Unsupported review action: {action!r}")
+
+    def after_validation(state: PipelineState) -> str:
+        return "failed" if state.get("validation_errors") else "verify"
+
+    def after_verification(state: PipelineState) -> str:
+        return "retry" if state.get("retry_fields") and state["retry_count"] < 1 else "rules"
+
+    def after_rollup(state: PipelineState) -> str:
+        if state["acceptance_state"] == "PENDING_REVIEW" and prepare_review_case is not None:
+            return "prepare_review"
+        return "manifest"
+
+    graph = StateGraph(PipelineState)
+    graph.add_node("extract", extract)
+    graph.add_node("validate", validate)
+    graph.add_node("verify", verify)
+    graph.add_node("retry", retry)
+    graph.add_node("rules", rules)
+    graph.add_node("rollup", rollup)
+    graph.add_node("manifest", manifest)
+    graph.add_node("failed", lambda state: {
+        "rules": [{"rule_id": "schema_validation", "field_id": "schema_validation", "result": "exception"}],
+        "exception_fields": ["schema_validation"],
+        "acceptance_state": "PENDING_REVIEW",
+        "governance_status": "FAILED_VALIDATION",
+    })
+    graph.add_edge(START, "extract")
+    graph.add_edge("extract", "validate")
+    graph.add_conditional_edges("validate", after_validation, {"failed": "failed", "verify": "verify"})
+    graph.add_conditional_edges("verify", after_verification, {"retry": "retry", "rules": "rules"})
+    graph.add_edge("retry", "validate")
+    graph.add_edge("rules", "rollup")
+    graph.add_edge("failed", "rollup")
+    if prepare_review_case is None:
+        graph.add_edge("rollup", "manifest")
+    else:
+        graph.add_node("prepare_review", prepare_review)
+        graph.add_node("review_gate", review_gate)
+        graph.add_node("apply_review", apply_review)
+        graph.add_conditional_edges(
+            "rollup",
+            after_rollup,
+            {"prepare_review": "prepare_review", "manifest": "manifest"},
+        )
+        graph.add_edge("prepare_review", "review_gate")
+        graph.add_edge("review_gate", "apply_review")
+        graph.add_edge("apply_review", "rollup")
+    graph.add_edge("manifest", END)
+    return graph.compile(checkpointer=checkpointer)

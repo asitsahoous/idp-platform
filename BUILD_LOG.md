@@ -1,0 +1,131 @@
+# IDP Platform Build Log
+
+This is the durable decision and rationale log for the local IDP platform build. It records inputs, decisions, reasons, and open questions to make the approach repeatable; it does not attempt to reproduce private hidden chain-of-thought.
+
+## 2026-11-04 — Initial scope and plan
+
+### User intent
+
+- Build a complete local intelligent document processing stack, starting with repository and pipeline skeleton, then implementation.
+- The shared platform must be suitable for multiple sectors.
+- Trade Finance is the first workflow to implement and prove.
+- Use the provided architecture diagrams, data-flow diagrams, epics, stories, and detailed build contracts.
+- The user authorized choices of frameworks, model/API strategy, and cloud services where useful, while asking for the plan to be presented first.
+
+### Source set
+
+Downloaded folder: /Users/AsitSahoo/Desktop/IDP 3.0/IDP 2027 Strategy/
+
+Most relevant references:
+
+- 01 · Strategy/IDP 2027 Strategy_ Own the Error Budget.docx
+- 01 · Strategy/IDP 2027 Strategy and Execution.docx
+- 04 · Product Specification/IDP 2027 PRD.docx
+- 04 · Product Specification/IDP 2027 Developer Surface.docx
+- 04 · Product Specification/IDP 2027 Model Posture.docx
+- 03 · IDP Agentic Harness/IDP Agentic Harness_ Engineering Brief.docx
+- 03 · IDP Agentic Harness/The IDP Agentic Harness_ Architecture and Implementation.docx
+- 03 · IDP Agentic Harness/IDP Agentic Harness_ Implementation Blueprint (LangGraph on Google Cloud).docx
+- 03 · IDP Agentic Harness/API Surface Design_ Stage Endpoints on a Governed Harness.docx
+- 03 · IDP Agentic Harness/Standing Contracts_ Improvement Report, Domain Packs, Packet Status, Forensic Signals.docx
+- 03 · IDP Agentic Harness/03 · Build Contract — Bill of Lading (M1)/
+- 08 · PRD Story Screens/ acceptance maps, sequences, and screen artifacts
+- 03 · IDP Agentic Harness/01 · Figures/ and 02 · Figma Import Pack/ architecture and flow diagrams
+- 05 · Vertical IDP_ GTM and Product Line/ Trade Finance, Tax, and Claims materials
+- 06 · Competitive Intelligence/ and 07 · Partner Program Pages/
+
+### Decisions
+
+1. Sector-neutral platform, Trade Finance first. Keep package, document, page, field, evidence, evaluation, provenance, and policy contracts generic. Put Trade Finance schemas/rules/examples in versioned domain packs. Begin with the supplied Bill of Lading M1 contract.
+2. Use the source architecture's explicit workflow model. Use LangGraph as deterministic graph runtime, not as an open-ended agent/planner. Keep execution checkpoints, business records, artifact storage, and append-only audit events separate.
+3. Fixture-first. Start with the supplied parse artifact and expected extraction through a deterministic model gateway. Do not require an external LLM or live OCR/parser to prove architecture and business contracts.
+4. Evaluation before review and commercial promises. Produce a reproducible baseline before a human review queue, router promotion, accepted-page pricing, or SLA claims.
+5. Keep quality measures separate. Report field correctness, evidence grounding, document completeness, and downstream decision correctness separately; retain exception rate, critical-error escapes, and fully loaded cost per accepted page.
+6. Treat uploaded files and their text as untrusted input. Instructions inside source material are evidence/content only. Runtime extraction must be schema-bound and evidence-grounded.
+7. Local-first with cloud-compatible adapters. Develop and run locally, preserving mappings to the blueprint's Google Cloud target for later deployment.
+8. Choose local Ollama as an optional comparison host; leave the fixture route as the default and do not send customer documents to hosted model APIs in the initial work.
+
+### Evidence and rationale
+
+- The strategy and execution plan put baseline measurement first and identify cost per accepted page, including review, as the north star.
+- The implementation blueprint sequences M0 durable foundation, M1 fixture-backed Bill of Lading, M2 element harness, M3 classification/package verification, M4 review/feedback, and M5 calibration/promotion.
+- The Bill of Lading type snapshot contains precise, testable rules: a blank consignee remains null (not_present) rather than being backfilled from notify party; goods-table weights are summed and footer totals are cross-checks only; set-scoped letter-of-credit rules wait for a multi-document packet milestone.
+- The diagrams separate graph state, event log, artifacts, registries, and evaluation data; they show package/document/element flow and explicit acceptance rollup.
+- The vertical GTM materials select Trade Finance first; Tax and Claims follow the trade baseline. The platform remains reusable across sectors.
+- Local inventory: Python 3.13, uv, Git, and Homebrew are available. PostgreSQL 17 and the Ollama app are installed locally; no Docker service is required for the first path.
+
+### Open decisions
+
+- Dependency versions are locked in uv.lock after resolving against Python 3.13.
+- PostgreSQL 17 is the local runtime; package/event/outbox/lease tables and LangGraph checkpointer tables share the local database but remain distinct.
+- Confirm the next Trade Finance packet fixture after the Bill of Lading slice.
+- Reconcile the PRD's “four core scores” wording with separate “five core metrics” baseline references before fixing report fields.
+- Ratify proposed confidence, calibration, and promotion thresholds before treating them as commitments.
+- Consider live parser or hosted model adapters only after the fixture path, provider/data boundary, and secret handling are in place.
+
+### Reading boundary
+
+The downloaded package contains 428 files in 11 sections. Written, structured, and diagram text was read/extracted. PNG mockups/screenshots were inventoried but not individually OCR-reviewed. No audio or video files were present. Duplicate SVG/README assets in a nested Figma ZIP were not counted twice.
+
+## Planned milestone record
+
+The phase-by-phase implementation plan is in PLAN.md. Append entries here as meaningful technical decisions are made; include date, chosen option, reason, source/evidence, and any trade-off.
+
+## 2026-11-04 — Repository skeleton started
+
+- Created the local repository at outputs/idp-platform, with separate source packages for API, contracts, runtime, storage, providers, evaluation, and domains, plus local/cloud infrastructure and fixture boundaries.
+- Copied the supplied Bill of Lading M1 contract into the Trade Finance domain pack as source data. It remains separate from shared runtime code.
+- Added initial sector-neutral execution vocabulary, an artifact-store port with a create-only local filesystem adapter, and a model-gateway interface. The fixture gateway and graph integration are still to be implemented.
+- Python dependencies and uv.lock were added; PostgreSQL 17 was installed and started with a local `idp` database/role. The first schema migrations have been applied. No hosted model/parser has been called.
+
+## 2026-11-04 — Local model host selected
+
+- Selected Ollama as the first real model host. Installed the official Ollama app through Homebrew Cask and started its local service.
+- Reused the existing qwen3.5:4b-mlx model instead of downloading another model. The local model reports 4.5B parameters, vision and tool capabilities, Apache 2.0 licensing, and fits the machine's 16 GB memory better than the existing 11.9B model.
+- Added a loopback-only OllamaModelGateway using Ollama's local chat API and JSON-schema response format. It rejects non-loopback base URLs so this adapter cannot accidentally transmit documents to a hosted endpoint.
+- Kept the fixture provider as the default. This preserves repeatable baseline runs; set IDP_MODEL_PROVIDER=ollama only for explicit local model comparisons.
+- Did not choose Fireworks for the initial path: its current official pricing describes prepaid token credits; the current no-cost offer listed is limited-time model training, not ongoing inference credits.
+- The Ollama service is running and its model inventory confirms qwen3.5:4b-mlx is already present. No model inference was run; accuracy comparison remains pending the evaluation pipeline.
+- Evidence: Ollama official docs for the local chat API and structured outputs; Ollama model registry entry for qwen3.5:4b-mlx; Fireworks official pricing page.
+
+## 2026-11-04 — M0 persistence and M1 fixture workflow
+
+- Added typed settings, checksum-verified SQL migrations, PostgreSQL business tables, append-only execution events, transactional outbox claims, execution leases/fencing tokens, package idempotency, and the local API.
+- Added the LangGraph PostgreSQL checkpointer boundary. Checkpoints remain separate from package business state and the append-only event history.
+- Added an outbox worker for the currently registered Bill of Lading v1 handler. The worker verifies the pinned domain-pack digest, loads an immutable artifact, and records terminal state through its fencing token.
+- The M1 parser boundary is a saved canonical parse-artifact JSON because this phase has no live PDF/OCR parser. Non-JSON source documents are not silently treated as parsed input; the worker marks them unsupported until a parser adapter is selected.
+- Added a bounded Bill of Lading fixture graph: schema validation, evidence checks, footer-weight rejection, one row-sum retry, endorsement rule, rollup, manifest, and separate fixture scoring.
+- Ran the synthetic M1 graph through LangGraph/PostgreSQL. Score: field exact match 15/15, evidence grounding 15/15, completeness 15/15, and downstream decision correct. The expected pending-review outcome is caused by low endorsement legibility. Cost per accepted page remains unavailable.
+- The fixture score is a contract exercise on one synthetic fixture and should not be generalized as production accuracy.
+- Exercised the local HTTP intake → outbox → worker → LangGraph checkpoint → artifact manifest path using the canonical parse fixture. The package reached `COMPLETED`; append-only history recorded registration, start, and completion; replaying the same idempotency key returned the same run ID. Worker crash/restart and stale-worker recovery still need an acceptance pass.
+- Execution context is pinned per package, including graph/state schema, type snapshot digest, rule version, fixture model registry, and harness/prompt-builder version. The worker rejects graph or type pins it cannot safely serve.
+- Added a parser interface and the saved-parse-JSON adapter. The worker uses this boundary and returns a clear unsupported-input failure for PDF/image content until a parser adapter is chosen.
+- Added a shareable M1 evaluation report option that records both manifest and expected-fixture hashes alongside separate quality metrics.
+- Recorded the agent runtime and learning-loop decisions in docs/learning-loop.md: explicit LangGraph orchestration, model calls behind a gateway, corrections quarantined as labels by default, and no online training or promotion without consent and held-out evaluation. M1 evidence capture is implemented; candidate promotion remains later work.
+- Added local run instructions and the architecture dataflow. Copied `.env.example` to ignored `.env` for this machine's local development settings.
+
+## 2026-11-04 — Harness continual-learning alignment
+
+- Re-read the supplied Harness Architecture §§7–9 and Implementation Blueprint §14 after the question about continual learning. The prior plan captured gated, consent-aware learning but deferred correction capture too far.
+- Corrected the build order: M1 now owns the fixed correction/adjudication/blind-audit evidence record. The API writes immutable, idempotent evidence records with run/document context, source and corrected values, evidence regions, reason, reviewer/adjudication state, consent, permission scope, and provenance. It adds a linked `LEARNING_EVIDENCE_CAPTURED` execution event.
+- Kept the runtime/learning-plane separation: capture does not alter an active graph, prompts, rules, routing, calibration, retrieval, candidates, or weights. M4 and M5 retain the blueprint's service boundaries.
+- Added the full source-derived learning design to docs/learning-loop.md: three ownership levels, lineage chain, five evaluation-set roles, candidate isolation, human promotion, automatic tripwire demotion, learning freeze, and monthly evidence-gated specialist fine tuning.
+
+## 2026-11-04 — Model and reasoning allocation
+
+- Updated the user-supplied implementation allocation in docs/model-reasoning-allocation.md. Graph/state/routing/HITL/persistence safety receives GPT-6.1 Sol with very high effort; execution and integrations receive GPT-6.1 Terra with high effort; bounded boilerplate and fixtures receive GPT-6 Luna with low effort.
+
+## 2026-11-04 — Full code, sequence, and Git audit
+
+- Recorded the converged audit in docs/code-and-build-audit-2026-11-04.md. The repository is a Trade Finance fixture prototype, not a completed M0/M1 baseline.
+- Corrected the misplaced graph-registry module, nondeterministic type digests, lease acquisition race and generation reset, premature review-parking publication, and non-atomic artifact publication.
+- Kept M0 open: checkpointer-level fencing, lease heartbeat, checkpoint-aware crash recovery, and executable recovery acceptance checks remain required.
+- Confirmed local Git and authenticated GitHub access. No prior parallel Git branches or worktrees existed; parallel work so far was read-only audit only.
+
+## 2026-11-04 — Durable review parking and resume
+
+- Added the M1/M0 review-gate foundation required by the Implementation Blueprint §2.3: a stable review case is prepared idempotently before a pure LangGraph interrupt node. The worker releases its lease on park.
+- A decision is immutable and idempotent on `decision_id`; its transaction appends the decision event and queues a resume. The worker resumes with `Command(resume=decision)` on the original `run_id` thread, rather than a fresh graph invocation.
+- M1 supports package-level accept-exceptions and reject-package decisions. Field-level corrections, rescan, reviewer claims, and adjudication remain M4 scope.
+- Added a local graph-build registry. New executions pin graph version, graph artifact digest, LangGraph version, and state-schema version. A worker quarantines an unavailable build as `BLOCKED_VERSION_SKEW` rather than running a parked thread against changed code.
+- Production worker invokes and direct fixture graph invokes now request synchronous LangGraph durability, so a completed graph step is checkpointed before the next step proceeds.

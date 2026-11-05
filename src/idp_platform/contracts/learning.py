@@ -1,0 +1,82 @@
+"""Immutable correction and audit evidence captured before the learning plane exists."""
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
+from uuid import UUID
+
+
+class LearningEvidenceKind(StrEnum):
+    CORRECTION = "CORRECTION"
+    ADJUDICATION = "ADJUDICATION"
+    BLIND_AUDIT = "BLIND_AUDIT"
+
+
+class LabelValueKind(StrEnum):
+    SOURCE_TRUTH = "SOURCE_TRUTH"
+    BUSINESS_NORMALIZED = "BUSINESS_NORMALIZED"
+    REVIEWER_DISPOSITION = "REVIEWER_DISPOSITION"
+
+
+class LabelReasonCode(StrEnum):
+    GEOMETRY = "GEOMETRY"
+    OCR = "OCR"
+    RECOGNITION = "RECOGNITION"
+    SEMANTIC_INTERPRETATION = "SEMANTIC_INTERPRETATION"
+    NORMALIZATION = "NORMALIZATION"
+    MISSING_VALUE = "MISSING_VALUE"
+    UNSUPPORTED_VALUE = "UNSUPPORTED_VALUE"
+    SOURCE_DOCUMENT_ERROR = "SOURCE_DOCUMENT_ERROR"
+    REVIEWER_PREFERENCE = "REVIEWER_PREFERENCE"
+
+
+class AdjudicationStatus(StrEnum):
+    PENDING = "PENDING"
+    GOLD = "GOLD"
+    REVIEWED = "REVIEWED"
+    WEAK = "WEAK"
+    EXCLUDED = "EXCLUDED"
+    CONFLICTED = "CONFLICTED"
+
+
+class ConsentState(StrEnum):
+    EVALUATION_AND_CALIBRATION_ONLY = "EVALUATION_AND_CALIBRATION_ONLY"
+    TENANT_TRAINING_ALLOWED = "TENANT_TRAINING_ALLOWED"
+    PLATFORM_ELEMENT_TRAINING_ALLOWED = "PLATFORM_ELEMENT_TRAINING_ALLOWED"
+    REVOKED = "REVOKED"
+
+
+@dataclass(frozen=True, slots=True)
+class LearningEvidenceSubmission:
+    """The M1 fixed correction-event record; it is not yet a training label."""
+
+    tenant_id: str
+    run_id: UUID
+    idempotency_key: str
+    request_digest: str
+    event_kind: LearningEvidenceKind
+    document_id: str
+    field_id: str | None
+    element_type: str | None
+    layout_family: str | None
+    source_family: str | None
+    original_value: Any
+    corrected_value: Any
+    value_kind: LabelValueKind
+    reason_code: LabelReasonCode
+    exception_trigger: str
+    source_page: int | None
+    evidence_regions: list[dict[str, Any]]
+    crop_artifact: dict[str, Any] | None
+    reviewer_id: str
+    reviewed_at: str
+    adjudication_status: AdjudicationStatus
+    consent_state: ConsentState
+    permission_scope: dict[str, Any]
+    provenance: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class LearningEvidenceResult:
+    evidence_id: UUID
+    created: bool

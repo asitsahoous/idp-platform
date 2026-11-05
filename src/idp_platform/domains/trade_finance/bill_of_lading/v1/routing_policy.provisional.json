@@ -1,0 +1,11 @@
+{
+  "_status": "PROVISIONAL defaults for M1 fixture work, proposed 2026-11-04, pending ratification. Configuration only; replaced by calibration artifacts in M5.",
+  "applies_to": "calibrated confidence per field, by consequence class",
+  "comparison": "accept when calibrated confidence is greater than or equal to the class threshold",
+  "thresholds": {"high": 0.98, "medium": 0.95, "low": 0.90},
+  "missing_or_uncalibrated_confidence": "treat as below threshold",
+  "always_exception": [
+    "endorsement_legibility reported low or illegible on an issued_to_order document (rule endorsement_presence), regardless of confidence"
+  ],
+  "notes": "A field with two recorded attempts can only be accepted on its existing evidence or exceptioned. Thresholds never override the attempt cap or the grounding check."
+}

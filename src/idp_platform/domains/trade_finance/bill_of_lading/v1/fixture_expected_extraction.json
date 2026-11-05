@@ -1,0 +1,198 @@
+{
+  "fixture_for": "parse-fixture-bol-0001",
+  "type_id": "bill-of-lading",
+  "snapshot_version": "1.4.0",
+  "synthetic": true,
+  "note": "Expected extraction for the M1 slice, authored from Blueprint sections 5 and 11.2 independently of any implementation. Verify implementations against this file, never the reverse.",
+  "fields": [
+    {
+      "field_id": "bl_number",
+      "normalized_value": "HBL-MER-2026-0117",
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e03"
+      ],
+      "disposition": "accepted"
+    },
+    {
+      "field_id": "booking_number",
+      "normalized_value": "BKG-88412",
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e04"
+      ],
+      "disposition": "accepted"
+    },
+    {
+      "field_id": "shipper_name",
+      "normalized_value": "MERIDIAN TEXTILE LTD",
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e05"
+      ],
+      "disposition": "accepted",
+      "note": "The header (doc_e01) names the forwarder, Meridian Forwarding Ltd. Header text is not a field source."
+    },
+    {
+      "field_id": "consignee_name",
+      "normalized_value": null,
+      "null_reason": "not_present",
+      "evidence_element_ids": [
+        "doc_e06"
+      ],
+      "disposition": "accepted_null",
+      "note": "The consignee block carries the words TO THE ORDER OF and no name. The notify party (Meridian Bank) must never be backfilled here (ERR-2026-031)."
+    },
+    {
+      "field_id": "notify_party",
+      "normalized_value": "MERIDIAN BANK",
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e07"
+      ],
+      "disposition": "accepted"
+    },
+    {
+      "field_id": "issued_to_order",
+      "normalized_value": true,
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e06"
+      ],
+      "disposition": "accepted"
+    },
+    {
+      "field_id": "vessel_name",
+      "normalized_value": "MV PACIFIC TRADER",
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e08"
+      ],
+      "disposition": "accepted"
+    },
+    {
+      "field_id": "voyage_number",
+      "normalized_value": "V.214",
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e08"
+      ],
+      "disposition": "accepted"
+    },
+    {
+      "field_id": "port_of_loading",
+      "normalized_value": "INMAA",
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e09"
+      ],
+      "disposition": "accepted"
+    },
+    {
+      "field_id": "port_of_discharge",
+      "normalized_value": "USLAX",
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e09"
+      ],
+      "disposition": "accepted"
+    },
+    {
+      "field_id": "original_or_copy",
+      "normalized_value": "original",
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e02"
+      ],
+      "disposition": "accepted"
+    },
+    {
+      "field_id": "goods_lines",
+      "disposition": "accepted",
+      "evidence_element_ids": [
+        "doc_e10",
+        "doc_e11"
+      ],
+      "rows": [
+        {
+          "line_id": "1",
+          "description": "COTTON T-SHIRTS, 400 CARTONS",
+          "marks": "MTL-01",
+          "packages": 400,
+          "gross_weight_kg": "4820.50",
+          "measurement_cbm": "38.40"
+        },
+        {
+          "line_id": "2",
+          "description": "COTTON POLO SHIRTS, 250 CARTONS",
+          "marks": "MTL-02",
+          "packages": 250,
+          "gross_weight_kg": "3105.25",
+          "measurement_cbm": "24.10"
+        },
+        {
+          "line_id": "3",
+          "description": "COTTON HOODIES, 150 CARTONS",
+          "marks": "MTL-03",
+          "packages": 150,
+          "gross_weight_kg": "1977.25",
+          "measurement_cbm": "15.90"
+        }
+      ],
+      "note": "The row with row_type total in doc_e11 is not a goods line."
+    },
+    {
+      "field_id": "gross_weight_kg",
+      "normalized_value": "9903.00",
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e10",
+        "doc_e11"
+      ],
+      "disposition": "accepted",
+      "derivation": "sum of goods_lines gross_weight_kg: 4820.50 + 3105.25 + 1977.25 = 9903.00",
+      "attempt_narrative": "Attempt 1 (fixture gateway) returns the footer-sourced value with the total row as its evidence. That is a failed derivation, not a value: document verify rejects it and route_fields marks only this field retry_pending. Attempt 2 returns the row-derived sum with row evidence and is accepted."
+    },
+    {
+      "field_id": "endorsement_present",
+      "normalized_value": true,
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e12"
+      ],
+      "disposition": "accepted"
+    },
+    {
+      "field_id": "endorsement_legibility",
+      "normalized_value": "low",
+      "null_reason": null,
+      "evidence_element_ids": [
+        "doc_e12"
+      ],
+      "disposition": "exception",
+      "note": "Rule endorsement_presence: an issued_to_order document whose endorsement legibility is low raises an exception with the region as evidence, regardless of confidence."
+    }
+  ],
+  "rules_expected": [
+    {
+      "rule": "endorsement_presence",
+      "scope": "document",
+      "result": "exception",
+      "on_field": "endorsement_legibility"
+    },
+    {
+      "rule": "goods_table_cross_check",
+      "scope": "document",
+      "result": "pass_after_retry",
+      "detail": "Derived sum 9903.00 equals the footer total 9,903.00 once the field is derived from the rows."
+    }
+  ],
+  "document_outcome_after_first_pass": {
+    "acceptance_state": "PENDING_REVIEW",
+    "exceptions": [
+      "endorsement_legibility"
+    ],
+    "stp_credit": "none (AUTO_ACCEPTED is the only STP state)",
+    "governance_status": "GOVERNED_COMPLETE when run under the full governed stage set; STAGE_ONLY for a stage-limited run"
+  }
+}

@@ -1,0 +1,67 @@
+"""Sector-neutral identifiers and state vocabulary.
+
+Domain-specific fields and rules belong in versioned type snapshots, not here.
+"""
+
+from dataclasses import dataclass
+from enum import StrEnum
+
+
+class ExecutionStatus(StrEnum):
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    WAITING_REVIEW = "WAITING_REVIEW"
+    PARKED = "PARKED"  # Backward-compatible alias for pre-review M0 records.
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    BLOCKED_VERSION_SKEW = "BLOCKED_VERSION_SKEW"
+
+
+class GovernanceStatus(StrEnum):
+    ALLOWED = "ALLOWED"
+    BLOCKED = "BLOCKED"
+    REVIEW_REQUIRED = "REVIEW_REQUIRED"
+
+
+class AcceptanceState(StrEnum):
+    AUTO_ACCEPTED = "AUTO_ACCEPTED"
+    ACCEPTED_AFTER_REVIEW = "ACCEPTED_AFTER_REVIEW"
+    EXCEPTIONED = "EXCEPTIONED"
+    REJECTED = "REJECTED"
+    NOT_EVALUATED = "NOT_EVALUATED"
+
+
+@dataclass(frozen=True, slots=True)
+class ArtifactRef:
+    """Immutable pointer to an artifact outside graph state."""
+
+    artifact_id: str
+    sha256: str
+    media_type: str
+    byte_length: int
+
+
+@dataclass(frozen=True, slots=True)
+class TypeSnapshotRef:
+    """Pinned, immutable type contract selected for one execution."""
+
+    sector_id: str
+    document_type_id: str
+    version: str
+    digest: str
+
+
+@dataclass(frozen=True, slots=True)
+class ExecutionContext:
+    """Version pins that must remain stable across a resumable execution."""
+
+    context_id: str
+    graph_version: str
+    graph_artifact_digest: str
+    langgraph_version: str
+    state_schema_version: str
+    type_snapshot: TypeSnapshotRef
+    rules_version: str
+    model_registry_version: str
+    prompt_builder_version: str
+
