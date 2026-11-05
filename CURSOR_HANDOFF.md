@@ -8,7 +8,7 @@ canonical plan/status protocol but not the unmerged feature chain.
 
 ```sh
 git fetch origin
-git switch --track origin/codex/m2-declarative-extractor
+git switch --track origin/codex/m3-packet-foundation
 git switch -c codex/<next-module>
 ```
 
@@ -28,8 +28,12 @@ the stated gates pass.
 
 ## Current feature-chain tip
 
-`origin/codex/m2-declarative-extractor` at `245ece5` is the latest pushed
-implementation tip. Its ancestors include:
+`origin/codex/m3-packet-foundation` at `b9a5471` is the latest pushed
+implementation tip. Its direct dependency chain includes:
+
+- `87c9414` M0 worker crash recovery and strict checkpoint serialization
+- `d59fc99` M0 real-PostgreSQL acceptance suite and CI database job
+- `245ece5` declarative simple-field extraction
 
 - `3bd62fb` domain-configured retry budgets
 - `215b971` canonical parse-artifact validation
@@ -41,29 +45,37 @@ implementation tip. Its ancestors include:
 ## What is implemented
 
 - Lease-fenced PostgreSQL checkpoints, outbox, durable attempt ledger, and
-  checkpoint-aware recovery.
+  checkpoint-aware recovery, now exercised through a real worker process
+  termination/recovery test and a strict MessagePack serde allow-list.
 - Pinned graph/type/policy/element contracts with version-skew quarantine.
 - Registered packs for Trade Finance Bill of Lading and Insurance Certificate
   of Insurance.
 - Canonical saved-parse JSON validation, evidence grounding, declarative retry
   budgets, and declarative simple Text/Presence extraction.
 - Static CI, status dashboard, and Git worktree protocol.
+- Nine real-PostgreSQL acceptance scenarios, including duplicate intake,
+  concurrent leases/review replay, stale fencing, attempt replay, worker
+  crash recovery, durable park/resume, and a partial Letter-of-Credit packet.
+- Packet runs, packet-document records, append-only packet events, and a
+  pinned declarative Letter-of-Credit manifest. Incomplete packets are
+  explicit and comparison rules remain deferred.
 
 ## What is not complete
 
-- M0 executable acceptance scenarios: crash/restart, takeover, concurrent
-  dispatch, review-race, and attempt replay.
 - M2 runtime proof for the second sector; generic Table/Derived extraction.
-- M3 package classification/segmentation/completeness and packet checks.
+- M3 classification/segmentation records, remaining Trade Finance document
+  types, and versioned packet comparison execution.
 - Authentication/authorization, real parser/OCR, calibrated routing, secure
   review UI, learning promotion, monitoring, and deployment gates.
 
 ## Immediate next module
 
-Implement **M0 executable acceptance and integration checks** before expanding
-M3. Keep this as one branch/module. It must exercise the existing worker,
-repository, and checkpointer instead of replacing them. Update `STATUS.md`,
-`BUILD_LOG.md`, and the relevant plan checkpoint after the module passes.
+Implement **M3 classification and segmentation records** as a single module.
+Preserve parent source hashes, original-page references, explicit unknown and
+ambiguous dispositions, and independent document status. Do not execute any
+Letter-of-Credit comparison until its pinned manifest's required documents are
+all present and completed. Update `STATUS.md`, `BUILD_LOG.md`, and the
+relevant plan checkpoint after the module passes.
 
 ## Constraints
 
