@@ -46,8 +46,8 @@ _BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
         "element_contract.json",
     ),
     ("insurance", "certificate_of_insurance", "v1"): DomainBinding(
-        "insurance", "certificate_of_insurance", "v1", "insurance.certificate_of_insurance.v1",
-        "certificate-of-insurance-rules-v1", "fixture-v1", "fixture-harness-v1",
+        "insurance", "certificate_of_insurance", "v1", "declarative.fixture.v1",
+        "certificate-of-insurance-rules-v1", "fixture-v1", "declarative-fixture-v1",
         "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
         "element_contract.json",
     ),
@@ -153,9 +153,9 @@ def resolve_element_contract(binding: DomainBinding) -> ElementContract:
     declared: set[str] = set()
     fields: list[ElementFieldContract] = []
     for field in contract["fields"]:
-        if not isinstance(field, dict) or set(field) != {
-            "field_id", "kind", "evidence_required", "retry_eligible"
-        }:
+        required = {"field_id", "kind", "evidence_required", "retry_eligible"}
+        optional = {"source_element_id", "regex", "boolean_mapping"}
+        if not isinstance(field, dict) or not required <= set(field) or set(field) - required - optional:
             raise ValueError("Element declarations must contain field_id, kind and boolean flags")
         field_id = field["field_id"]
         if not isinstance(field_id, str) or field_id not in schema_fields:
@@ -168,13 +168,31 @@ def resolve_element_contract(binding: DomainBinding) -> ElementContract:
             raise ValueError(f"Unsupported element kind for {field_id}: {field['kind']!r}")
         if any(type(field[flag]) is not bool for flag in ("evidence_required", "retry_eligible")):
             raise ValueError(f"Element contract flags must be booleans for {field_id}")
+        source = field.get("source_element_id")
+        if "source_element_id" in field and (not isinstance(source, str) or not source.strip()):
+            raise ValueError(f"Invalid source_element_id for {field_id}")
+        if source is not None and field["kind"] not in {"Text", "Presence"}:
+            raise ValueError(f"Source mapping is unsupported for {field_id}")
+        if "regex" in field:
+            if field["kind"] != "Text" or source is None or not isinstance(field["regex"], str):
+                raise ValueError(f"Regex requires a Text source mapping for {field_id}")
+            try:
+                pattern = re.compile(field["regex"])
+            except re.error as exc:
+                raise ValueError(f"Invalid regex for {field_id}") from exc
+            if pattern.groups != 1:
+                raise ValueError(f"Regex must have exactly one capture group for {field_id}")
+        if "boolean_mapping" in field:
+            mapping = field["boolean_mapping"]
+            if (field["kind"] != "Presence" or source is None or not isinstance(mapping, dict)
+                    or not mapping or any(not isinstance(k, str) or not k for k in mapping)
+                    or any(type(v) is not bool for v in mapping.values())
+                    or set(mapping.values()) != {True, False}):
+                raise ValueError(f"Invalid boolean mapping for {field_id}")
+        if source is not None and field["kind"] == "Presence" and "boolean_mapping" not in field:
+            raise ValueError(f"Presence source mapping requires boolean_mapping for {field_id}")
         declared.add(field_id)
-        fields.append({
-            "field_id": field_id,
-            "kind": field["kind"],
-            "evidence_required": field["evidence_required"],
-            "retry_eligible": field["retry_eligible"],
-        })
+        fields.append(dict(field))
     missing = set(schema_fields) - declared
     if missing:
         raise ValueError(f"Element contract is missing schema fields: {sorted(missing)}")

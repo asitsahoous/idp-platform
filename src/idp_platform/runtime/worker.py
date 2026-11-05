@@ -324,7 +324,7 @@ class LocalWorker:
             generation=lease["generation"],
         ) as checkpointer:
             graph = build_package_graph(
-                create_domain_harness(binding.harness_id),
+                create_domain_harness(binding),
                 checkpointer,
                 prepare_review_case=prepare_review_case,
                 execute_attempt=execute_attempt,

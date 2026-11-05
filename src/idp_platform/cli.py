@@ -75,7 +75,7 @@ def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: 
     store = LocalFilesystemArtifactStore(settings.artifact_root)
     store.put(f"runs/{run_id}/parse_fixture.json", parse_bytes, "application/json")
     with open_checkpointer(settings.database_url) as checkpointer:
-        graph = build_package_graph(create_domain_harness(binding.harness_id), checkpointer)
+        graph = build_package_graph(create_domain_harness(binding), checkpointer)
         result = graph.invoke(
             {
                 "run_id": run_id,

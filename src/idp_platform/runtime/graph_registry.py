@@ -44,14 +44,14 @@ def current_graph_build() -> GraphBuild:
         source_root / "domains" / "insurance" / "certificate_of_insurance" / "v1" / "element_contract.json",
         source_root / "providers" / "domain_harness.py",
         source_root / "fixtures" / "trade_finance" / "bill_of_lading.py",
-        source_root / "fixtures" / "insurance" / "certificate_of_insurance.py",
+        source_root / "fixtures" / "declarative.py",
     )
     graph_source = b"".join(
         path.relative_to(source_root).as_posix().encode("utf-8") + b"\0" + path.read_bytes() + b"\0"
         for path in digest_inputs
     )
     return GraphBuild(
-        graph_version="m2.1",
+        graph_version="m2.2",
         graph_artifact_digest=hashlib.sha256(graph_source).hexdigest(),
         langgraph_version=version("langgraph"),
         state_schema_version="4",

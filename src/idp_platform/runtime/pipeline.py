@@ -333,7 +333,7 @@ def build_package_graph(
         return {
             "manifest": {
                 "manifest_version": "1",
-                "pipeline_version": "m2.1",
+                "pipeline_version": "m2.2",
                 "run_id": state["run_id"],
                 "type_snapshot": state["type_snapshot"],
                 "execution_context": state["execution_context"],

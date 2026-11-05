@@ -1,8 +1,8 @@
 {
   "contract_version": "1",
   "fields": [
-    {"field_id": "certificate_number", "kind": "Text", "evidence_required": true, "retry_eligible": false},
-    {"field_id": "insured_name", "kind": "Text", "evidence_required": true, "retry_eligible": false},
-    {"field_id": "coverage_active", "kind": "Presence", "evidence_required": true, "retry_eligible": false}
+    {"field_id": "certificate_number", "kind": "Text", "evidence_required": true, "retry_eligible": false, "source_element_id": "coi_e01", "regex": "^Certificate Number:\\s*(.+)$"},
+    {"field_id": "insured_name", "kind": "Text", "evidence_required": true, "retry_eligible": false, "source_element_id": "coi_e02", "regex": "^Insured:\\s*(.+)$"},
+    {"field_id": "coverage_active", "kind": "Presence", "evidence_required": true, "retry_eligible": false, "source_element_id": "coi_e03", "boolean_mapping": {"Coverage Status: ACTIVE": true, "Coverage Status: INACTIVE": false}}
   ]
 }

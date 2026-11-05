@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, Protocol, TypedDict
+from typing import Any, Literal, NotRequired, Protocol, TypedDict
 
 
 class ElementFieldContract(TypedDict):
@@ -12,6 +12,9 @@ class ElementFieldContract(TypedDict):
     kind: Literal["Text", "Table", "Presence", "Derived"]
     evidence_required: bool
     retry_eligible: bool
+    source_element_id: NotRequired[str]
+    regex: NotRequired[str]
+    boolean_mapping: NotRequired[dict[str, bool]]
 
 
 class ElementContract(TypedDict):
