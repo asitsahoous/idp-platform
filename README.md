@@ -9,7 +9,7 @@ Local-first, sector-neutral intelligent document processing platform. Trade Fina
 - docs/learning-loop.md — selected agent runtime and planned learning lifecycle
 - docs/model-reasoning-allocation.md — model and reasoning allocation policy for implementation work
 - docs/model-providers.md — local model host choice and setup
-- ../IDP-2027-Strategy-reading-index.md — source material index
+- `docs/code-and-build-audit-2026-11-04.md` — current honest delivery status and source-derived audit
 
 ## Current state
 

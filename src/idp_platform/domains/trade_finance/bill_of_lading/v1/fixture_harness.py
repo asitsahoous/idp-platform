@@ -146,6 +146,25 @@ class BillOfLadingFixtureHarness:
                 "errors": ["gross_weight_kg: derived value does not equal the goods-line sum"],
                 "retry_fields": ["gross_weight_kg"],
             }
+        _, table_evidence = _table_rows(parse_artifact)
+        footer = next(
+            (
+                item for item in table_evidence
+                if item.get("row_type") == "total" and item.get("cell_id", "").endswith("c5")
+            ),
+            None,
+        )
+        if footer is None:
+            return {
+                "errors": ["gross_weight_kg: footer total is absent for the required cross-check"],
+                "retry_fields": [],
+            }
+        footer_value = format(Decimal(footer["quote"].replace(",", "")), ".2f")
+        if field.get("normalized_value") != footer_value:
+            return {
+                "errors": ["gross_weight_kg: derived value does not equal the footer total"],
+                "retry_fields": [],
+            }
         return {"errors": [], "retry_fields": []}
 
     def retry(self, parse_artifact: dict[str, Any], extraction: dict[str, Any], field_id: str) -> dict[str, Any]:
