@@ -331,3 +331,14 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
   closed when its declared evidence is absent.
 - Validation: 16 parser/element tests, compileall, whitespace diff check, and
   27 strict MessagePack real-PostgreSQL acceptance tests passed.
+
+## 2026-11-06 — M5 playground, memory, promotion, canary, operations
+
+- M5.1 playground shell and read APIs (strict CSP, sessionStorage token, textContent rendering, digest-verified sandboxed artifact serving). M5.2 HITL reason codes and bounded image annotations (append-only, source-hash bound). M5.3 per-run context, tenant-scoped append-only pattern snapshots, inert DRAFT proposals gated on signed consent/permission claims.
+- M5.4 migration 016 and `release_repository`/`api/promotion`: immutable release pins; held-out dataset must not overlap training; evaluation outcome is judged server-side from stored evaluation runs (critical escape fails, unsealed suite or missing calibration is inconclusive); approval by a different admin binds a snapshot digest recomputed before every serving step; learning freeze blocks approval and serving; rollback and demotion are always allowed.
+- M5.5 migration 017: deterministic append-only shadow (never authoritative) and bounded canary (<=25%) decisions; tripwire events demote live releases irreversibly; a pin mismatch discovered while routing trips INVALID_PIN automatically.
+- M5.6 migration 018 and `observability`, `ops_repository`, `api/ops`: JSON logs with request/run correlation and hashed tenant, bounded-label metrics, hash-chained governance audit export (+ `idp audit-export --verify`), append-only retention policy records with report-only eligibility, read-only recovery report, Dockerfile/Compose/Prometheus files (not smoke-tested).
+- M0 restore drill: `scripts/local_backup.py` backup, verify and restore ran with PostgreSQL 17 tools into a disposable `idp_restore_` database and a new artifact directory; 34/34 public tables and the artifact SHA-256 matched.
+- M3: `runtime/packet_stages.py` deterministic marker classifier and splitter with fail-closed stage records; 5 unit tests.
+- M2 second sector: insurance and all four-plus trade-finance types complete through the worker end to end in the acceptance suite (playground runs use insurance; durability tests use trade finance).
+- Validation: 36 acceptance tests on a fresh database, 23 focused tests, 5 classifier tests.
