@@ -79,12 +79,19 @@ class DoclingSandboxParser:
                         # space rlimit. The isolated process and timeout stay
                         # in force; callers do not receive a false success.
                         continue
+            child_environment = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": os.environ.get("PYTHONPATH", "")}
+            if os.name == "nt":
+                child_environment["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
             try:
                 completed = subprocess.run(
                     [sys.executable, "-m", "idp_platform.providers.docling_sandbox_worker", str(source_path), str(output_path), str(self.limits.max_pages), source.artifact_id, source.sha256],
                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                    timeout=self.limits.timeout_seconds, check=False, preexec_fn=constrain_child,
-                    env={"PATH": os.environ.get("PATH", ""), "PYTHONPATH": os.environ.get("PYTHONPATH", "")},
+                    timeout=self.limits.timeout_seconds, check=False,
+                    # Windows has no rlimit/preexec_fn: there the isolated
+                    # process, wall-clock timeout, page and byte limits remain
+                    # in force, but the address-space limit is not enforced.
+                    **({"preexec_fn": constrain_child} if os.name == "posix" else {}),
+                    env=child_environment,
                 )
             except subprocess.TimeoutExpired as exc:
                 raise ValueError("Docling parser timed out") from exc
