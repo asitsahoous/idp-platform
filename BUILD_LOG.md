@@ -286,3 +286,15 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Validation: focused fixture test, compileall, whitespace diff check, and all
   25 strict MessagePack real-PostgreSQL acceptance tests passed, including the
   registered Insurance Document worker/checkpoint path.
+
+## 2026-11-05 — M3 Certificate of Origin lane
+
+- Added a versioned Trade Finance Certificate of Origin v1 fixture pack. It
+  pins platform Text, CheckboxMarks, and Presence mechanics to distinct
+  type-by-element cells and preserves the actual parser mark/stamp regions.
+- The lane extracts no legal conclusion. Ambiguous marks remain explicit, and
+  any beneficiary-name variance is deferred to the evidence-linked
+  Letter-of-Credit packet comparison and reviewer queue.
+- Validation: the focused cross-lane suite, compileall, whitespace diff check,
+  and all 26 strict MessagePack real-PostgreSQL acceptance tests passed,
+  including the registered Certificate of Origin worker/checkpoint path.

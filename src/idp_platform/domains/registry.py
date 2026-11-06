@@ -132,6 +132,12 @@ _BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
         "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
         "element_contract.json",
     ),
+    ("trade_finance", "certificate_of_origin", "v1"): DomainBinding(
+        "trade_finance", "certificate_of_origin", "v1", "declarative.fixture.v1",
+        "certificate-of-origin-rules-v1", "fixture-v1", "declarative-fixture-v1",
+        "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
+        "element_contract.json",
+    ),
     ("insurance", "certificate_of_insurance", "v1"): DomainBinding(
         "insurance", "certificate_of_insurance", "v1", "declarative.fixture.v1",
         "certificate-of-insurance-rules-v1", "fixture-v1", "declarative-fixture-v1",
@@ -398,7 +404,7 @@ def resolve_element_contract(binding: DomainBinding) -> ElementContract:
         if field_id in declared:
             raise ValueError(f"Element contract declares a schema field more than once: {field_id}")
         if not isinstance(field["kind"], str) or field["kind"] not in {
-            "Text", "Table", "Presence", "Derived", "FreeText", "Handwriting"
+            "Text", "Table", "CheckboxMarks", "Presence", "Derived", "FreeText", "Handwriting"
         }:
             raise ValueError(f"Unsupported element kind for {field_id}: {field['kind']!r}")
         if any(type(field[flag]) is not bool for flag in ("evidence_required", "retry_eligible")):
@@ -416,7 +422,7 @@ def resolve_element_contract(binding: DomainBinding) -> ElementContract:
         if source is not None and sources is not None:
             raise ValueError(f"Element declaration cannot combine singular and plural source mappings for {field_id}")
         if (source is not None or sources is not None) and field["kind"] not in {
-            "Text", "Presence", "FreeText", "Handwriting"
+            "Text", "CheckboxMarks", "Presence", "FreeText", "Handwriting"
         }:
             raise ValueError(f"Source mapping is unsupported for {field_id}")
         if field["kind"] == "Handwriting" and source is None:

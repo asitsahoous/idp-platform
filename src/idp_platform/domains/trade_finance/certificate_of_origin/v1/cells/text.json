@@ -1,0 +1,1 @@
+{"cell_version":"v1","document_type_id":"certificate_of_origin","type_version":"v1","element_kind":"Text","applicability":{"layout_families":["certificate_of_origin"],"source_families":[]},"guidance":["Extract only declared labelled certificate fields.","Do not resolve party-name conflicts or determine documentary compliance."],"approved_evidence_refs":[],"executor_config":{}}

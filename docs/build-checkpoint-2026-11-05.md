@@ -72,6 +72,13 @@ element-cell pin mismatches.
   currency, amount, and stated basis fields. It makes no validity or
   adequacy claim; the later packet comparison owns that decision.
 
+## M3 Certificate of Origin lane
+
+- Added `trade_finance/certificate_of_origin/v1` with pinned Text,
+  CheckboxMarks, and Presence skills. The lane preserves the parser's mark
+  state and declared chamber-stamp evidence without inferring authority,
+  validity, origin compliance, or party-name consequences.
+
 ## M4 candidate foundation checkpoint
 
 - Worktree and branch: `codex/m4-candidate-foundation`, based on the committed

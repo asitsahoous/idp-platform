@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from idp_platform.contracts.domain import ElementContract
-from idp_platform.elements.executors import extract_free_text, transcribe_handwriting
+from idp_platform.elements.executors import classify_marks, extract_free_text, transcribe_handwriting
 
 
 class DeclarativeFixtureHarness:
@@ -14,7 +14,7 @@ class DeclarativeFixtureHarness:
         self.fields = contract["fields"]
         self.element_configs = element_configs
         for field in self.fields:
-            if (field["kind"] not in {"Text", "Presence", "FreeText", "Handwriting"}
+            if (field["kind"] not in {"Text", "CheckboxMarks", "Presence", "FreeText", "Handwriting"}
                     or "source_element_id" not in field or field["retry_eligible"]):
                 if not (field["kind"] == "FreeText" and "source_element_ids" in field
                         and not field["retry_eligible"]):
@@ -58,21 +58,32 @@ class DeclarativeFixtureHarness:
             else:
                 element = elements[field["source_element_id"]]
                 text = element["text"]
-                if field["kind"] == "Presence":
+                if field["kind"] == "CheckboxMarks":
+                    mark = classify_marks(parse_artifact, [field["source_element_id"]])[0]
+                    value = mark.state
+                    evidence = [mark.evidence]
+                    null_reason = None
+                elif field["kind"] == "Presence":
                     mapping = field["boolean_mapping"]
                     if text not in mapping:
                         raise ValueError(f"Unmapped presence value for {field['field_id']}")
                     value = mapping[text]
+                    evidence = [{"element_id": element["element_id"], "page": element["page"],
+                                 "bbox": element["bbox"], "quote": text}]
+                    null_reason = None
                 elif "regex" in field:
                     match = re.search(field["regex"], text)
                     if match is None or match.group(1) is None:
                         raise ValueError(f"Source text did not match for {field['field_id']}")
                     value = match.group(1).strip()
+                    evidence = [{"element_id": element["element_id"], "page": element["page"],
+                                 "bbox": element["bbox"], "quote": text}]
+                    null_reason = None
                 else:
                     value = text
-                evidence = [{"element_id": element["element_id"], "page": element["page"],
-                             "bbox": element["bbox"], "quote": text}]
-                null_reason = None
+                    evidence = [{"element_id": element["element_id"], "page": element["page"],
+                                 "bbox": element["bbox"], "quote": text}]
+                    null_reason = None
             extraction[field["field_id"]] = {
                 "normalized_value": value,
                 "null_reason": null_reason,

@@ -400,6 +400,13 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         self.assertTrue(LocalWorker(self.settings, owner_id="acceptance-insurance-document-worker").run_once())
         self.assertEqual(self.repository.get_package_by_id(run_id)["status"], "COMPLETED")
 
+    def test_worker_completes_registered_certificate_of_origin_fixture(self) -> None:
+        run_id = self.repository.submit_package(self._worker_submission("trade_finance", "certificate_of_origin")).run_id
+        with self.pool.connection() as connection:
+            connection.execute("UPDATE outbox_events SET published_at=now() WHERE aggregate_id<>%s AND published_at IS NULL", (run_id,))
+        self.assertTrue(LocalWorker(self.settings, owner_id="acceptance-certificate-origin-worker").run_once())
+        self.assertEqual(self.repository.get_package_by_id(run_id)["status"], "COMPLETED")
+
     def test_candidate_is_bound_to_gold_evidence_source_type_and_is_append_only(self) -> None:
         run_id = self.repository.submit_package(self._submission()).run_id
         evidence = self.repository.capture_learning_evidence(LearningEvidenceSubmission(
