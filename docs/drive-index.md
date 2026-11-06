@@ -25,6 +25,32 @@
 
 Legend: GDoc = native Google Doc, DOCX/XLSX/PPTX = uploaded Office file.
 
+### Access notes (checked 2026-11-06)
+
+> **Keep this repo private.** This index exposes internal folder structure, document titles and Drive links. Drive access control is what protects the files, so anyone with repo access can see what exists. Do not make the repo public. Do not paste individual email addresses into it.
+
+Sharing was read with `get_file_permissions` on the root folder and each of the 11 top-level subfolders. No individual email addresses are recorded here.
+
+| Folder | Who can open | Differs from parent? |
+|---|---|---|
+| Root: IDP 2027 Strategy | Specific people only (8 named users). No org-wide or anyone-with-link access. Owner is 1 personal (non-corporate) account. 4 editors (writer), 3 commenters. | n/a (root) |
+| 01 · Strategy | Same 8 specific people, same roles | No |
+| 02 · Leadership Meetings | Same | No |
+| 03 · IDP Agentic Harness | Same | No |
+| 04 · Product Specification | Same | No |
+| 05 · Vertical IDP: GTM and Product Line | Same | No |
+| 06 · Competitive Intelligence | Same | No |
+| 07 · Partner Program Pages | Same | No |
+| 08 · PRD Story Screens | Same | No |
+| 09 · Self-Serve Playground and Screens | Same | No |
+| 10 · Customer-Facing | Same | No |
+| 11 · Interviews | Same | No |
+
+- **No exceptions found** at the top-level subfolder level. Every checked folder has the same permission set as the root.
+- The root has 1 owner, 4 writers and 3 commenters. All writers and commenters are corporate accounts.
+- Access was **not** checked on files, on deeper subfolders (03/01–03/03, 07/01–07/02, 08/Epic folders, story folders) or on the `Task Tracker` sheet and `IM_IDP_Engine_Spec_v4.html` at the root. Items there could differ; treat them as unchecked.
+- Because the owner is a personal account, ownership is not under corporate control. Consider moving ownership into a corporate or shared drive (unverified recommendation).
+
 ---
 
 ## 00 · Root
