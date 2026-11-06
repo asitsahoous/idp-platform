@@ -64,6 +64,14 @@ element-cell pin mismatches.
   and deterministic gross-weight derivation. Packet-level weight comparison is
   still deferred until all required Letter-of-Credit documents are available.
 
+## M3 Insurance Document lane
+
+- Added `trade_finance/insurance_document/v1`, independently from the
+  element-harness Certificate of Insurance fixture.
+- The deterministic lane preserves evidence for declared policy, party,
+  currency, amount, and stated basis fields. It makes no validity or
+  adequacy claim; the later packet comparison owns that decision.
+
 ## M4 candidate foundation checkpoint
 
 - Worktree and branch: `codex/m4-candidate-foundation`, based on the committed

@@ -1,0 +1,1 @@
+{"type_id":"insurance_document","version":"v1","fields":[{"name":"insurance_document_number","type":"string"},{"name":"insurer_name","type":"string"},{"name":"insured_name","type":"string"},{"name":"currency","type":"string"},{"name":"coverage_amount","type":"decimal"},{"name":"coverage_basis_percent","type":"decimal"}]}

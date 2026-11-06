@@ -271,3 +271,18 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 
 - Added a versioned Packing List fixture lane with reusable Table and Derived executors. Gross weight is a canonical decimal derived only from goods-row evidence; the displayed total is retained separately and is not used as a source value.
 - Validation: focused fixture validation and 24 strict real-PostgreSQL acceptance tests passed, including worker/checkpoint execution. The worker test caught and corrected the required table-column schema metadata.
+
+## 2026-11-05 — M3 Insurance Document lane
+
+- Added a distinct `trade_finance/insurance_document/v1` fixture lane rather
+  than reusing the generic Certificate of Insurance element-fixture pack. The
+  registered deterministic harness extracts only labelled policy reference,
+  insurer, insured party, currency, stated sum insured, and stated percentage
+  basis, each with original region evidence.
+- The lane makes no claim about policy authenticity, legal validity, insured
+  party equivalence, or adequacy against the credit. Those are deliberately
+  deferred to the bounded, evidence-linked Letter-of-Credit packet comparison
+  after every required document has completed.
+- Validation: focused fixture test, compileall, whitespace diff check, and all
+  25 strict MessagePack real-PostgreSQL acceptance tests passed, including the
+  registered Insurance Document worker/checkpoint path.
