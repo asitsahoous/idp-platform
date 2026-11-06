@@ -120,6 +120,12 @@ _BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
         "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
         "element_contract.json",
     ),
+    ("trade_finance", "packing_list", "v1"): DomainBinding(
+        "trade_finance", "packing_list", "v1", "trade_finance.packing_list.v1",
+        "packing-list-rules-v1", "fixture-v1", "packing-list-fixture-v1",
+        "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
+        "element_contract.json",
+    ),
     ("insurance", "certificate_of_insurance", "v1"): DomainBinding(
         "insurance", "certificate_of_insurance", "v1", "declarative.fixture.v1",
         "certificate-of-insurance-rules-v1", "fixture-v1", "declarative-fixture-v1",

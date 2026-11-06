@@ -58,6 +58,12 @@ element-cell pin mismatches.
 - It extracts only labeled invoice number, beneficiary, currency, canonical
   invoice total, and ports; cross-document comparisons remain deferred.
 
+## M3 Packing List lane
+
+- Added a registered packing-list fixture with row-evidenced goods extraction
+  and deterministic gross-weight derivation. Packet-level weight comparison is
+  still deferred until all required Letter-of-Credit documents are available.
+
 ## M4 candidate foundation checkpoint
 
 - Worktree and branch: `codex/m4-candidate-foundation`, based on the committed

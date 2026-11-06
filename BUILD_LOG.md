@@ -266,3 +266,8 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Added a versioned Trade Finance Commercial Invoice v1 pack using the shared deterministic declarative harness. The fixture extracts labeled invoice number, beneficiary, currency, canonical decimal total, and UN/LOCODE port fields with region evidence.
 - The pack has no invoice-specific runtime code and does not execute cross-document amount or port decisions; those remain the later Letter-of-Credit packet comparison module.
 - Validation: focused fixture test and 23 strict real-PostgreSQL acceptance tests passed, including worker/checkpoint execution of the registered invoice fixture.
+
+## 2026-11-05 — M3 Packing List lane
+
+- Added a versioned Packing List fixture lane with reusable Table and Derived executors. Gross weight is a canonical decimal derived only from goods-row evidence; the displayed total is retained separately and is not used as a source value.
+- Validation: focused fixture validation and 24 strict real-PostgreSQL acceptance tests passed, including worker/checkpoint execution. The worker test caught and corrected the required table-column schema metadata.
