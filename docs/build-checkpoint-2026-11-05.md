@@ -146,3 +146,15 @@ element-cell pin mismatches.
   `REVIEWED` quality, with run/occurrence/evidence lineage preserved.
 - Dataset snapshots are tenant-scoped `DRAFT` membership records; they remain
   absent from all runtime paths and require later M5 evaluation/promotion.
+
+## Integration and evaluation checkpoint
+
+- The reviewed, linear integration branch is `codex/evaluation-runner` at
+  `d4a634d`; it is pushed to `origin` and has a clean working tree.
+- Evaluation manifests and model-attempt records are immutable. The
+  `idp fixture-compare-local` command compares a fixture baseline with a
+  loopback Ollama proposal. Without a separate valid calibration pin, the
+  proposal route is `REVIEW_REQUIRED` and has no decision authority.
+- Final integration verification passed: 30 strict PostgreSQL acceptance tests
+  and 23 focused regression/safety tests. The logged worker exception in the
+  intentional pin-tampering test is expected and asserted as fail-closed.
