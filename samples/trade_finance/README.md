@@ -7,14 +7,19 @@ the repo (the Coforge TF zip in Google Drive, ~666 MB), which must not be commit
 
 ## What is here
 
-- `tf_<doctype>_<n>.json` — individual canonical parse artifacts across the registered
-  Trade Finance doctypes: `commercial_invoice`, `insurance_document`,
-  `certificate_of_origin`, `bill_of_lading`, `packing_list`.
+- `tf_<doctype>_<n>.json` — 40 canonical parse artifacts across the registered Trade Finance
+  doctypes: `commercial_invoice`, `insurance_document`, `certificate_of_origin`,
+  `bill_of_lading`, `packing_list`.
 - `manifest.json` — the seed, count, and each sample's `document_type_id`, `source_sha256`,
   and any deliberate `flaw` (e.g. a dropped field or ambiguous mark that drives a review path).
 
+Samples are **commodity-themed and cross-referenced** (invoice ↔ B/L ↔ packing list share one
+commodity, parties, and reference numbers), mirroring the real Coforge TF corpus — with
+realistic context fields (terms of payment, Incoterms, HS codes, SWIFT) that the extraction
+contracts ignore but that make the documents read realistically.
+
 Every committed sample is schema-valid (`parser_gateway._validate_document`) and classifies
-to its intended type (`runtime.packet_stages.classify`).
+to its intended type (`runtime.packet_stages.classify`) — verified at 40/40.
 
 ## Regenerate / scale up
 
@@ -23,7 +28,7 @@ Windows and macOS.
 
 ```
 # Regenerate this committed set:
-uv run python scripts/generate_trade_finance_samples.py --count 24 --seed 1 \
+uv run python scripts/generate_trade_finance_samples.py --count 40 --seed 1 \
     --out samples/trade_finance --manifest samples/trade_finance/manifest.json
 
 # Generate a large volume for a scale run into a gitignored folder (NOT committed):

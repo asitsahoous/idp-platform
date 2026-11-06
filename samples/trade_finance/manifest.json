@@ -1,6 +1,6 @@
 {
  "seed": 1,
- "count": 24,
+ "count": 40,
  "samples": [
   {
    "file": "tf_commercial_invoice_00001.json",
@@ -21,7 +21,7 @@
    "sector_id": "trade_finance",
    "document_type_id": "certificate_of_origin",
    "source_sha256": "ffc4c9c64c6502ceb9fbfe7c7094bf890930b3d88569e5106f7fb0f2b6fa86a8",
-   "flaw": "ambiguous_mark"
+   "flaw": null
   },
   {
    "file": "tf_bill_of_lading_00004.json",
@@ -84,7 +84,7 @@
    "sector_id": "trade_finance",
    "document_type_id": "insurance_document",
    "source_sha256": "a72e4d32f1d48c9063804f1a43acec86c8cb6e1562ab64a6b4c1754a9132224a",
-   "flaw": "missing_field"
+   "flaw": null
   },
   {
    "file": "tf_certificate_of_origin_00013.json",
@@ -154,20 +154,132 @@
    "sector_id": "trade_finance",
    "document_type_id": "insurance_document",
    "source_sha256": "a7b3b608135635aca69d810656d38696cf180f8ad3901ceb67dab3598f4b779f",
-   "flaw": null
+   "flaw": "missing_field"
   },
   {
    "file": "tf_certificate_of_origin_00023.json",
    "sector_id": "trade_finance",
    "document_type_id": "certificate_of_origin",
    "source_sha256": "f5393467873aae505f3f28042956009ff9b38f9b077778f41bd4b35971c3b202",
-   "flaw": null
+   "flaw": "ambiguous_mark"
   },
   {
    "file": "tf_bill_of_lading_00024.json",
    "sector_id": "trade_finance",
    "document_type_id": "bill_of_lading",
    "source_sha256": "f3cda52e3a35acf3aaf934eccf27abc8bceace5c9037b609c3d304bf5296c228",
+   "flaw": null
+  },
+  {
+   "file": "tf_packing_list_00025.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "packing_list",
+   "source_sha256": "844374788ed9153765522494bed67647e6638e35405ad8b258a980963d92cda5",
+   "flaw": null
+  },
+  {
+   "file": "tf_commercial_invoice_00026.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "commercial_invoice",
+   "source_sha256": "f5dfe16e1505fc640d64ac1a76f0e37c91868893d7d64fc7a3a04000ad662d07",
+   "flaw": null
+  },
+  {
+   "file": "tf_insurance_document_00027.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "insurance_document",
+   "source_sha256": "bc41768b017392ee72c1ea2261a0d7c3e81fc247e911961aeba8d43706ce7de6",
+   "flaw": null
+  },
+  {
+   "file": "tf_certificate_of_origin_00028.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "certificate_of_origin",
+   "source_sha256": "5483aace31bfd9743af40c4633ad8500c722727498fa9ca2ff32f92ee4ba3ac6",
+   "flaw": "ambiguous_mark"
+  },
+  {
+   "file": "tf_bill_of_lading_00029.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "bill_of_lading",
+   "source_sha256": "a342f9e4ae78edf6d864d44fca3e4e81848b977fb3db86879989b4420815b7f0",
+   "flaw": null
+  },
+  {
+   "file": "tf_packing_list_00030.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "packing_list",
+   "source_sha256": "84ecb4229fd4953f8ce326b0feffb20f251e88680112bde2462f51010966769c",
+   "flaw": null
+  },
+  {
+   "file": "tf_commercial_invoice_00031.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "commercial_invoice",
+   "source_sha256": "a01b78caee78b18a060f0c922aebca77aafa572b8355b520bfd6a9d8f5163201",
+   "flaw": null
+  },
+  {
+   "file": "tf_insurance_document_00032.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "insurance_document",
+   "source_sha256": "5ef38a79665e0fd3bc658d0ec428fa84656c4aacbba36342a26320d40fd57d62",
+   "flaw": null
+  },
+  {
+   "file": "tf_certificate_of_origin_00033.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "certificate_of_origin",
+   "source_sha256": "7c709ba8bd818245fcad409206aaf7d533fa5edb275778f3fe738d600afd720a",
+   "flaw": "ambiguous_mark"
+  },
+  {
+   "file": "tf_bill_of_lading_00034.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "bill_of_lading",
+   "source_sha256": "7ddb5117c1d12f983298cd891851555cec5e31f1123e821529e1b0db14f65c06",
+   "flaw": null
+  },
+  {
+   "file": "tf_packing_list_00035.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "packing_list",
+   "source_sha256": "ef7f911b5fce9421e95d9fe785c367099c2ee48852f5b014d5bc30401cc3bf29",
+   "flaw": null
+  },
+  {
+   "file": "tf_commercial_invoice_00036.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "commercial_invoice",
+   "source_sha256": "ce585dfe39ece6698914540fbdda49ee4b62be15121b18eb50ea2134584bc632",
+   "flaw": null
+  },
+  {
+   "file": "tf_insurance_document_00037.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "insurance_document",
+   "source_sha256": "b3dcb8e1ac6edd2b5154c23fe7c5be9d93f268cc8cbea528af841eda90b346bb",
+   "flaw": null
+  },
+  {
+   "file": "tf_certificate_of_origin_00038.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "certificate_of_origin",
+   "source_sha256": "b0fc1c6fabc597198992e2537583d47c85a018176474634b89ec73a3102d46fa",
+   "flaw": null
+  },
+  {
+   "file": "tf_bill_of_lading_00039.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "bill_of_lading",
+   "source_sha256": "ba1fd488e88e18e20837a8d62e8f5fb17d88dd5ac35a36d87c728b2e9ab73b07",
+   "flaw": null
+  },
+  {
+   "file": "tf_packing_list_00040.json",
+   "sector_id": "trade_finance",
+   "document_type_id": "packing_list",
+   "source_sha256": "b313ff202c461950a21b91d0826b9637d99ef276b68f9783440a8be931cbb70b",
    "flaw": null
   }
  ]

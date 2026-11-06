@@ -42,6 +42,45 @@ out to personal Google accounts, so download it while signed into the Iron Mount
        --private-map .data/tf_private_map.json
    ```
 
+## The real corpus (Coforge TF Sample Creation)
+
+Inventory of the stack this sample set is modeled on (~701 MB, 791 files):
+
+- **762 PDFs** plus a few `.xlsx`/`.docx`/`.jpg` and one planning `.pptx`.
+- **The PDFs are scanned images** (no text layer) — a real run needs OCR via Docling, not
+  plain text extraction. Each page renders cleanly with `pypdfium2`.
+- Three top-level groups:
+  - `Doc Packs/` — multi-document LC packets organized by **commodity** (Clothes, Cocoa
+    Butter, Raw Cotton, Tea, Seafood, Metal, Medical Supplies, ...), each with **Good** and
+    **Bad** sets and matching individual good/bad docs. Ideal for packet classification,
+    splitting, and accept/reject testing.
+  - `Individual Docs/` — single documents under `Compliance Mandatory Fields`,
+    `Guarantees Documents`, `Priority 1`, `Priority 2`, grouped into Sets.
+  - `Multi Language Samples/` — Arabic, Chinese, French, German, Spanish, Thai, Bahasa
+    Indonesia doc packs for multilingual testing.
+- Documents are **commodity-themed and cross-referenced** (an invoice cites the B/L number,
+  the B/L cites the packing list number, all sharing one commodity and parties). The
+  committed generator reproduces this coherence via a per-document "deal" context.
+
+### Doctypes present vs. modeled
+
+The platform currently has executable extraction bindings for five TF doctypes
+(`commercial_invoice`, `bill_of_lading`, `packing_list`, `certificate_of_origin`,
+`insurance_document`) plus `certificate_of_insurance` (insurance sector), and recognizes
+`documentary_credit` for routing/review only.
+
+The corpus contains **many more** doctypes that are not yet modeled, including: certificate
+of analysis, inspection certificate, air waybill / master air waybill / house air waybill,
+certificate of weight & quality, phytosanitary / veterinary / fumigation / CITES
+certificates, bank / performance / advance-payment / retention / shipping guarantees, SWIFT
+MT700/701/707/708 messages, charter party, delivery orders, credit/debit notes, proforma
+invoices, CMR/CIM waybills, and more.
+
+**Recommendation:** add classifier markers (routing/review-only, like `documentary_credit`)
+for the high-frequency new doctypes first — certificate of analysis, inspection certificate,
+air waybill — then element contracts/extraction packs as prioritized. The committed sample
+generator can be extended per new doctype once markers exist.
+
 ## If the stack is PDFs/images (not canonical JSON)
 
 Raw PDFs/images require Docling parsing, and `run_sample_pack.py` bounds that with

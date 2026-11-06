@@ -41,9 +41,39 @@ VESSELS = ["MV NORTHERN STAR", "MV PACIFIC DAWN", "MV ATLANTIC CREST", "MV INDIA
 PORTS = [
     ("CHENNAI, INDIA", "INMAA"), ("MUMBAI, INDIA", "INNSA"), ("LOS ANGELES, USA", "USLAX"),
     ("ROTTERDAM, NL", "NLRTM"), ("HAMBURG, DE", "DEHAM"), ("SINGAPORE", "SGSIN"),
+    ("PORT KLANG, MALAYSIA", "MYPKG"), ("VANCOUVER, CANADA", "CAVAN"),
 ]
-COUNTRIES = ["INDIA", "VIETNAM", "BANGLADESH", "TURKEY", "CHINA"]
-GOODS = ["COTTON T-SHIRTS", "COTTON POLO SHIRTS", "DENIM JEANS", "WOVEN SHIRTS", "KNIT SWEATERS"]
+COUNTRIES = ["INDIA", "VIETNAM", "BANGLADESH", "TURKEY", "CHINA", "MALAYSIA"]
+
+# Commodity themes mirror the real Coforge TF corpus (doc packs are organized by commodity).
+# Each theme pins a goods description, HS code, and exporter so a sample reads coherently.
+COMMODITIES = [
+    {"goods": "SURGICAL GLOVES, LATEX (POWDER-FREE)", "hs": "401519", "exporter": "MEDGLOVE MANUFACTURING SDN BHD"},
+    {"goods": "RAW COTTON, GINNED", "hs": "520100", "exporter": "MERIDIAN TEXTILE LTD"},
+    {"goods": "COCOA BUTTER, NATURAL", "hs": "180400", "exporter": "DELTA COMMODITIES INC"},
+    {"goods": "BLACK TEA, LOOSE LEAF", "hs": "090230", "exporter": "EVERGREEN SHIPPERS LTD"},
+    {"goods": "FROZEN SEAFOOD, SHRIMP", "hs": "030617", "exporter": "BLUEWATER EXPORTS PVT LTD"},
+    {"goods": "STEEL COILS, COLD-ROLLED", "hs": "720839", "exporter": "AURORA TRADING CO"},
+]
+GOODS = [c["goods"] for c in COMMODITIES]
+TERMS_OF_PAYMENT = ["L/C at Sight", "L/C 30 Days", "L/C 60 Days", "Documents against Payment"]
+SWIFT_CODES = ["MBBEMYKL", "HSBCINBB", "CITIUS33", "DEUTDEFF", "SCBLSGSG"]
+
+
+def _deal(rng: random.Random, index: int) -> dict:
+    """A coherent per-document deal context (commodity, parties, cross-reference numbers)."""
+    commodity = rng.choice(COMMODITIES)
+    return {
+        "commodity": commodity,
+        "exporter": commodity["exporter"],
+        "buyer": rng.choice(BENEFICIARIES),
+        "bl_no": f"BL-2026-{3000 + index}",
+        "invoice_no": f"INV-2026-{1000 + index}",
+        "pl_no": f"PL-2026-{1000 + index}",
+        "incoterm": rng.choice(["CIF", "FOB", "CFR", "EXW"]),
+        "payment": rng.choice(TERMS_OF_PAYMENT),
+        "swift": rng.choice(SWIFT_CODES),
+    }
 
 
 def _page(width: int = 1000, height: int = 1200) -> dict:
@@ -72,12 +102,13 @@ def _artifact(doctype: str, index: int, elements: list[dict]) -> dict:
 
 
 def gen_commercial_invoice(rng: random.Random, index: int, flaw: str | None) -> dict:
-    ben = rng.choice(BENEFICIARIES)
+    deal = _deal(rng, index)
     (lcity, lcode), (dcity, dcode) = rng.sample(PORTS, 2)
     total = f"{rng.randint(5, 95) * 1000 + rng.randint(0, 999)}.00"
+    # Contract-matching lines (declarative extractor reads these by element id) come first.
     rows = [
-        _text("inv_e01", 50, f"Invoice No: INV-2026-{1000 + index}"),
-        _text("inv_e02", 110, f"Seller / Beneficiary: {ben}"),
+        _text("inv_e01", 50, f"Invoice No: {deal['invoice_no']}"),
+        _text("inv_e02", 110, f"Seller / Beneficiary: {deal['exporter']}"),
         _text("inv_e03", 170, "Currency: USD"),
         _text("inv_e04", 230, f"Invoice Total: USD {total}"),
         _text("inv_e05", 290, f"Port of Loading: {lcity} ({lcode})"),
@@ -85,52 +116,72 @@ def gen_commercial_invoice(rng: random.Random, index: int, flaw: str | None) -> 
     ]
     if flaw == "missing_field":  # drop the invoice total -> extraction exception / review
         rows.pop(3)
+    # Realistic, non-extracted context mirroring the real corpus (ignored by the contract).
+    rows += [
+        _text("inv_x01", 410, f"Buyer: {deal['buyer']}"),
+        _text("inv_x02", 470, f"Terms of Payment: {deal['payment']}"),
+        _text("inv_x03", 530, f"Terms of Delivery: {deal['incoterm']} {dcity} (Incoterms 2020)"),
+        _text("inv_x04", 590, f"Description of Goods: {deal['commodity']['goods']}  HS Code: {deal['commodity']['hs']}"),
+        _text("inv_x05", 650, f"SWIFT Code: {deal['swift']}"),
+    ]
     return _artifact("commercial_invoice", index, rows)
 
 
 def gen_insurance_document(rng: random.Random, index: int, flaw: str | None) -> dict:
+    deal = _deal(rng, index)
     rows = [
         _text("ins_e01", 50, f"Policy / Certificate No: MAR-2026-{7000 + index}"),
         _text("ins_e02", 110, f"Insurer: {rng.choice(INSURERS)}"),
-        _text("ins_e03", 170, f"Insured / Beneficiary: {rng.choice(BENEFICIARIES)}"),
+        _text("ins_e03", 170, f"Insured / Beneficiary: {deal['buyer']}"),
         _text("ins_e04", 230, "Currency: USD"),
         _text("ins_e05", 290, f"Sum Insured: USD {rng.randint(6, 99) * 1000}.00"),
         _text("ins_e06", 350, "Coverage Basis: 110.00% of invoice value"),
     ]
     if flaw == "missing_field":
         rows.pop(4)
+    rows += [
+        _text("ins_x01", 410, "Risks Covered: Institute Cargo Clauses (A)"),
+        _text("ins_x02", 470, f"Carrying Vessel: {rng.choice(VESSELS)}"),
+        _text("ins_x03", 530, f"Subject-matter Insured: {deal['commodity']['goods']}"),
+    ]
     return _artifact("insurance_document", index, rows)
 
 
 def gen_certificate_of_origin(rng: random.Random, index: int, flaw: str | None) -> dict:
+    deal = _deal(rng, index)
     elements = [
         _text("coa_e01", 50, f"Certificate No: COO-2026-{4000 + index}"),
-        _text("coa_e02", 110, f"Exporter / Beneficiary: {rng.choice(BENEFICIARIES)}"),
+        _text("coa_e02", 110, f"Exporter / Beneficiary: {deal['exporter']}"),
         _text("coa_e03", 170, f"Country of Origin: {rng.choice(COUNTRIES)}"),
         {"element_id": "coa_e04", "page": 1, "bbox": [50, 230, 90, 270],
          "kind": "mark_region", "text": "Origin Criterion A",
          "mark_state": "ambiguous" if flaw == "ambiguous_mark" else "checked", "confidence": 0.98},
         {"element_id": "coa_e05", "page": 1, "bbox": [650, 900, 900, 1080],
          "kind": "signature_region", "text": "PRESENT"},
+        _text("coa_x01", 410, f"Consignee: {deal['buyer']}"),
+        _text("coa_x02", 470, f"Description of Goods: {deal['commodity']['goods']}  HS Code: {deal['commodity']['hs']}"),
+        _text("coa_x03", 530, f"Transport Document No: {deal['bl_no']}"),
     ]
     return _artifact("certificate_of_origin", index, elements)
 
 
 def gen_bill_of_lading(rng: random.Random, index: int, flaw: str | None) -> dict:
+    deal = _deal(rng, index)
     (lcity, lcode), (dcity, dcode) = rng.sample(PORTS, 2)
-    good = rng.choice(GOODS)
+    good = deal["commodity"]["goods"]
     elements = [
         _text("bl_e01", 50, "BILL OF LADING"),
-        _text("bl_e02", 110, f"B/L No: BL-2026-{3000 + index}"),
+        _text("bl_e02", 110, f"B/L No: {deal['bl_no']}"),
         _text("bl_e03", 170, f"Booking No: BKG-{90000 + index}"),
-        _text("bl_e04", 230, f"Shipper: {rng.choice(BENEFICIARIES)}"),
+        _text("bl_e04", 230, f"Shipper: {deal['exporter']}"),
         _text("bl_e05", 290, "Consignee: TO ORDER"),
-        _text("bl_e06", 350, f"Notify Party: {rng.choice(BENEFICIARIES)}"),
+        _text("bl_e06", 350, f"Notify Party: {deal['buyer']}"),
         _text("bl_e07", 410, f"Vessel: {rng.choice(VESSELS)}"),
         _text("bl_e08", 470, f"Voyage No: V-{rng.randint(10, 99)}"),
         _text("bl_e09", 530, f"Port of Loading: {lcity} ({lcode})"),
         _text("bl_e10", 590, f"Port of Discharge: {dcity} ({dcode})"),
         _text("bl_e11", 650, "ORIGINAL"),
+        _text("bl_e14", 690, f"Packing List No: {deal['pl_no']}  Terms of Sale: {deal['incoterm']} (2020)"),
         {"element_id": "bl_e12", "page": 1, "bbox": [50, 710, 950, 850], "kind": "table", "rows": [
             {"cells": [
                 {"cell_id": f"bl{index}h1", "text": "DESCRIPTION", "bbox": [50, 710, 650, 740], "row_type": "header"},
@@ -146,12 +197,13 @@ def gen_bill_of_lading(rng: random.Random, index: int, flaw: str | None) -> dict
 
 
 def gen_packing_list(rng: random.Random, index: int, flaw: str | None) -> dict:
+    deal = _deal(rng, index)
     g1, g2 = rng.sample(GOODS, 2)
     w1, w2 = rng.randint(2, 50) * 100 + 0.0, rng.randint(2, 50) * 100 + 3.0
     total = f"{w1 + w2:.2f}"
     elements = [
-        _text("pl_e01", 50, f"Packing List No: PL-2026-{1000 + index}"),
-        _text("pl_e02", 110, f"Beneficiary: {rng.choice(BENEFICIARIES)}"),
+        _text("pl_e01", 50, f"Packing List No: {deal['pl_no']}"),
+        _text("pl_e02", 110, f"Beneficiary: {deal['exporter']}"),
         _text("pl_e03", 170, f"Total Cartons: {rng.randint(50, 500)} CARTONS, Gross Weight follows"),
         {"element_id": "pl_e04", "page": 1, "bbox": [50, 220, 950, 420], "kind": "table", "rows": [
             {"cells": [
