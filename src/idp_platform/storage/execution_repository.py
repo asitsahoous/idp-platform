@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass
 from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
@@ -10,6 +12,10 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 from idp_platform.contracts.learning import (
+    CandidateKind,
+    CandidateResult,
+    CandidateStatus,
+    CandidateSubmission,
     LearningEvidenceResult,
     LearningEvidenceSubmission,
 )
@@ -47,6 +53,10 @@ class IdempotencyConflict(ValueError):
 
 class PackageNotFound(LookupError):
     """The tenant has no access to the requested package."""
+
+
+class CandidateIneligible(ValueError):
+    """Stored evidence cannot safely support a learning candidate."""
 
 
 class ReviewCaseUnavailable(ValueError):
@@ -217,6 +227,85 @@ class ExecutionRepository:
                 ),
             )
             return LearningEvidenceResult(evidence_id, True)
+
+    def create_learning_candidate(self, submission: CandidateSubmission) -> CandidateResult:
+        """Create an immutable non-serving draft from eligible stored evidence."""
+        candidate_id = uuid4()
+        proposal_sha256 = hashlib.sha256(json.dumps(
+            submission.proposal, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")).hexdigest()
+        with self.pool.connection() as conn, conn.transaction():
+            evidence = conn.execute(
+                "SELECT e.evidence_id,e.run_id,e.event_kind,e.adjudication_status,e.consent_state,"
+                "e.permission_scope,e.element_type,p.document_type_id "
+                "FROM learning_evidence_events e JOIN package_runs p "
+                "ON p.run_id=e.run_id AND p.tenant_id=e.tenant_id "
+                "WHERE e.tenant_id=%s AND e.evidence_id=%s FOR UPDATE OF e,p",
+                (submission.tenant_id, submission.evidence_id),
+            ).fetchone()
+            if evidence is None:
+                raise PackageNotFound("Learning evidence not found")
+            if evidence["event_kind"] not in {"CORRECTION", "ADJUDICATION"}:
+                raise CandidateIneligible("Only correction or adjudication evidence can create a candidate")
+            if evidence["adjudication_status"] != "GOLD":
+                raise CandidateIneligible("Candidate evidence must have GOLD adjudication")
+            if not isinstance(evidence["permission_scope"], dict) or evidence["permission_scope"].get("candidate_generation") is not True:
+                raise CandidateIneligible("Evidence does not grant candidate_generation permission")
+            if evidence["element_type"] != submission.element_kind:
+                raise CandidateIneligible("Candidate element kind does not match evidence")
+            consent = evidence["consent_state"]
+            if submission.candidate_kind is CandidateKind.ELEMENT_SKILL:
+                if submission.document_type_id is not None:
+                    raise CandidateIneligible("Element candidates must not name a document type")
+                if consent != "PLATFORM_ELEMENT_TRAINING_ALLOWED":
+                    raise CandidateIneligible("Element candidates require platform-element training consent")
+            else:
+                if submission.document_type_id != evidence["document_type_id"]:
+                    raise CandidateIneligible("Cell candidate document type does not match source evidence")
+                if consent not in {"TENANT_TRAINING_ALLOWED", "PLATFORM_ELEMENT_TRAINING_ALLOWED"}:
+                    raise CandidateIneligible("Cell candidates require training consent")
+            provenance = dict(submission.provenance)
+            provenance["verified_source_document_type_id"] = evidence["document_type_id"]
+            inserted = conn.execute(
+                "INSERT INTO learning_candidate_snapshots(candidate_id,tenant_id,evidence_id,"
+                "idempotency_key,request_digest,candidate_kind,element_kind,document_type_id,"
+                "proposal,proposal_sha256,provenance) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                "ON CONFLICT (tenant_id,idempotency_key) DO NOTHING RETURNING candidate_id",
+                (candidate_id, submission.tenant_id, submission.evidence_id,
+                 submission.idempotency_key, submission.request_digest,
+                 submission.candidate_kind.value, submission.element_kind,
+                 submission.document_type_id, Jsonb(submission.proposal), proposal_sha256,
+                 Jsonb(provenance)),
+            ).fetchone()
+            if inserted is None:
+                existing = conn.execute(
+                    "SELECT candidate_id,request_digest,status FROM learning_candidate_snapshots "
+                    "WHERE tenant_id=%s AND idempotency_key=%s FOR UPDATE",
+                    (submission.tenant_id, submission.idempotency_key),
+                ).fetchone()
+                if existing["request_digest"] != submission.request_digest:
+                    raise IdempotencyConflict("Idempotency key was already used with different candidate content")
+                return CandidateResult(existing["candidate_id"], False, CandidateStatus(existing["status"]))
+            conn.execute(
+                "INSERT INTO execution_events(run_id,event_type,payload) VALUES (%s,%s,%s)",
+                (evidence["run_id"], "LEARNING_CANDIDATE_DRAFTED", Jsonb({
+                    "candidate_id": str(candidate_id), "evidence_id": str(submission.evidence_id),
+                    "candidate_kind": submission.candidate_kind.value,
+                    "verified_source_document_type_id": evidence["document_type_id"],
+                    "proposal_sha256": proposal_sha256, "status": CandidateStatus.DRAFT.value,
+                })),
+            )
+            return CandidateResult(candidate_id, True, CandidateStatus.DRAFT)
+
+    def list_learning_candidates(self, tenant_id: str) -> list[dict[str, Any]]:
+        """Read immutable metadata only; no runtime mutation route exists."""
+        with self.pool.connection() as conn:
+            return list(conn.execute(
+                "SELECT candidate_id,evidence_id,candidate_kind,element_kind,document_type_id,"
+                "proposal,proposal_sha256,provenance,status,created_at "
+                "FROM learning_candidate_snapshots WHERE tenant_id=%s ORDER BY created_at,candidate_id",
+                (tenant_id,),
+            ).fetchall())
 
     def list_events(self, tenant_id: str, run_id: UUID) -> list[dict[str, Any]] | None:
         with self.pool.connection() as conn:

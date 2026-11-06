@@ -45,7 +45,12 @@ Any deployed learning change must be traceable through: source package → execu
 ### Phased services and gates
 
 1. **M1:** capture correction, adjudication, and blind-audit evidence in the final event format. This is implemented.
-2. **M4:** evidence-ingestion service, adjudication, label pipeline, dataset registry, candidate miner, candidate registry, and review surface. Candidate drafting may be assisted; attribution and eligibility are deterministic checks.
+2. **M4:** candidate-draft foundation is implemented: immutable draft records
+   can be derived from GOLD correction/adjudication evidence only when stored
+   consent and explicit permission allow it. Type-cell drafts are bound to the
+   source package's document type. Label/dataset registries, OIDC review and
+   adjudication surface remain later M4 increments. Candidate drafting may be
+   assisted; attribution and eligibility are deterministic checks.
 3. **M5:** evaluation runner, statistical evaluation, calibration registry, release/promotion service, canary control, monitoring, tripwires, rollback, and daily improvement ledger.
 4. **After M5:** evidence-gated monthly specialist-model candidate window. Fine-tuning is episodic consolidation, never online updates.
 

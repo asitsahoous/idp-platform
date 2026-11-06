@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 import unittest
+from datetime import UTC, datetime
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -142,7 +143,9 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                 )
                 prior_events = connection.execute("SELECT * FROM packet_events WHERE packet_id=%s ORDER BY event_id", (packet_id,)).fetchall()
                 self.assertEqual(connection.execute("SELECT status FROM packet_runs WHERE packet_id=%s", (packet_id,)).fetchone()["status"], "READY_FOR_VERIFICATION")
-            self.assertEqual(apply_migrations(upgrade_url), ["008_document_stage_records.sql"])
+            self.assertEqual(apply_migrations(upgrade_url), [
+                "008_document_stage_records.sql", "009_learning_candidates.sql"
+            ])
             # Inspect stored state before calling a repository method that could
             # refresh completeness: the migration itself must invalidate it.
             with pool.connection() as connection:
@@ -435,5 +438,38 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                     self.assertGreater(len(client.get(f"/v1/packets/{packet_id}/events", headers=headers).json()), 3)
                     self.assertEqual(client.get(stage_url, headers={"X-Tenant-ID": "other-tenant"}).status_code, 404)
                     self.assertEqual(client.get(f"/v1/packets/{packet_id}", headers={"X-Tenant-ID": "other-tenant"}).status_code, 404)
+            finally:
+                get_settings.cache_clear()
+
+    def test_http_candidate_drafts_are_source_bound_and_tenant_scoped(self):
+        artifact = ArtifactRef(f"candidate/{uuid4().hex}", "d" * 64, "application/pdf", 10)
+        run_id = self._run("bill_of_lading", artifact)
+        evidence = {
+            "event_kind": "CORRECTION", "document_id": "candidate-doc", "field_id": "carrier",
+            "element_type": "Text", "original_value": "old", "corrected_value": "new",
+            "value_kind": "SOURCE_TRUTH", "reason_code": "OCR", "exception_trigger": "review",
+            "source_page": 1, "reviewer_id": "acceptance-reviewer",
+            "reviewed_at": datetime.now(UTC).isoformat(), "adjudication_status": "GOLD",
+            "consent_state": "TENANT_TRAINING_ALLOWED",
+            "permission_scope": {"candidate_generation": True}, "provenance": {"source": "acceptance"},
+        }
+        with patch.dict(os.environ, {"IDP_DATABASE_URL": self.database_url}):
+            get_settings.cache_clear()
+            try:
+                with TestClient(app) as client:
+                    headers = {"X-Tenant-ID": "stage-tenant", "Idempotency-Key": uuid4().hex}
+                    captured = client.post(f"/v1/packages/{run_id}/learning-evidence", json=evidence, headers=headers)
+                    self.assertEqual(captured.status_code, 202, captured.text)
+                    body = {"evidence_id": captured.json()["evidence_id"], "candidate_kind": "TYPE_ELEMENT_CELL",
+                            "element_kind": "Text", "document_type_id": "bill_of_lading",
+                            "proposal": {"change": "guidance"}, "provenance": {"source": "acceptance"}}
+                    candidate_headers = {"X-Tenant-ID": "stage-tenant", "Idempotency-Key": uuid4().hex}
+                    created = client.post("/v1/learning-candidates", json=body, headers=candidate_headers)
+                    self.assertEqual(created.status_code, 202, created.text)
+                    self.assertEqual(created.json()["status"], "DRAFT")
+                    self.assertEqual(client.post("/v1/learning-candidates", json=body, headers=candidate_headers).status_code, 200)
+                    self.assertEqual(client.post("/v1/learning-candidates", json={**body, "document_type_id": "certificate_of_insurance"}, headers={**candidate_headers, "Idempotency-Key": uuid4().hex}).status_code, 422)
+                    self.assertEqual(len(client.get("/v1/learning-candidates", headers=headers).json()), 1)
+                    self.assertEqual(client.get("/v1/learning-candidates", headers={**headers, "X-Tenant-ID": "other-tenant"}).json(), [])
             finally:
                 get_settings.cache_clear()

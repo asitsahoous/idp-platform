@@ -50,3 +50,23 @@ element-cell pin mismatches.
 1. Add a candidate service that turns adjudicated evidence into versioned,
    non-live skill/cell proposals with lineage and evaluation inputs.
 2. Build the remaining Trade Finance document lanes and packet comparisons.
+
+## M4 candidate foundation checkpoint
+
+- Worktree and branch: `codex/m4-candidate-foundation`, based on the committed
+  M2.6 Free Text and Handwriting module.
+- Added migration 009 for append-only candidate snapshots; candidate records
+  are immutable `DRAFT` objects and have no serving, promotion, or runtime
+  mutation path.
+- The repository derives eligibility from stored evidence only: it requires
+  `GOLD` correction/adjudication, explicit `candidate_generation` permission,
+  matching element kind, and the required training consent. Platform element
+  candidates require platform-element-training consent; type-cell candidates
+  may use tenant or platform training consent.
+- Added draft-only candidate create/list HTTP interfaces. The M4 OIDC review
+  surface, label/dataset registries, promotion, evaluation gates, and any
+  runtime adoption remain out of scope and unimplemented.
+- Validation: compile checks, whitespace diff checks, and 22 strict
+  real-PostgreSQL acceptance tests pass. Coverage includes source-type binding,
+  cross-type denial, idempotent replay, append-only storage, draft-only API
+  response, and tenant-scoped candidate listing.

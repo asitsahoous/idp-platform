@@ -24,6 +24,10 @@ from langgraph.graph import START, StateGraph
 
 from idp_platform.config import Settings
 from idp_platform.contracts.base import ExecutionContext
+from idp_platform.contracts.learning import (
+    AdjudicationStatus, CandidateKind, CandidateSubmission, ConsentState,
+    LabelReasonCode, LabelValueKind, LearningEvidenceKind, LearningEvidenceSubmission,
+)
 from idp_platform.contracts.packet import PacketSubmission
 from idp_platform.contracts.review import ReviewAction, ReviewDecisionSubmission
 from idp_platform.domains.registry import (
@@ -40,6 +44,7 @@ from idp_platform.runtime.worker import LocalWorker
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
 from idp_platform.storage.database import apply_migrations, create_pool
 from idp_platform.storage.execution_repository import ExecutionRepository, PackageSubmission
+from idp_platform.storage.execution_repository import CandidateIneligible, IdempotencyConflict
 from idp_platform.storage.packet_repository import PacketRepository
 
 
@@ -366,6 +371,41 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
             if event["event_type"] == "EXECUTION_FAILED"
         ]
         self.assertEqual(failures[-1]["payload"]["error_code"], "UnsupportedInput")
+
+    def test_candidate_is_bound_to_gold_evidence_source_type_and_is_append_only(self) -> None:
+        run_id = self.repository.submit_package(self._submission()).run_id
+        evidence = self.repository.capture_learning_evidence(LearningEvidenceSubmission(
+            tenant_id="acceptance-tenant", run_id=run_id, idempotency_key=f"evidence-{uuid4().hex}",
+            request_digest="candidate-evidence", event_kind=LearningEvidenceKind.CORRECTION,
+            document_id="doc-1", field_id="carrier", element_type="Text", layout_family=None,
+            source_family=None, original_value="old", corrected_value="new",
+            value_kind=LabelValueKind.SOURCE_TRUTH, reason_code=LabelReasonCode.OCR,
+            exception_trigger="review", source_page=1, evidence_regions=[], crop_artifact=None,
+            reviewer_id="reviewer", reviewed_at=datetime.now(UTC).isoformat(),
+            adjudication_status=AdjudicationStatus.GOLD,
+            consent_state=ConsentState.TENANT_TRAINING_ALLOWED,
+            permission_scope={"candidate_generation": True}, provenance={"source": "acceptance"},
+        ))
+        candidate = CandidateSubmission(
+            tenant_id="acceptance-tenant", evidence_id=evidence.evidence_id,
+            idempotency_key="candidate-source-bound", request_digest="candidate-request",
+            candidate_kind=CandidateKind.TYPE_ELEMENT_CELL, element_kind="Text",
+            document_type_id="bill_of_lading", proposal={"change": "label guidance"},
+            provenance={"author": "acceptance"},
+        )
+        created = self.repository.create_learning_candidate(candidate)
+        self.assertTrue(created.created)
+        self.assertEqual(created.status.value, "DRAFT")
+        self.assertFalse(self.repository.create_learning_candidate(candidate).created)
+        with self.assertRaisesRegex(CandidateIneligible, "does not match source evidence"):
+            self.repository.create_learning_candidate(replace(candidate, idempotency_key="candidate-cross-type", document_type_id="certificate_of_insurance"))
+        with self.assertRaises(IdempotencyConflict):
+            self.repository.create_learning_candidate(replace(
+                candidate, proposal={"change": "different"}, request_digest="candidate-request-different"
+            ))
+        with self.pool.connection() as connection:
+            with self.assertRaisesRegex(Exception, "append-only"):
+                connection.execute("UPDATE learning_candidate_snapshots SET status='DRAFT' WHERE candidate_id=%s", (created.candidate_id,))
 
     def test_a_fresh_worker_recovers_after_process_death_post_checkpoint(self) -> None:
         run_id = self.repository.submit_package(

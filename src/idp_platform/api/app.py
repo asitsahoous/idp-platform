@@ -21,6 +21,8 @@ from idp_platform.contracts.base import ArtifactRef, ExecutionContext
 from idp_platform.contracts.packet import (DocumentStage, DocumentStageSubmission, PacketSubmission, StageDisposition)
 from idp_platform.contracts.learning import (
     AdjudicationStatus,
+    CandidateKind,
+    CandidateSubmission,
     ConsentState,
     LabelReasonCode,
     LabelValueKind,
@@ -41,6 +43,7 @@ from idp_platform.runtime.graph_registry import current_graph_build
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
 from idp_platform.storage.database import apply_migrations, create_pool
 from idp_platform.storage.execution_repository import (
+    CandidateIneligible,
     ExecutionRepository,
     IdempotencyConflict,
     PackageSubmission,
@@ -81,6 +84,25 @@ class LearningEvidenceInput(BaseModel):
     def validate_blind_audit_shape(self) -> "LearningEvidenceInput":
         if self.event_kind == LearningEvidenceKind.BLIND_AUDIT and self.exception_trigger != "blind_audit":
             raise ValueError("BLIND_AUDIT evidence must use exception_trigger=blind_audit")
+        return self
+
+
+class LearningCandidateInput(BaseModel):
+    """Immutable draft proposal; it is never an active runtime configuration."""
+
+    evidence_id: UUID
+    candidate_kind: CandidateKind
+    element_kind: str = Field(min_length=1, max_length=100)
+    document_type_id: str | None = Field(default=None, min_length=1, max_length=80)
+    proposal: dict[str, Any] = Field(min_length=1)
+    provenance: dict[str, Any] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_scope(self) -> "LearningCandidateInput":
+        if self.candidate_kind is CandidateKind.ELEMENT_SKILL and self.document_type_id is not None:
+            raise ValueError("ELEMENT_SKILL candidates must not name a document type")
+        if self.candidate_kind is CandidateKind.TYPE_ELEMENT_CELL and self.document_type_id is None:
+            raise ValueError("TYPE_ELEMENT_CELL candidates require a document type")
         return self
 
 
@@ -340,6 +362,52 @@ def capture_learning_evidence(
             "learning_action": "captured_only",
         },
     )
+
+
+@app.post("/v1/learning-candidates", status_code=202)
+def create_learning_candidate(
+    request: Request,
+    candidate: LearningCandidateInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
+) -> JSONResponse:
+    """Create a governed draft; it cannot change a live skill, cell, or route."""
+    tenant = _tenant(tenant_id)
+    if not idempotency_key.strip() or len(idempotency_key) > 200:
+        raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
+    payload = candidate.model_dump(mode="json")
+    request_digest = hashlib.sha256(json.dumps(
+        payload, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")).hexdigest()
+    try:
+        result = request.app.state.repository.create_learning_candidate(
+            CandidateSubmission(
+                tenant_id=tenant, evidence_id=candidate.evidence_id,
+                idempotency_key=idempotency_key.strip(), request_digest=request_digest,
+                candidate_kind=candidate.candidate_kind, element_kind=candidate.element_kind,
+                document_type_id=candidate.document_type_id, proposal=candidate.proposal,
+                provenance=candidate.provenance,
+            )
+        )
+    except PackageNotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except CandidateIneligible as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except IdempotencyConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return JSONResponse(status_code=202 if result.created else 200, content={
+        "candidate_id": str(result.candidate_id), "created": result.created,
+        "status": result.status.value, "learning_action": "draft_only",
+    })
+
+
+@app.get("/v1/learning-candidates")
+def list_learning_candidates(
+    request: Request,
+    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
+) -> list[dict[str, Any]]:
+    """Inspect tenant-scoped drafts; promotion and mutation endpoints do not exist."""
+    return request.app.state.repository.list_learning_candidates(_tenant(tenant_id))
 
 
 @app.post("/v1/packages/{run_id}/review-decision", status_code=202)
