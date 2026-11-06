@@ -26,3 +26,8 @@
 ## Next validation boundary
 
 Before treating local recovery as operationally proven, perform a user-approved restore exercise using a disposable database with an `idp_restore_` name and a new artifact directory outside the repository. Preserve source-data safeguards and record the result in `BUILD_LOG.md`.
+
+## Phase A checkpoint (foundations)
+- Acceptance suite is reuse-independent (41 tests pass twice on one DB); local-backup tests skip symlink/POSIX-mode asserts on Windows with explicit reasons.
+- Sandbox/Docling parse output is persisted as digest-verified runs/<run>/parse.json (PARSE_ARTIFACT_RECORDED event); stage-execution trigger uses it, requires source binding, refuses tampered bytes.
+- Named M2 gate: tests/acceptance/test_m2_second_sector.py (insurance + trade finance through the same worker).

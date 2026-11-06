@@ -188,12 +188,19 @@ def execute_document_stages(request: Request, packet_id: UUID, packet_document_i
     if document is None:
         raise HTTPException(404, "Packet document not found")
     source = document["source_artifact"]
-    if source.get("media_type") not in _CANONICAL_PARSE_TYPES:
-        raise HTTPException(409, "Stage execution needs a canonical parse artifact; this source is not one")
+    if source.get("media_type") in _CANONICAL_PARSE_TYPES:
+        reference, bound_to_source = source, False  # the source is itself the saved canonical parse artifact
+    else:
+        recorded = state.playground.parse_reference(document["run_id"])
+        if recorded is None or recorded["source_artifact_sha256"] != source["sha256"]:
+            raise HTTPException(409, "No canonical parse artifact has been recorded for this source yet")
+        reference, bound_to_source = recorded, True
     try:
-        parse_artifact = json.loads(state.artifacts.get_by_digest(source["artifact_id"], source["sha256"]))
+        parse_artifact = json.loads(state.artifacts.get_by_digest(reference["artifact_id"], reference["sha256"]))
     except (OSError, ValueError) as exc:
         raise HTTPException(409, "Parse artifact is unavailable or failed digest verification") from exc
+    if bound_to_source and (not isinstance(parse_artifact, dict) or parse_artifact.get("source_sha256") != source["sha256"]):
+        raise HTTPException(409, "Parse artifact is not bound to this document's source")
     if not isinstance(parse_artifact, dict) or not isinstance(parse_artifact.get("pages"), list):
         raise HTTPException(409, "Parse artifact is not canonical")
     pages = tuple(document["original_pages"])

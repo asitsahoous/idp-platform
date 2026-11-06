@@ -527,6 +527,7 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                     self.assertEqual(client.get(
                         "/v1/learning-candidates", headers=self._api_headers(roles=("viewer",)),
                     ).status_code, 403)
+                    baseline = len(client.get("/v1/learning-candidates", headers=headers).json())
                     captured = client.post(f"/v1/packages/{run_id}/learning-evidence", json=evidence, headers=headers)
                     self.assertEqual(captured.status_code, 202, captured.text)
                     body = {"evidence_id": captured.json()["evidence_id"], "candidate_kind": "TYPE_ELEMENT_CELL",
@@ -538,7 +539,7 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                     self.assertEqual(created.json()["status"], "DRAFT")
                     self.assertEqual(client.post("/v1/learning-candidates", json=body, headers=candidate_headers).status_code, 200)
                     self.assertEqual(client.post("/v1/learning-candidates", json={**body, "document_type_id": "certificate_of_insurance"}, headers={**candidate_headers, "Idempotency-Key": uuid4().hex}).status_code, 422)
-                    self.assertEqual(len(client.get("/v1/learning-candidates", headers=headers).json()), 1)
+                    self.assertEqual(len(client.get("/v1/learning-candidates", headers=headers).json()), baseline + 1)
                     self.assertEqual(client.get("/v1/learning-candidates", headers=self._api_headers(tenant="other-tenant")).json(), [])
             finally:
                 get_settings.cache_clear()

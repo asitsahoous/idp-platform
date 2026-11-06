@@ -70,6 +70,18 @@ class PlaygroundRepository:
         payload = row["payload"]
         return {"artifact_id": payload["manifest_artifact_id"], "sha256": payload["manifest_sha256"]}
 
+    def parse_reference(self, run_id: UUID) -> dict[str, str] | None:
+        """Canonical parse artifact persisted from sandbox output, from the append-only event log."""
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                "SELECT payload FROM execution_events WHERE run_id=%s AND event_type='PARSE_ARTIFACT_RECORDED' "
+                "ORDER BY event_id DESC LIMIT 1", (run_id,)).fetchone()
+        if row is None:
+            return None
+        p = row["payload"]
+        return {"artifact_id": p["parse_artifact_id"], "sha256": p["parse_artifact_sha256"],
+                "source_artifact_sha256": p["source_artifact_sha256"]}
+
     def packet_links(self, tenant_id: str, run_id: UUID) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
             return list(conn.execute(

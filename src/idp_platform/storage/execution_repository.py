@@ -594,6 +594,12 @@ class ExecutionRepository:
             ).fetchone()
             return row
 
+    def event_exists(self, run_id: UUID, event_type: str) -> bool:
+        with self.pool.connection() as conn:
+            return conn.execute(
+                "SELECT 1 FROM execution_events WHERE run_id=%s AND event_type=%s LIMIT 1", (run_id, event_type)
+            ).fetchone() is not None
+
     def append_fenced_event(
         self, run_id: UUID, token: UUID, generation: int, event_type: str,
         payload: dict[str, Any], status: str | None = None, current_node: str | None = None,

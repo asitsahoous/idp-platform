@@ -130,6 +130,74 @@ class PlaygroundUiAcceptanceTests(_playground.PlaygroundAcceptanceTests):
                 get_settings.cache_clear()
 
 
+    def test_sandbox_parse_output_is_persisted_as_canonical_artifact_and_drives_stage_execution(self):
+        import struct
+        import zlib
+
+        def png() -> bytes:
+            raw = b"\x00\xff\xff\xff"
+            chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+            return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+                    + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+        class StubParser:
+            def parse(self, source, content):
+                return {"artifact_id": f"parse-{source.sha256[:8]}", "source_artifact_id": source.artifact_id,
+                        "source_sha256": source.sha256, "parser": {"name": "stub", "version": "1"}, "schema_version": "1.0",
+                        "pages": [{"page_number": 1, "width": 100, "height": 100, "rotation": 0, "coordinate_system": "image_pixels"}],
+                        "elements": [{"element_id": "e1", "page": 1, "bbox": [1, 1, 50, 20], "kind": "text_block",
+                                      "text": "Invoice No: 77\nInvoice Total: 5\nSeller: ACME"}]}
+
+        tenant = f"ui-d-{uuid4().hex[:8]}"
+        with patch.dict(os.environ, self._environment()):
+            get_settings.cache_clear()
+            try:
+                with TestClient(app) as client:
+                    with psycopg.connect(self.database_url, autocommit=True) as connection:
+                        connection.execute("UPDATE outbox_events SET published_at=now() WHERE published_at IS NULL")
+                    response = client.post(
+                        "/v1/packages", headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
+                        files={"file": ("scan.png", png(), "image/png")},
+                        data={"sector_id": "trade_finance", "document_type_id": "commercial_invoice", "type_version": "v1"})
+                    self.assertEqual(response.status_code, 202, response.text)
+                    run_id = UUID(response.json()["run_id"])
+                    manifest, digest = resolve_packet_manifest("trade_finance", "letter_of_credit", "v1")
+                    pool = create_pool(self.database_url)
+                    try:
+                        packets = PacketRepository(pool)
+                        packet_id = packets.submit_packet(PacketSubmission(tenant, uuid4().hex, uuid4().hex, "trade_finance", "letter_of_credit", "v1", digest)).packet_id
+                        packets.attach_document(tenant, packet_id, run_id, provenance={"origin": "ui-test"}, original_pages=(1,))
+                    finally:
+                        pool.close()
+                    head = self._headers(tenant, roles=("reviewer",))
+                    link = client.get(f"/v1/playground/runs/{run_id}", headers=head).json()["packets"][0]
+                    url = f"/v1/playground/packets/{packet_id}/documents/{link['packet_document_id']}/stage-execution"
+                    # Nothing recorded yet: fail closed.
+                    self.assertEqual(client.post(url, headers=head).status_code, 409)
+                    settings = Settings(database_url=self.database_url, artifact_root=Path(self.artifacts.name))
+                    with patch("idp_platform.runtime.worker.DoclingSandboxParser", StubParser):
+                        for _ in range(3):
+                            LocalWorker(settings, owner_id="parse-persist-worker").run_once()
+                    with psycopg.connect(self.database_url) as connection:
+                        recorded = [{"payload": r[0]} for r in connection.execute(
+                            "SELECT payload FROM execution_events WHERE run_id=%s AND event_type='PARSE_ARTIFACT_RECORDED'",
+                            (run_id,)).fetchall()]
+                    self.assertEqual(len(recorded), 1)
+                    result = client.post(url, headers=head)
+                    self.assertEqual(result.status_code, 202, result.text)
+                    self.assertEqual(result.json()["classification"]["document_type_id"], "commercial_invoice")
+                    # A tampered parse artifact is refused, not trusted.
+                    stored = Path(self.artifacts.name) / recorded[0]["payload"]["parse_artifact_id"]
+                    original = stored.read_bytes()
+                    stored.write_bytes(original + b" ")
+                    try:
+                        self.assertEqual(client.post(url, headers=head).status_code, 409)
+                    finally:
+                        stored.write_bytes(original)
+            finally:
+                get_settings.cache_clear()
+
+
 for _name in [n for n in dir(_playground.PlaygroundAcceptanceTests) if n.startswith("test_")]:
     setattr(PlaygroundUiAcceptanceTests, _name, None)
 

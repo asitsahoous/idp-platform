@@ -317,6 +317,17 @@ class LocalWorker:
                               if ref.sha256 == fixture_digest else DoclingSandboxParser().parse(ref, raw))
         except ValueError as exc:
             raise UnsupportedInput(str(exc)) from exc
+        if ref.sha256 != fixture_digest:
+            # Sandbox output becomes a first-class, digest-verified canonical parse artifact so later
+            # stages (classifier/splitter, review overlays) read the same bytes the graph saw.
+            parse_bytes = json.dumps(parse_artifact, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            parse_ref = LocalFilesystemArtifactStore(self.settings.artifact_root).put(
+                f"runs/{run_id}/parse.json", parse_bytes, "application/vnd.idp.parse+json")
+            if not repository.event_exists(run_id, "PARSE_ARTIFACT_RECORDED"):
+                repository.append_fenced_event(
+                    run_id, lease["fencing_token"], lease["generation"], "PARSE_ARTIFACT_RECORDED",
+                    {"parse_artifact_id": parse_ref.artifact_id, "parse_artifact_sha256": parse_ref.sha256,
+                     "source_artifact_sha256": ref.sha256})
         schema = json.loads((pack / "schema.json").read_text(encoding="utf-8"))
 
         def prepare_review_case(graph_run_id: str, exception_fields: list[str]) -> str:

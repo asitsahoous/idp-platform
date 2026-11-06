@@ -10,6 +10,23 @@ from unittest.mock import MagicMock, patch
 from scripts.local_backup import REPOSITORY_ROOT, backup, database_name, main, manifest_lines, restore, verify
 
 
+def _symlinks_supported() -> bool:
+    """Probe the capability instead of the OS: Windows allows symlinks for admins/developer mode."""
+    with tempfile.TemporaryDirectory() as temp:
+        try:
+            (Path(temp) / "link").symlink_to(Path(temp), target_is_directory=True)
+        except (OSError, NotImplementedError):
+            return False
+    return True
+
+
+SYMLINKS = _symlinks_supported()
+NO_SYMLINKS = "this account cannot create symlinks (Windows needs Developer Mode or elevation); the safety check itself is unchanged"
+requires_symlinks = unittest.skipUnless(SYMLINKS, NO_SYMLINKS)
+requires_posix_modes = unittest.skipIf(
+    os.name == "nt", "Windows does not enforce POSIX permission bits (chmod 0o700); the POSIX assertion is unchanged")
+
+
 class LocalBackupSafetyTests(unittest.TestCase):
     def test_database_name_requires_postgres_url_and_name(self):
         self.assertEqual(database_name("postgresql:///idp_restore_demo"), "idp_restore_demo")
@@ -53,6 +70,7 @@ class LocalBackupSafetyTests(unittest.TestCase):
                     restore(root / "backup", "postgresql:///idp_restore_demo", target, source_url="postgresql:///idp", active_artifact_root=root / "active")
                 connect.assert_not_called()
 
+    @requires_symlinks
     def test_restore_rejects_dangling_artifact_target_symlink(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -79,6 +97,7 @@ class LocalBackupSafetyTests(unittest.TestCase):
                 with self.subTest(target=target), self.assertRaisesRegex(ValueError, "overlap the active"):
                     restore(root / "backup", "postgresql:///idp_restore_demo", target, source_url="postgresql:///idp", active_artifact_root=active)
 
+    @requires_symlinks
     def test_backup_rejects_source_root_and_contained_symlinks(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -94,6 +113,7 @@ class LocalBackupSafetyTests(unittest.TestCase):
                     backup(root / "out2", source, "postgresql:///idp")
                 run.assert_not_called()
 
+    @requires_posix_modes
     def test_backup_makes_existing_empty_destination_private(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -121,9 +141,13 @@ class LocalBackupSafetyTests(unittest.TestCase):
                 if unsafe == "extra":
                     (root / "unexpected").write_text("extra")
                 elif unsafe == "dump":
+                    if not SYMLINKS:
+                        self.skipTest(NO_SYMLINKS)
                     (root / "database.dump").unlink()
                     (root / "database.dump").symlink_to(root / "SHA256SUMS")
                 else:
+                    if not SYMLINKS:
+                        self.skipTest(NO_SYMLINKS)
                     (root / "artifacts").rmdir()
                     (root / "artifacts").symlink_to(root, target_is_directory=True)
                 with patch("scripts.local_backup.subprocess.run") as run:

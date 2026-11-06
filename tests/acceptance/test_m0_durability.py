@@ -437,7 +437,7 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         ))
         candidate = CandidateSubmission(
             tenant_id="acceptance-tenant", evidence_id=evidence.evidence_id,
-            idempotency_key="candidate-source-bound", request_digest="candidate-request",
+            idempotency_key=f"candidate-source-bound-{uuid4().hex}", request_digest="candidate-request",
             candidate_kind=CandidateKind.TYPE_ELEMENT_CELL, element_kind="Text",
             document_type_id="bill_of_lading", proposal={"change": "label guidance"},
             provenance={"author": "acceptance"},
@@ -447,7 +447,7 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         self.assertEqual(created.status.value, "DRAFT")
         self.assertFalse(self.repository.create_learning_candidate(candidate).created)
         with self.assertRaisesRegex(CandidateIneligible, "does not match source evidence"):
-            self.repository.create_learning_candidate(replace(candidate, idempotency_key="candidate-cross-type", document_type_id="certificate_of_insurance"))
+            self.repository.create_learning_candidate(replace(candidate, idempotency_key=f"candidate-cross-type-{uuid4().hex}", document_type_id="certificate_of_insurance"))
         with self.assertRaises(IdempotencyConflict):
             self.repository.create_learning_candidate(replace(
                 candidate, proposal={"change": "different"}, request_digest="candidate-request-different"
@@ -459,7 +459,7 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
     def test_field_review_is_evidence_addressed_append_only_and_non_serving(self) -> None:
         run_id = self.repository.submit_package(self._submission()).run_id
         occurrence = FieldOccurrenceSubmission(
-            tenant_id="acceptance-tenant", run_id=run_id, idempotency_key="field-occurrence",
+            tenant_id="acceptance-tenant", run_id=run_id, idempotency_key=f"field-occurrence-{uuid4().hex}",
             request_digest="field-occurrence-v1", document_id="source-doc", field_id="carrier",
             element_type="Text", original_value="Original Carrier",
             evidence_regions=[{"page": 1, "bbox": [1, 2, 3, 4], "quote": "Original Carrier"}],
@@ -469,7 +469,7 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         self.assertTrue(registered.created)
         self.assertFalse(self.field_reviews.register_occurrence(occurrence).created)
         decision = FieldReviewSubmission(
-            tenant_id="acceptance-tenant", occurrence_id=registered.record_id, idempotency_key="field-decision",
+            tenant_id="acceptance-tenant", occurrence_id=registered.record_id, idempotency_key=f"field-decision-{uuid4().hex}",
             request_digest="field-decision-v1", action=FieldReviewAction.CORRECT,
             corrected_value="Corrected Carrier", reason_code="OCR", reviewer_id="signed-reviewer",
             decided_at=datetime.now(UTC),
@@ -477,7 +477,7 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         decided = self.field_reviews.record_decision(decision)
         self.assertTrue(decided.created)
         adjudicated = self.field_reviews.adjudicate(FieldAdjudicationSubmission(
-            tenant_id="acceptance-tenant", field_decision_id=decided.record_id, idempotency_key="field-adjudication",
+            tenant_id="acceptance-tenant", field_decision_id=decided.record_id, idempotency_key=f"field-adjudication-{uuid4().hex}",
             request_digest="field-adjudication-v1", status=FieldAdjudicationStatus.GOLD,
             adjudicator_id="signed-admin", rationale_code="second_review", adjudicated_at=datetime.now(UTC),
         ))
@@ -491,25 +491,26 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
     def test_adjudicated_labels_and_datasets_are_lineage_linked_and_append_only(self) -> None:
         run_id = self.repository.submit_package(self._submission()).run_id
         occurrence = self.field_reviews.register_occurrence(FieldOccurrenceSubmission(
-            tenant_id="acceptance-tenant", run_id=run_id, idempotency_key="dataset-occurrence", request_digest="occ-v1",
+            tenant_id="acceptance-tenant", run_id=run_id, idempotency_key=f"dataset-occurrence-{uuid4().hex}", request_digest="occ-v1",
             document_id="dataset-doc", field_id="carrier", element_type="Text", original_value="old",
             evidence_regions=[{"page": 1, "bbox": [1, 2, 3, 4], "quote": "old"}], provenance={"source": "acceptance"},
         ))
         decision = self.field_reviews.record_decision(FieldReviewSubmission(
-            tenant_id="acceptance-tenant", occurrence_id=occurrence.record_id, idempotency_key="dataset-decision", request_digest="decision-v1",
+            tenant_id="acceptance-tenant", occurrence_id=occurrence.record_id, idempotency_key=f"dataset-decision-{uuid4().hex}", request_digest="decision-v1",
             action=FieldReviewAction.CORRECT, corrected_value="new", reason_code="OCR", reviewer_id="reviewer", decided_at=datetime.now(UTC),
         ))
         adjudication = self.field_reviews.adjudicate(FieldAdjudicationSubmission(
-            tenant_id="acceptance-tenant", field_decision_id=decision.record_id, idempotency_key="dataset-adjudication", request_digest="adjudication-v1",
+            tenant_id="acceptance-tenant", field_decision_id=decision.record_id, idempotency_key=f"dataset-adjudication-{uuid4().hex}", request_digest="adjudication-v1",
             status=FieldAdjudicationStatus.GOLD, adjudicator_id="admin", rationale_code="verified", adjudicated_at=datetime.now(UTC),
         ))
-        label = self.datasets.create_label(LabelSubmission("acceptance-tenant", adjudication.record_id, "dataset-label", "label-v1", "v1"))
+        sfx = uuid4().hex
+        label = self.datasets.create_label(LabelSubmission("acceptance-tenant", adjudication.record_id, f"dataset-label-{sfx}", "label-v1", "v1"))
         self.assertTrue(label.created)
-        self.assertFalse(self.datasets.create_label(LabelSubmission("acceptance-tenant", adjudication.record_id, "dataset-label", "label-v1", "v1")).created)
-        dataset = self.datasets.create_dataset(DatasetSubmission("acceptance-tenant", "dataset-snapshot", "dataset-v1", "carrier-corrections-v1", (label.record_id,), {"purpose": "held-out-evaluation"}))
+        self.assertFalse(self.datasets.create_label(LabelSubmission("acceptance-tenant", adjudication.record_id, f"dataset-label-{sfx}", "label-v1", "v1")).created)
+        dataset = self.datasets.create_dataset(DatasetSubmission("acceptance-tenant", f"dataset-snapshot-{sfx}", "dataset-v1", "carrier-corrections-v1", (label.record_id,), {"purpose": "held-out-evaluation"}))
         self.assertTrue(dataset.created)
         with self.assertRaises(PackageNotFound):
-            self.datasets.create_dataset(DatasetSubmission("other-tenant", "tenant-cross", "tenant-cross-v1", "bad", (label.record_id,), {"purpose": "bad"}))
+            self.datasets.create_dataset(DatasetSubmission("other-tenant", f"tenant-cross-{sfx}", "tenant-cross-v1", "bad", (label.record_id,), {"purpose": "bad"}))
         with self.pool.connection() as connection:
             with self.assertRaisesRegex(Exception, "append-only"):
                 connection.execute("UPDATE dataset_snapshots SET status='SERVING' WHERE dataset_id=%s", (dataset.record_id,))
