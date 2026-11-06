@@ -48,9 +48,11 @@ from idp_platform.runtime.worker import LocalWorker
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
 from idp_platform.storage.database import apply_migrations, create_pool
 from idp_platform.storage.execution_repository import ExecutionRepository, PackageSubmission
-from idp_platform.storage.execution_repository import CandidateIneligible, IdempotencyConflict
+from idp_platform.storage.execution_repository import CandidateIneligible, IdempotencyConflict, PackageNotFound
 from idp_platform.storage.packet_repository import PacketRepository
 from idp_platform.storage.field_review_repository import FieldReviewRepository
+from idp_platform.storage.dataset_repository import DatasetRepository
+from idp_platform.contracts.datasets import DatasetSubmission, LabelSubmission
 
 
 def _database_name(url: str) -> str:
@@ -118,6 +120,7 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         cls.pool = create_pool(cls.database_url)
         cls.repository = ExecutionRepository(cls.pool)
         cls.field_reviews = FieldReviewRepository(cls.pool)
+        cls.datasets = DatasetRepository(cls.pool)
         cls.artifact_directory = TemporaryDirectory(prefix="idp-m0-acceptance-")
         cls.settings = Settings(
             database_url=cls.database_url,
@@ -479,6 +482,32 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         self.assertEqual(self.field_reviews.list_occurrences("other-tenant", run_id), [])
         with self.pool.connection() as connection, self.assertRaisesRegex(Exception, "append-only"):
             connection.execute("UPDATE field_review_decisions SET reason_code='tampered' WHERE field_decision_id=%s", (decided.record_id,))
+
+    def test_adjudicated_labels_and_datasets_are_lineage_linked_and_append_only(self) -> None:
+        run_id = self.repository.submit_package(self._submission()).run_id
+        occurrence = self.field_reviews.register_occurrence(FieldOccurrenceSubmission(
+            tenant_id="acceptance-tenant", run_id=run_id, idempotency_key="dataset-occurrence", request_digest="occ-v1",
+            document_id="dataset-doc", field_id="carrier", element_type="Text", original_value="old",
+            evidence_regions=[{"page": 1, "bbox": [1, 2, 3, 4], "quote": "old"}], provenance={"source": "acceptance"},
+        ))
+        decision = self.field_reviews.record_decision(FieldReviewSubmission(
+            tenant_id="acceptance-tenant", occurrence_id=occurrence.record_id, idempotency_key="dataset-decision", request_digest="decision-v1",
+            action=FieldReviewAction.CORRECT, corrected_value="new", reason_code="OCR", reviewer_id="reviewer", decided_at=datetime.now(UTC),
+        ))
+        adjudication = self.field_reviews.adjudicate(FieldAdjudicationSubmission(
+            tenant_id="acceptance-tenant", field_decision_id=decision.record_id, idempotency_key="dataset-adjudication", request_digest="adjudication-v1",
+            status=FieldAdjudicationStatus.GOLD, adjudicator_id="admin", rationale_code="verified", adjudicated_at=datetime.now(UTC),
+        ))
+        label = self.datasets.create_label(LabelSubmission("acceptance-tenant", adjudication.record_id, "dataset-label", "label-v1", "v1"))
+        self.assertTrue(label.created)
+        self.assertFalse(self.datasets.create_label(LabelSubmission("acceptance-tenant", adjudication.record_id, "dataset-label", "label-v1", "v1")).created)
+        dataset = self.datasets.create_dataset(DatasetSubmission("acceptance-tenant", "dataset-snapshot", "dataset-v1", "carrier-corrections-v1", (label.record_id,), {"purpose": "held-out-evaluation"}))
+        self.assertTrue(dataset.created)
+        with self.assertRaises(PackageNotFound):
+            self.datasets.create_dataset(DatasetSubmission("other-tenant", "tenant-cross", "tenant-cross-v1", "bad", (label.record_id,), {"purpose": "bad"}))
+        with self.pool.connection() as connection:
+            with self.assertRaisesRegex(Exception, "append-only"):
+                connection.execute("UPDATE dataset_snapshots SET status='SERVING' WHERE dataset_id=%s", (dataset.record_id,))
 
     def test_a_fresh_worker_recovers_after_process_death_post_checkpoint(self) -> None:
         run_id = self.repository.submit_package(

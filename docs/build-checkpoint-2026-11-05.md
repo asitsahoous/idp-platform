@@ -138,3 +138,11 @@ element-cell pin mismatches.
   occurrences and decisions. Reviewers can correct; only admins adjudicate.
 - Decisions and adjudications are non-serving: no runtime configuration can be
   changed through these endpoints. Label and dataset registries remain next.
+
+## M4 label and dataset checkpoint
+
+- Migration 013 adds immutable labels and hash-pinned dataset snapshots.
+- Labels can only derive from an adjudicated correction at `GOLD` or
+  `REVIEWED` quality, with run/occurrence/evidence lineage preserved.
+- Dataset snapshots are tenant-scoped `DRAFT` membership records; they remain
+  absent from all runtime paths and require later M5 evaluation/promotion.

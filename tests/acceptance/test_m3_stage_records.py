@@ -209,6 +209,7 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                 "010_packet_comparison_findings.sql",
                 "011_evaluation_runs.sql",
                 "012_field_review.sql",
+                "013_learning_labels_datasets.sql",
             ])
             # Inspect stored state before calling a repository method that could
             # refresh completeness: the migration itself must invalidate it.

@@ -36,6 +36,7 @@ from idp_platform.contracts.field_review import (
     FieldAdjudicationStatus, FieldAdjudicationSubmission, FieldOccurrenceSubmission,
     FieldReviewAction, FieldReviewSubmission,
 )
+from idp_platform.contracts.datasets import DatasetSubmission, LabelSubmission
 from idp_platform.domains.registry import (
     UnknownElementSnapshot,
     UnknownTypeSnapshot,
@@ -59,6 +60,7 @@ from idp_platform.storage.execution_repository import (
 
 from idp_platform.storage.packet_repository import PacketRepository
 from idp_platform.storage.field_review_repository import FieldReviewRepository
+from idp_platform.storage.dataset_repository import DatasetRepository
 
 logger = logging.getLogger("idp_platform.api")
 
@@ -149,6 +151,16 @@ class FieldAdjudicationInput(BaseModel):
     rationale_code: str = Field(min_length=1, max_length=200)
     adjudicated_at: datetime
 
+class LabelInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    label_schema_version: str = Field(min_length=1, max_length=80)
+
+class DatasetInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    dataset_name: str = Field(min_length=1, max_length=200)
+    label_ids: list[UUID] = Field(min_length=1)
+    manifest: dict[str, Any] = Field(min_length=1)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -160,6 +172,7 @@ async def lifespan(app: FastAPI):
     app.state.repository = ExecutionRepository(pool)
     app.state.packet_repository = PacketRepository(pool)
     app.state.field_reviews = FieldReviewRepository(pool)
+    app.state.datasets = DatasetRepository(pool)
     app.state.artifacts = LocalFilesystemArtifactStore(settings.artifact_root)
     try:
         yield
@@ -572,6 +585,33 @@ def adjudicate_field_decision(
         "adjudication_id": str(result.record_id), "created": result.created,
         "runtime_mutation": "none",
     })
+
+
+@app.post("/v1/field-adjudications/{adjudication_id}/labels", status_code=202)
+def create_learning_label(
+    request: Request, adjudication_id: UUID, label: LabelInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> JSONResponse:
+    principal = _require(request, "admin")
+    result = request.app.state.datasets.create_label(LabelSubmission(
+        tenant_id=principal.tenant_id, adjudication_id=adjudication_id, idempotency_key=idempotency_key,
+        request_digest=_field_request_digest(label.model_dump()), label_schema_version=label.label_schema_version,
+    ))
+    return JSONResponse(status_code=202 if result.created else 200, content={"label_id": str(result.record_id), "created": result.created, "runtime_mutation": "none"})
+
+
+@app.post("/v1/datasets", status_code=202)
+def create_dataset_snapshot(
+    request: Request, dataset: DatasetInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> JSONResponse:
+    principal = _require(request, "admin")
+    result = request.app.state.datasets.create_dataset(DatasetSubmission(
+        tenant_id=principal.tenant_id, idempotency_key=idempotency_key,
+        request_digest=_field_request_digest(dataset.model_dump(mode="json")), dataset_name=dataset.dataset_name,
+        label_ids=tuple(dataset.label_ids), manifest=dataset.manifest,
+    ))
+    return JSONResponse(status_code=202 if result.created else 200, content={"dataset_id": str(result.record_id), "created": result.created, "status": "DRAFT", "runtime_mutation": "none"})
 
 
 @app.get("/review/packages/{run_id}", response_class=HTMLResponse)
