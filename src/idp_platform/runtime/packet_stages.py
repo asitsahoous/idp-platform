@@ -17,23 +17,17 @@ from typing import Any
 from uuid import UUID
 
 from idp_platform.contracts.packet import DocumentStage, DocumentStageSubmission, StageDisposition
+from idp_platform.domains.document_types import classification_markers
 
-CLASSIFIER_VERSION = "marker-rules/1"
+CLASSIFIER_VERSION = "marker-rules/2"
 MIN_EVIDENCE = 2
 
-# Discriminating labels per document type. These live outside the type packs so pinned
-# type digests (and golden fixtures) are untouched.
-MARKERS: dict[str, tuple[str, ...]] = {
-    "certificate_of_insurance": (r"certificate number", r"coverage status", r"\binsured\b", r"claims require notice"),
-    "bill_of_lading": (r"bill of lading", r"b/l no", r"notify party", r"\bvessel\b", r"\bconsignee\b"),
-    "certificate_of_origin": (r"country of origin", r"certificate no", r"origin criterion", r"\bexporter\b"),
-    "commercial_invoice": (r"invoice no", r"invoice total", r"\bseller\b"),
-    "insurance_document": (r"sum insured", r"coverage basis", r"\binsurer\b", r"policy / certificate no"),
-    "packing_list": (r"packing list", r"\bbeneficiary\b", r"gross weight", r"\bcartons?\b"),
-    # The sixth core trade document (the credit itself). Recognised for routing and review only: it has no
-    # extraction pack, so nothing can be extracted or accepted from it (see extraction_registered).
-    "documentary_credit": (r"documentary credit", r"\bapplicant\b", r"expiry date", r"credit amount", r"\bmt\s?700\b", r"irrevocable"),
-}
+# Discriminating labels per document type. These live outside the type packs (in the
+# `domains.document_types` taxonomy registry) so pinned type digests and golden fixtures are
+# untouched, and the recognizable universe can grow by adding one registry entry. A type may
+# be classified without being extractable: `extraction_registered` gates extraction on an
+# actual executable binding, so newly recognized types route to review until onboarded.
+MARKERS: dict[str, tuple[str, ...]] = classification_markers()
 
 
 def extraction_registered(document_type_id: str | None) -> bool:
@@ -82,6 +76,60 @@ def classify(text: str, candidates: tuple[str, ...]) -> Classification:
     if len(contenders) >= 2:
         return Classification(StageDisposition.AMBIGUOUS, None, contenders, "competing_type_evidence", scores)
     return Classification(StageDisposition.UNKNOWN, None, (), "insufficient_type_evidence", scores)
+
+
+# Parse-artifact element "kind" -> platform ElementKind, for onboarding hints only.
+_ELEMENT_KIND_MAP = {
+    "text_block": "Text", "table": "Table", "mark_region": "CheckboxMarks",
+    "handwriting_region": "Handwriting", "signature_region": "Presence", "stamp_region": "Presence",
+}
+_STOPWORDS = frozenset(
+    "the a an of to and or for in on at by with no is are be this that from as per it will shall any "
+    "page date name number no address total amount value".split()
+)
+
+
+def observed_element_kinds(parse_artifact: dict[str, Any]) -> tuple[str, ...]:
+    """Platform element kinds present in a parse artifact (a hint for onboarding a new type)."""
+    seen: list[str] = []
+    for element in parse_artifact.get("elements", []):
+        mapped = _ELEMENT_KIND_MAP.get(element.get("kind"))
+        if mapped and mapped not in seen:
+            seen.append(mapped)
+    return tuple(seen)
+
+
+def _salient_terms(text: str, limit: int = 8) -> list[str]:
+    counts: dict[str, int] = {}
+    for token in re.findall(r"[a-z][a-z/&.-]{2,}", text.lower()):
+        if token in _STOPWORDS:
+            continue
+        counts[token] = counts.get(token, 0) + 1
+    return [term for term, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]]
+
+
+def propose_document_type(parse_artifact: dict[str, Any], classification: "Classification") -> dict[str, Any] | None:
+    """Turn an unresolved classification into a reviewable new-document-type onboarding proposal.
+
+    Returns ``None`` when the document already classified to a known type. Otherwise it captures
+    what a human (or later a model) needs to onboard the type: the observed element kinds, the
+    salient vocabulary, and any competing recognized candidates. This is advisory evidence only;
+    it never creates a type, moves a pin, or lets anything be extracted.
+    """
+    if classification.disposition == StageDisposition.KNOWN:
+        return None
+    texts = page_texts(parse_artifact)
+    joined = "\n".join(texts[number] for number in sorted(texts))
+    return {
+        "disposition": classification.disposition.value,
+        "reason_code": classification.reason_code,
+        "observed_element_kinds": list(observed_element_kinds(parse_artifact)),
+        "salient_terms": _salient_terms(joined),
+        "competing_candidates": list(classification.candidates),
+        "classifier_version": CLASSIFIER_VERSION,
+        "parse_artifact_id": parse_artifact.get("artifact_id"),
+        "source_sha256": parse_artifact.get("source_sha256"),
+    }
 
 
 def split_pages(texts: dict[int, str], candidates: tuple[str, ...]) -> tuple[list[dict[str, Any]], str | None]:

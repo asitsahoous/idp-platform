@@ -51,6 +51,11 @@ class CandidateKind(StrEnum):
 
     ELEMENT_SKILL = "ELEMENT_SKILL"
     TYPE_ELEMENT_CELL = "TYPE_ELEMENT_CELL"
+    # A proposal to onboard a previously-unseen document type. It carries observed element
+    # kinds and salient vocabulary (see runtime.packet_stages.propose_document_type); approval
+    # scaffolds a new domain pack (scripts/scaffold_document_type.py) that the harness, cells,
+    # and element skills then learn, before any extraction binding is registered.
+    DOCUMENT_TYPE = "DOCUMENT_TYPE"
 
 
 class CandidateStatus(StrEnum):

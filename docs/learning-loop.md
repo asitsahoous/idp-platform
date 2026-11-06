@@ -42,6 +42,19 @@ One evidence event can later support separate candidates at three levels, with n
 
 Any deployed learning change must be traceable through: source package → execution → evidence event → adjudicated label → dataset version → candidate → evaluation → approval → deployed artifact → subsequent outcomes. A missing link blocks promotion.
 
+### New document types
+
+The three levels above assume the document type is already known. A separate pathway
+handles types the platform has **never modeled**. Classification markers are built from the
+canonical taxonomy registry (`domains/document_types.py`), so every recognized type routes
+correctly even without an extraction pack. When a document matches no profile,
+`propose_document_type` emits an onboarding proposal — observed element kinds, mined salient
+marker terms, and nearest competing candidates — recorded as a `DOCUMENT_TYPE` learning
+candidate. After human approval, `scripts/scaffold_document_type.py` produces a pack skeleton
+that stays recognized/classify-only until its cells are authored, fixtures pass, and a
+binding is added. Only then does the type become `modeled`. See
+[`document-type-taxonomy.md`](document-type-taxonomy.md) for the full flow.
+
 ### Phased services and gates
 
 1. **M1:** capture correction, adjudication, and blind-audit evidence in the final event format. This is implemented.

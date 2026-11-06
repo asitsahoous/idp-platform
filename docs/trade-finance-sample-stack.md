@@ -15,6 +15,14 @@ well past GitHub's 100 MB file limit) and may contain sensitive content. Only sc
 manifests, and content-free reports go in git — `scripts/run_sample_pack.py` deliberately
 reports hashes and outcomes, never file names or content.
 
+## Classification coverage of the stack
+
+The real stack spans ~60 document types; only 6 are modeled for extraction today. Every
+type in the stack is nonetheless classified correctly because the classifier's markers are
+built from the canonical taxonomy registry. Types without a pack route to onboarding rather
+than extraction, and genuinely new types produce a reviewable onboarding proposal. See
+[`document-type-taxonomy.md`](document-type-taxonomy.md).
+
 ## The committed generator
 
 `scripts/generate_trade_finance_samples.py` deterministically emits canonical parse-artifact
