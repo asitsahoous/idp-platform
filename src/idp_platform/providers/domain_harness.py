@@ -11,6 +11,7 @@ def create_domain_harness(binding: DomainBinding) -> DomainHarness:
         return BillOfLadingFixtureHarness(
             load_element_cell(binding, "Table").executor_config,
             load_element_cell(binding, "Derived").executor_config,
+            load_element_cell(binding, "Presence").executor_config,
         )
     if binding.harness_id == "declarative.fixture.v1":
         return DeclarativeFixtureHarness(binding.element_contract)

@@ -44,6 +44,24 @@ class DerivedExecution:
     evidence: tuple[dict[str, Any], ...]
 
 
+@dataclass(frozen=True, slots=True)
+class MarkExecution:
+    """One classified mark, retaining ambiguity instead of forcing a value."""
+
+    element_id: str
+    state: Literal["checked", "unchecked", "ambiguous", "obscured"]
+    confidence: float | None
+    evidence: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class PresenceExecution:
+    """Presence is deliberately not a claim of authenticity or validity."""
+
+    state: Literal["present", "absent", "ambiguous"]
+    evidence: tuple[dict[str, Any], ...]
+
+
 def _decimal(value: Any, *, context: str) -> Decimal:
     if not isinstance(value, str) or not value.strip():
         raise ElementExecutionError(f"{context} must be a non-empty decimal string")
@@ -170,3 +188,70 @@ def derive_decimal_sum(
     return DerivedExecution(
         format(sum(values, Decimal("0")).quantize(quantum), f".{scale}f"), tuple(evidence)
     )
+
+
+def _element_evidence(element: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "element_id": element["element_id"],
+        "page": element["page"],
+        "bbox": element.get("bbox"),
+        "quote": element.get("text", ""),
+    }
+
+
+def classify_marks(
+    parse_artifact: dict[str, Any], element_ids: tuple[str, ...] | list[str],
+) -> tuple[MarkExecution, ...]:
+    """Return canonical checkbox/mark states without interpreting their meaning."""
+    wanted = set(element_ids)
+    if not wanted:
+        raise ElementExecutionError("Checkbox execution requires at least one mark element ID")
+    elements = {item.get("element_id"): item for item in parse_artifact.get("elements", [])}
+    missing = wanted - set(elements)
+    if missing:
+        raise ElementExecutionError(f"Checkbox mark elements are missing: {sorted(missing)}")
+    results: list[MarkExecution] = []
+    for element_id in element_ids:
+        element = elements[element_id]
+        if element.get("kind") != "mark_region":
+            raise ElementExecutionError(f"Element {element_id} is not a mark region")
+        state = element.get("mark_state")
+        confidence = element.get("confidence")
+        if state not in {"checked", "unchecked", "ambiguous", "obscured"}:
+            raise ElementExecutionError(f"Element {element_id} has an invalid mark state")
+        if confidence is not None and (type(confidence) not in {int, float} or not 0 <= confidence <= 1):
+            raise ElementExecutionError(f"Element {element_id} has invalid mark confidence")
+        results.append(MarkExecution(element_id, state, confidence, _element_evidence(element)))
+    return tuple(results)
+
+
+def detect_presence(
+    parse_artifact: dict[str, Any],
+    element_ids: tuple[str, ...] | list[str],
+    *,
+    allowed_kinds: tuple[str, ...] | list[str],
+) -> PresenceExecution:
+    """Determine visible presence only; ambiguity remains a first-class state."""
+    if not element_ids or not allowed_kinds:
+        raise ElementExecutionError("Presence execution requires element IDs and allowed kinds")
+    elements = {item.get("element_id"): item for item in parse_artifact.get("elements", [])}
+    evidence: list[dict[str, Any]] = []
+    ambiguous = False
+    for element_id in element_ids:
+        element = elements.get(element_id)
+        if element is None:
+            continue
+        if element.get("kind") not in set(allowed_kinds):
+            raise ElementExecutionError(f"Element {element_id} has an unexpected presence kind")
+        if element.get("kind") == "mark_region":
+            state = element["mark_state"]
+            if state in {"ambiguous", "obscured"}:
+                ambiguous = True
+                evidence.append(_element_evidence(element))
+                continue
+            if state == "unchecked":
+                continue
+        evidence.append(_element_evidence(element))
+    if ambiguous:
+        return PresenceExecution("ambiguous", tuple(evidence))
+    return PresenceExecution("present" if evidence else "absent", tuple(evidence))

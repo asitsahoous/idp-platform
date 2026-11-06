@@ -10,6 +10,7 @@ from idp_platform.elements.executors import (
     ElementExecutionError,
     TableColumn,
     TableExecution,
+    detect_presence,
     derive_decimal_sum,
     extract_table,
 )
@@ -40,7 +41,9 @@ def _text_field(element: dict[str, Any], value: Any, quote: str | None = None, n
 
 
 class BillOfLadingFixtureHarness:
-    def __init__(self, table_config: dict[str, Any], derived_config: dict[str, Any]) -> None:
+    def __init__(
+        self, table_config: dict[str, Any], derived_config: dict[str, Any], presence_config: dict[str, Any],
+    ) -> None:
         if set(table_config) != {"columns", "total_labels"}:
             raise ValueError("Bill of Lading table cell has an unsupported executor config")
         columns = table_config["columns"]
@@ -62,6 +65,22 @@ class BillOfLadingFixtureHarness:
             raise ValueError("Bill of Lading derived cell has invalid source configuration")
         self._derived_source_key = derived_config["source_key"]
         self._derived_scale = derived_config["scale"]
+        if set(presence_config) != {"element_ids", "allowed_kinds", "illegible_token"}:
+            raise ValueError("Bill of Lading presence cell has an unsupported executor config")
+        element_ids = presence_config["element_ids"]
+        allowed_kinds = presence_config["allowed_kinds"]
+        if (
+            not isinstance(element_ids, list) or not element_ids
+            or any(not isinstance(item, str) or not item for item in element_ids)
+            or not isinstance(allowed_kinds, list) or not allowed_kinds
+            or any(not isinstance(item, str) or not item for item in allowed_kinds)
+            or not isinstance(presence_config["illegible_token"], str)
+            or not presence_config["illegible_token"].strip()
+        ):
+            raise ValueError("Bill of Lading presence cell has invalid configuration")
+        self._presence_element_ids = tuple(element_ids)
+        self._presence_kinds = tuple(allowed_kinds)
+        self._illegible_token = presence_config["illegible_token"].upper()
 
     def _table(self, parse_artifact: dict[str, Any]) -> TableExecution:
         return extract_table(parse_artifact, self._columns, total_labels=self._total_labels)
@@ -111,7 +130,10 @@ class BillOfLadingFixtureHarness:
             weight_evidence = [footer_weight]
             null_reason = None
         issued_to_order = bool(re.search(r"\bto the order of\b", consignee_text, re.I))
-        legibility = "low" if "[ILLEGIBLE]" in e12["text"].upper() else "legible"
+        presence = detect_presence(
+            parse_artifact, self._presence_element_ids, allowed_kinds=self._presence_kinds,
+        )
+        legibility = "low" if self._illegible_token in e12["text"].upper() else "legible"
         return {
             "bl_number": _text_field(e03, bl_number),
             "booking_number": _text_field(e04, booking),
@@ -126,8 +148,15 @@ class BillOfLadingFixtureHarness:
             "original_or_copy": _text_field(e02, original_or_copy, e02["text"]),
             "goods_lines": {"normalized_value": goods_lines or None, "null_reason": None if goods_lines else "not_present", "evidence": row_evidence},
             "gross_weight_kg": {"normalized_value": gross_weight, "null_reason": null_reason, "evidence": weight_evidence},
-            "endorsement_present": _text_field(e12, True, e12.get("text", "")),
-            "endorsement_legibility": _text_field(e12, legibility, e12.get("text", "")),
+            "endorsement_present": {
+                "normalized_value": presence.state == "present", "null_reason": None,
+                "evidence": list(presence.evidence),
+            },
+            "endorsement_legibility": {
+                "normalized_value": legibility if presence.state == "present" else None,
+                "null_reason": None if presence.state == "present" else "not_applicable",
+                "evidence": list(presence.evidence),
+            },
         }
 
     def verify(self, parse_artifact: dict[str, Any], extraction: dict[str, Any]) -> dict[str, Any]:

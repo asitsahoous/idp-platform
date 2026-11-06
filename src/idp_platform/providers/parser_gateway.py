@@ -98,9 +98,17 @@ def _validate_document(document: Any) -> None:
         if "reading_order" in element and not _positive_integer(element["reading_order"]):
             raise ValueError(f"Element {element_id} has an invalid reading_order")
         kind = element.get("kind")
-        if kind in ("text_block", "signature_region"):
+        if kind in ("text_block", "signature_region", "stamp_region"):
             if not isinstance(element.get("text"), str) or "rows" in element:
                 raise ValueError(f"Element {element_id} requires text and no table rows")
+        elif kind == "mark_region":
+            if "rows" in element or element.get("mark_state") not in {
+                "checked", "unchecked", "ambiguous", "obscured"
+            }:
+                raise ValueError(f"Mark region {element_id} has an invalid state")
+            confidence = element.get("confidence")
+            if confidence is not None and (not _number(confidence) or not 0 <= confidence <= 1):
+                raise ValueError(f"Mark region {element_id} has invalid confidence")
         elif kind == "table":
             if "text" in element and not isinstance(element["text"], str):
                 raise ValueError(f"Table {element_id} has invalid text")
