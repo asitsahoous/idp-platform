@@ -167,3 +167,16 @@ element-cell pin mismatches.
   bounded HITL image annotation, append-only pattern memory, governed
   promotion, local operations, and Compose acceptance drills.
 - Cursor and Claude Code continuation prompts are in `CURSOR_HANDOFF.md`.
+
+## M5 visual-reference checkpoint
+
+- The Google Drive contains no hosted native Figma design file. It does contain
+  an editable SVG Figma-import pack for architecture figures, plus exported
+  product screens organized by PRD epic and a self-serve playground prototype.
+- The screen folders cover Review Queue/HITL, Router + Verification,
+  Evaluation Harness + Corpus, Version Pinning, MCP + Developer Surface,
+  Label Flywheel, and the Self-Serve Playground. Their direct links and the
+  implementation instruction are recorded in `CURSOR_HANDOFF.md`.
+- These images are the M5 visual reference for workflow and hierarchy. They do
+  not override repository safety invariants, append-only records, source
+  evidence requirements, or the promotion plan.

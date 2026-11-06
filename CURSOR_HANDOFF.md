@@ -10,7 +10,7 @@ uv sync
 uv run python scripts/run_m0_acceptance.py
 ```
 
-Checkpoint base commit: `c028cb7`; this handoff-plan update follows it.
+Checkpoint commit: `c924358`; the visual-reference inventory update follows it.
 Remote branch: `origin/codex/evaluation-runner`.
 The branch is a linear integration stack containing all M3, parser,
 evaluation, and M4 work. Do not start from `main`, which intentionally does
@@ -68,6 +68,29 @@ rules as non-negotiable.
 Use a new `codex/` branch and worktree. Commit locally, review, then push only
 with user approval. Do not merge or delete branches automatically.
 
+## Product-screen visual references (Google Drive)
+
+Use the exported screen images as the authoritative visual and interaction
+reference for the local M5 UI. A native Figma design file is not currently
+available; the Drive holds editable architecture SVGs and screen exports.
+Do not copy their visual layout blindly when it conflicts with the safety
+invariants above.
+
+- Review queue / HITL: <https://drive.google.com/drive/folders/1sGdqS8zoSufj23yvaYLhjgwCt9sE97qk>
+- Router and verification: <https://drive.google.com/drive/folders/1SpPt9O9vl8yV4NPyz7TPChaQVcKDEsFc>
+- Evaluation harness and corpus: <https://drive.google.com/drive/folders/1TXJTt9rp1AjLKbPy8Ug1IvRiR4imeX3e>
+- Version pinning: <https://drive.google.com/drive/folders/1X7DBogctaAhOaigjzGP30GTy4Ww9R7B3>
+- MCP / developer surface: <https://drive.google.com/drive/folders/1JBQxSjjPFUQifihU8D-gV2H1on9Tk-2T>
+- Label flywheel: <https://drive.google.com/drive/folders/1FhIm5dhAZ1i81EsxbRAY1eCMoF1TYOJq>
+- Self-serve playground: <https://drive.google.com/drive/folders/17wfumxfKANoxGAAg7X0QMLCdvvuPwuLS>
+- Editable architecture import pack: <https://drive.google.com/drive/folders/1WcfVDKVFqXOjEX95V3pnVr9Dv0SRKAiB>
+
+The screens are sufficient to implement and validate the user flows for
+upload, run results, page/evidence review, correction and reason capture,
+labels, evaluation, and candidate/promotion views. Use the M5 plan for
+backend contracts and governance; use these images for interaction hierarchy
+and visual composition.
+
 ## Claude Code continuation prompt
 
 ```text
@@ -77,4 +100,8 @@ invariants. Start M5 in a new codex/ worktree and implement one module at a
 time. Do not make runtime rules, skills, cells, prompts, routes, or models
 mutable through HITL, labels, datasets, candidates, or pattern memory. Run the
 strict PostgreSQL suite and relevant focused tests before each local commit.
+Before implementing UI, inspect the Google Drive visual-reference links in
+CURSOR_HANDOFF.md. Treat them as UX references only; the repository's
+governance contracts and docs/m5-playground-promotion-plan.md remain the
+source of truth for behavior and safety.
 ```
