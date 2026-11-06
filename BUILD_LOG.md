@@ -315,3 +315,19 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
   packet acceptance builds all five completed staged documents, verifies a
   beneficiary variance preserves both source-region records, and proves an
   idempotent replay creates no second finding.
+
+## 2026-11-05 — Sandboxed Docling parser boundary
+
+- Added a local Docling dependency and an isolated subprocess parser for
+  sniffed PDF, PNG, JPEG, and TIFF inputs. The boundary verifies the source
+  digest, constrains source/output bytes, pages, CPU/address-space where the
+  platform allows it, and wall-clock time; it validates canonical output and
+  source provenance before the graph sees it.
+- Exact saved fixture hashes remain on the deterministic canonical-JSON path.
+  Other supported binary sources route through the sandbox and fail closed as
+  `UnsupportedInput` on parser errors, timeout, mismatched MIME, malformed
+  output, or provenance mismatch. The conservative Docling adapter emits a
+  text-only canonical representation; type-specific extraction still fails
+  closed when its declared evidence is absent.
+- Validation: 16 parser/element tests, compileall, whitespace diff check, and
+  27 strict MessagePack real-PostgreSQL acceptance tests passed.

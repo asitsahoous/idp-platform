@@ -89,6 +89,13 @@ element-cell pin mismatches.
   `OPEN` review finding and moves the packet only to `REVIEW_REQUIRED`; it
   never accepts, rejects, or otherwise decides the presentation.
 
+## Parser sandbox checkpoint
+
+- Local Docling parsing is isolated in a child process and accepts only
+  magic-byte-sniffed PDF/image sources. Saved canonical fixtures remain the
+  deterministic baseline. Parser output must retain source digest/provenance
+  and pass the same canonical artifact validator before execution continues.
+
 ## M4 candidate foundation checkpoint
 
 - Worktree and branch: `codex/m4-candidate-foundation`, based on the committed

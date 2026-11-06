@@ -5,6 +5,13 @@ from __future__ import annotations
 import json
 import math
 import re
+import hashlib
+import os
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 from idp_platform.contracts.base import ArtifactRef
@@ -14,6 +21,84 @@ class ParserGateway(Protocol):
     """Convert immutable source bytes into the platform's canonical parse shape."""
 
     def parse(self, source: ArtifactRef, content: bytes) -> dict[str, Any]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class ParserLimits:
+    max_bytes: int = 50 * 1024 * 1024
+    max_pages: int = 100
+    timeout_seconds: int = 60
+    max_memory_bytes: int = 2 * 1024 * 1024 * 1024
+
+
+def sniff_media_type(content: bytes) -> str:
+    if content.startswith(b"%PDF-"):
+        return "application/pdf"
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if content[:6] in {b"II*\x00\x08\x00", b"MM\x00*\x00\x00"}:
+        return "image/tiff"
+    raise ValueError("Unsupported or unrecognized source media type")
+
+
+class DoclingSandboxParser:
+    """Run Docling out-of-process and accept only canonical, bounded output."""
+
+    def __init__(self, limits: ParserLimits = ParserLimits()) -> None:
+        self.limits = limits
+
+    def parse(self, source: ArtifactRef, content: bytes) -> dict[str, Any]:
+        if not content or len(content) > self.limits.max_bytes:
+            raise ValueError("Source exceeds parser byte limit")
+        if hashlib.sha256(content).hexdigest() != source.sha256:
+            raise ValueError("Source bytes do not match immutable artifact digest")
+        media_type = sniff_media_type(content)
+        if source.media_type not in {media_type, "application/octet-stream"}:
+            raise ValueError("Declared source media type does not match content")
+        with tempfile.TemporaryDirectory(prefix="idp-docling-") as directory:
+            root = Path(directory)
+            suffix = {"application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg", "image/tiff": ".tiff"}[media_type]
+            source_path, output_path = root / f"source{suffix}", root / "result.json"
+            source_path.write_bytes(content)
+            def constrain_child() -> None:
+                # This local reference stack targets POSIX/macOS.  Limits are
+                # set only in the isolated child and never affect the worker.
+                import resource
+                for limit, soft_target, hard_target in (
+                    (resource.RLIMIT_AS, self.limits.max_memory_bytes, self.limits.max_memory_bytes),
+                    (resource.RLIMIT_CPU, self.limits.timeout_seconds, self.limits.timeout_seconds + 1),
+                ):
+                    try:
+                        _, hard = resource.getrlimit(limit)
+                        target_hard = min(hard_target, hard) if hard != resource.RLIM_INFINITY else hard_target
+                        resource.setrlimit(limit, (min(soft_target, target_hard), target_hard))
+                    except (OSError, ValueError):
+                        # Some macOS/Python combinations disallow an address
+                        # space rlimit. The isolated process and timeout stay
+                        # in force; callers do not receive a false success.
+                        continue
+            try:
+                completed = subprocess.run(
+                    [sys.executable, "-m", "idp_platform.providers.docling_sandbox_worker", str(source_path), str(output_path), str(self.limits.max_pages), source.artifact_id, source.sha256],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    timeout=self.limits.timeout_seconds, check=False, preexec_fn=constrain_child,
+                    env={"PATH": os.environ.get("PATH", ""), "PYTHONPATH": os.environ.get("PYTHONPATH", "")},
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise ValueError("Docling parser timed out") from exc
+            if completed.returncode != 0 or not output_path.is_file():
+                raise ValueError("Docling parser failed safely")
+            if output_path.stat().st_size > self.limits.max_bytes:
+                raise ValueError("Docling parser output exceeds byte limit")
+            document = json.loads(output_path.read_text(), object_pairs_hook=_object_without_duplicate_keys, parse_constant=_reject_constant)
+        if document.get("source_artifact_id") != source.artifact_id or document.get("source_sha256") != source.sha256:
+            raise ValueError("Docling parser provenance does not match source artifact")
+        if len(document.get("pages", [])) > self.limits.max_pages:
+            raise ValueError("Docling parser output exceeds page limit")
+        _validate_document(document)
+        return document
 
 
 def _object_without_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

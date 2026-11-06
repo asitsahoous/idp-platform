@@ -23,7 +23,7 @@ from idp_platform.domains.registry import (
     resolve_type_snapshot,
 )
 from idp_platform.providers.domain_harness import create_domain_harness
-from idp_platform.providers.parser_gateway import SavedParseArtifactParser
+from idp_platform.providers.parser_gateway import DoclingSandboxParser, SavedParseArtifactParser
 from idp_platform.runtime.checkpointer import LeaseLost, open_checkpointer
 from idp_platform.runtime.graph_registry import GraphVersionSkew, require_compatible_graph
 from idp_platform.runtime.pipeline import build_package_graph, package_recursion_limit
@@ -312,12 +312,9 @@ class LocalWorker:
         raw = LocalFilesystemArtifactStore(self.settings.artifact_root).get(ref)
         pack = domain_pack_path(row["sector_id"], row["document_type_id"], row["type_version"])
         fixture_digest = hashlib.sha256((pack / binding.fixture_filename).read_bytes()).hexdigest()
-        if ref.sha256 != fixture_digest:
-            raise UnsupportedInput(
-                "The registered fixture harness only accepts its checked-in synthetic parse artifact"
-            )
         try:
-            parse_artifact = SavedParseArtifactParser().parse(ref, raw)
+            parse_artifact = (SavedParseArtifactParser().parse(ref, raw)
+                              if ref.sha256 == fixture_digest else DoclingSandboxParser().parse(ref, raw))
         except ValueError as exc:
             raise UnsupportedInput(str(exc)) from exc
         schema = json.loads((pack / "schema.json").read_text(encoding="utf-8"))
