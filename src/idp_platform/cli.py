@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+from dataclasses import asdict
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,7 +11,8 @@ import uvicorn
 
 from idp_platform.config import get_settings
 from idp_platform.domains.registry import (
-    domain_pack_path, resolve_domain_binding, resolve_retry_policy, resolve_type_snapshot,
+    domain_pack_path, resolve_domain_binding, resolve_element_snapshot_refs, resolve_retry_policy,
+    resolve_type_snapshot,
 )
 from idp_platform.evaluation.scoring import score_manifest
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
@@ -64,6 +66,7 @@ def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: 
     binding = resolve_domain_binding(sector_id, document_type_id, type_version)
     retry_policy = resolve_retry_policy(binding)
     element_contract = binding.element_contract
+    element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
     pack = domain_pack_path(sector_id, document_type_id, type_version)
     parse_path = pack / binding.fixture_filename
     parse_bytes = parse_path.read_bytes()
@@ -102,6 +105,8 @@ def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: 
                     "prompt_builder_version": binding.prompt_builder_version,
                     "retry_policy": retry_policy,
                     "element_contract": element_contract,
+                    "element_skill_snapshots": [asdict(snapshot) for snapshot in element_skill_snapshots],
+                    "element_cell_snapshots": [asdict(snapshot) for snapshot in element_cell_snapshots],
                 },
                 "parse_artifact": parse_artifact,
                 "source_artifact_id": f"runs/{run_id}/parse_fixture.json",

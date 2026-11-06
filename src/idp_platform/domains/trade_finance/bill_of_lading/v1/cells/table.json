@@ -1,0 +1,1 @@
+{"cell_version":"v1","document_type_id":"bill_of_lading","type_version":"v1","element_kind":"Table","applicability":{"layout_families":["house_bill"],"source_families":[]},"guidance":["Treat the goods table as the source for goods lines.","Treat a footer total as a cross-check, never as a goods row or the source of gross weight."],"approved_evidence_refs":[]}

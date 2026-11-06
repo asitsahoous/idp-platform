@@ -29,7 +29,13 @@ from idp_platform.contracts.learning import (
 )
 from idp_platform.contracts.review import ReviewAction, ReviewDecisionSubmission
 from idp_platform.domains.registry import (
-    UnknownTypeSnapshot, resolve_domain_binding, resolve_packet_manifest, resolve_retry_policy, resolve_type_snapshot,
+    UnknownElementSnapshot,
+    UnknownTypeSnapshot,
+    resolve_domain_binding,
+    resolve_element_snapshot_refs,
+    resolve_packet_manifest,
+    resolve_retry_policy,
+    resolve_type_snapshot,
 )
 from idp_platform.runtime.graph_registry import current_graph_build
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
@@ -173,7 +179,8 @@ def submit_package(
         binding = resolve_domain_binding(sector_id, document_type_id, type_version)
         retry_policy = resolve_retry_policy(binding)
         element_contract = binding.element_contract
-    except UnknownTypeSnapshot as exc:
+        element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
+    except (UnknownTypeSnapshot, UnknownElementSnapshot) as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -221,6 +228,8 @@ def submit_package(
             prompt_builder_version=binding.prompt_builder_version,
             retry_policy=retry_policy,
             element_contract=element_contract,
+            element_skill_snapshots=element_skill_snapshots,
+            element_cell_snapshots=element_cell_snapshots,
         )),
         graph_version=graph_build.graph_version,
         state_schema_version=graph_build.state_schema_version,

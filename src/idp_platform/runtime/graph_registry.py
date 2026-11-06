@@ -51,10 +51,10 @@ def current_graph_build() -> GraphBuild:
         for path in digest_inputs
     )
     return GraphBuild(
-        graph_version="m2.2",
+        graph_version="m2.3",
         graph_artifact_digest=hashlib.sha256(graph_source).hexdigest(),
         langgraph_version=version("langgraph"),
-        state_schema_version="4",
+        state_schema_version="5",
     )
 
 

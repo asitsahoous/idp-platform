@@ -1,0 +1,1 @@
+{"element_kind":"FreeText","version":"v1","allowed_model_profiles":["fixture-v1","local-ollama-structured-v1"],"output_contract":{"value":"text-with-spans","evidence":"span-regions"}}

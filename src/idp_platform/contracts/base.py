@@ -57,6 +57,28 @@ class TypeSnapshotRef:
 
 
 @dataclass(frozen=True, slots=True)
+class ElementSkillSnapshotRef:
+    """Pinned platform capability mechanics used for one element kind.
+
+    This snapshot may describe generic layout or perception behavior only.  It
+    cannot carry a document type's field semantics or business rules.
+    """
+
+    element_kind: str
+    version: str
+    digest: str
+
+
+@dataclass(frozen=True, slots=True)
+class ElementCellSnapshotRef:
+    """Pinned type-by-element guidance; a bridge, not a second type skill."""
+
+    element_kind: str
+    version: str
+    digest: str
+
+
+@dataclass(frozen=True, slots=True)
 class ExecutionContext:
     """Version pins that must remain stable across a resumable execution."""
 
@@ -71,4 +93,6 @@ class ExecutionContext:
     prompt_builder_version: str
     retry_policy: RetryPolicy
     element_contract: ElementContract
+    element_skill_snapshots: tuple[ElementSkillSnapshotRef, ...] = ()
+    element_cell_snapshots: tuple[ElementCellSnapshotRef, ...] = ()
 

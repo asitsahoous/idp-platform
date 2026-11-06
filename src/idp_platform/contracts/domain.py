@@ -5,11 +5,23 @@ from __future__ import annotations
 from typing import Any, Literal, NotRequired, Protocol, TypedDict
 
 
+ElementKind = Literal[
+    "Table",
+    "KeyValue",
+    "CheckboxMarks",
+    "FreeText",
+    "Presence",
+    "Handwriting",
+    "Text",
+    "Derived",
+]
+
+
 class ElementFieldContract(TypedDict):
     """Declarative element behavior for one schema field."""
 
     field_id: str
-    kind: Literal["Text", "Table", "Presence", "Derived"]
+    kind: ElementKind
     evidence_required: bool
     retry_eligible: bool
     source_element_id: NotRequired[str]

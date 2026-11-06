@@ -1,0 +1,1 @@
+{"element_kind":"Table","version":"v1","allowed_model_profiles":["fixture-v1","local-ollama-vision-v1"],"output_contract":{"value":"structured-grid-or-null","evidence":"cell-and-table-regions","structure_confidence":"required"}}

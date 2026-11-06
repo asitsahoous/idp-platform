@@ -29,6 +29,7 @@ from idp_platform.contracts.review import ReviewAction, ReviewDecisionSubmission
 from idp_platform.domains.registry import (
     domain_pack_path,
     resolve_domain_binding,
+    resolve_element_snapshot_refs,
     resolve_packet_manifest,
     resolve_retry_policy,
     resolve_type_snapshot,
@@ -146,6 +147,7 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         binding = resolve_domain_binding(sector_id, document_type_id, type_version)
         snapshot = resolve_type_snapshot(sector_id, document_type_id, type_version)
         retry_policy = resolve_retry_policy(binding)
+        element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
         pack = domain_pack_path(sector_id, document_type_id, type_version)
         artifact = LocalFilesystemArtifactStore(self.settings.artifact_root).put(
             f"acceptance-inputs/{uuid4().hex}.json",
@@ -166,6 +168,8 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
                 prompt_builder_version=binding.prompt_builder_version,
                 retry_policy=retry_policy,
                 element_contract=binding.element_contract,
+                element_skill_snapshots=element_skill_snapshots,
+                element_cell_snapshots=element_cell_snapshots,
             )
         )
         return PackageSubmission(
@@ -334,6 +338,34 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         self.assertIn("EXECUTION_PARKED", event_types)
         self.assertIn("REVIEW_DECISION_APPLIED", event_types)
         self.assertIn("EXECUTION_COMPLETED", event_types)
+
+    def test_worker_fails_closed_when_an_element_cell_pin_is_tampered(self) -> None:
+        submission = self._worker_submission("insurance", "certificate_of_insurance")
+        context = dict(submission.execution_context)
+        pins = [dict(item) for item in context["element_cell_snapshots"]]
+        pins[0]["digest"] = "0" * 64
+        context["element_cell_snapshots"] = pins
+        run_id = self.repository.submit_package(
+            replace(submission, execution_context=context)
+        ).run_id
+
+        # This test exercises a specific outbox event.  Earlier durability
+        # cases deliberately retain independent events for forensic inspection;
+        # mark only those unrelated test events published before polling.
+        with self.pool.connection() as connection:
+            connection.execute(
+                "UPDATE outbox_events SET published_at=now() "
+                "WHERE aggregate_id<>%s AND published_at IS NULL",
+                (run_id,),
+            )
+        worker = LocalWorker(self.settings, owner_id="acceptance-element-pin-worker")
+        self.assertTrue(worker.run_once())
+        self.assertEqual(self.repository.get_package_by_id(run_id)["status"], "FAILED")
+        failures = [
+            event for event in self.repository.list_events("acceptance-tenant", run_id) or []
+            if event["event_type"] == "EXECUTION_FAILED"
+        ]
+        self.assertEqual(failures[-1]["payload"]["error_code"], "UnsupportedInput")
 
     def test_a_fresh_worker_recovers_after_process_death_post_checkpoint(self) -> None:
         run_id = self.repository.submit_package(

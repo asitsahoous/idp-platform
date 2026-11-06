@@ -8,14 +8,32 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from idp_platform.contracts.base import TypeSnapshotRef
+from idp_platform.contracts.base import (
+    ElementCellSnapshotRef,
+    ElementSkillSnapshotRef,
+    TypeSnapshotRef,
+)
 from idp_platform.contracts.domain import ElementContract, ElementFieldContract, RetryPolicy
 from idp_platform.contracts.packet import PacketManifest
 
 _IDENTIFIER = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
+_ELEMENT_DIRECTORIES = {
+    "Table": "table",
+    "KeyValue": "key_value",
+    "CheckboxMarks": "checkbox_marks",
+    "FreeText": "free_text",
+    "Presence": "presence",
+    "Handwriting": "handwriting",
+    "Text": "text",
+    "Derived": "derived",
+}
 
 
 class UnknownTypeSnapshot(LookupError):
+    pass
+
+
+class UnknownElementSnapshot(LookupError):
     pass
 
 
@@ -37,6 +55,19 @@ class DomainBinding:
     def element_contract(self) -> ElementContract:
         """Resolve and validate this binding's complete element declaration."""
         return resolve_element_contract(self)
+
+
+@dataclass(frozen=True, slots=True)
+class ResolvedElementField:
+    """The three pinned layers needed to process one declared field.
+
+    The platform skill supplies only generic mechanics; the cell adds scoped
+    type-by-element guidance; the type contract supplies the field meaning.
+    """
+
+    field: ElementFieldContract
+    platform_skill: ElementSkillSnapshotRef
+    cell: ElementCellSnapshotRef
 
 
 _BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
@@ -91,6 +122,144 @@ def resolve_type_snapshot(
         digest.update(path.read_bytes())
         digest.update(b"\0")
     return TypeSnapshotRef(sector_id, document_type_id, version, digest.hexdigest())
+
+
+def _directory_digest(directory: Path) -> str:
+    """Hash a declarative snapshot while rejecting executable indirection."""
+    if not directory.is_dir():
+        raise UnknownElementSnapshot(f"Missing snapshot directory: {directory}")
+    digest = hashlib.sha256()
+    files = sorted(path for path in directory.rglob("*") if path.is_file())
+    if not files:
+        raise UnknownElementSnapshot(f"Snapshot is empty: {directory}")
+    for path in files:
+        if path.is_symlink() or path.suffix in {".py", ".pyc"} or "__pycache__" in path.parts:
+            raise ValueError(f"Element snapshots may contain declarative files only: {path}")
+        relative = path.relative_to(directory).as_posix()
+        digest.update(relative.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _element_directory(element_kind: str) -> str:
+    try:
+        return _ELEMENT_DIRECTORIES[element_kind]
+    except KeyError as exc:
+        raise UnknownElementSnapshot(f"Unsupported element kind: {element_kind!r}") from exc
+
+
+def resolve_element_skill_snapshot(
+    element_kind: str,
+    version: str = "v1",
+    elements_root: Path | None = None,
+) -> ElementSkillSnapshotRef:
+    """Resolve a platform-owned, immutable element capability snapshot.
+
+    A snapshot requires instructional, error-memory, and machine-readable
+    contract artifacts.  It deliberately has no document-type fields.
+    """
+    if not _IDENTIFIER.fullmatch(version):
+        raise ValueError("Element skill version must be a valid identifier")
+    directory_name = _element_directory(element_kind)
+    root = elements_root or Path(__file__).parents[1] / "elements"
+    snapshot = (root / directory_name / version).resolve()
+    if not snapshot.is_relative_to(root.resolve()):
+        raise UnknownElementSnapshot("Element snapshot escapes its registry root")
+    manifest_path = snapshot / "element_manifest.json"
+    required_files = ("SKILL.md", "errors.md", "CHANGELOG.md", "element_manifest.json")
+    if any(not (snapshot / name).is_file() for name in required_files):
+        raise UnknownElementSnapshot(f"Incomplete element snapshot: {element_kind}/{version}")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Element manifest must be valid JSON: {element_kind}/{version}") from exc
+    if not isinstance(manifest, dict) or set(manifest) != {
+        "element_kind", "version", "allowed_model_profiles", "output_contract"
+    }:
+        raise ValueError(f"Unsupported element manifest shape: {element_kind}/{version}")
+    if manifest["element_kind"] != element_kind or manifest["version"] != version:
+        raise ValueError(f"Element manifest identity does not match its registry path: {element_kind}/{version}")
+    if (
+        not isinstance(manifest["allowed_model_profiles"], list)
+        or not manifest["allowed_model_profiles"]
+        or any(not isinstance(profile, str) or not profile for profile in manifest["allowed_model_profiles"])
+        or not isinstance(manifest["output_contract"], dict)
+    ):
+        raise ValueError(f"Invalid model profiles or output contract: {element_kind}/{version}")
+    return ElementSkillSnapshotRef(element_kind, version, _directory_digest(snapshot))
+
+
+def resolve_element_cell_snapshot(binding: DomainBinding, element_kind: str) -> ElementCellSnapshotRef:
+    """Load one immutable type-by-element bridge record, failing closed."""
+    directory_name = _element_directory(element_kind)
+    pack = domain_pack_path(binding.sector_id, binding.document_type_id, binding.version)
+    path = pack / "cells" / f"{directory_name}.json"
+    if not path.is_file() or path.is_symlink():
+        raise UnknownElementSnapshot(
+            f"Missing cell record for {binding.document_type_id}/{element_kind}"
+        )
+    try:
+        cell = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Cell record must be valid JSON: {path}") from exc
+    required = {
+        "cell_version", "document_type_id", "type_version", "element_kind",
+        "applicability", "guidance", "approved_evidence_refs",
+    }
+    if not isinstance(cell, dict) or set(cell) != required:
+        raise ValueError(f"Unsupported cell record shape: {path}")
+    if (
+        not isinstance(cell["cell_version"], str) or not _IDENTIFIER.fullmatch(cell["cell_version"])
+        or cell["document_type_id"] != binding.document_type_id
+        or cell["type_version"] != binding.version
+        or cell["element_kind"] != element_kind
+        or not isinstance(cell["applicability"], dict)
+        or not isinstance(cell["guidance"], list)
+        or not cell["guidance"]
+        or any(not isinstance(item, str) or not item.strip() for item in cell["guidance"])
+        or not isinstance(cell["approved_evidence_refs"], list)
+        or any(not isinstance(item, str) or not item for item in cell["approved_evidence_refs"])
+    ):
+        raise ValueError(f"Invalid cell record: {path}")
+    return ElementCellSnapshotRef(element_kind, cell["cell_version"], hashlib.sha256(path.read_bytes()).hexdigest())
+
+
+def resolve_element_fields(binding: DomainBinding) -> tuple[ResolvedElementField, ...]:
+    """Resolve every field to its platform skill and type-specific cell.
+
+    This is the runtime read path.  Candidate generation may propose future
+    snapshots, but no runtime path receives writable skill or cell content.
+    """
+    contract = resolve_element_contract(binding)
+    skills: dict[str, ElementSkillSnapshotRef] = {}
+    cells: dict[str, ElementCellSnapshotRef] = {}
+    resolved: list[ResolvedElementField] = []
+    for field in contract["fields"]:
+        kind = field["kind"]
+        if kind not in skills:
+            skills[kind] = resolve_element_skill_snapshot(kind)
+            cells[kind] = resolve_element_cell_snapshot(binding, kind)
+        resolved.append(ResolvedElementField(field, skills[kind], cells[kind]))
+    return tuple(resolved)
+
+
+def resolve_element_snapshot_refs(
+    binding: DomainBinding,
+) -> tuple[tuple[ElementSkillSnapshotRef, ...], tuple[ElementCellSnapshotRef, ...]]:
+    """Return stable, deduplicated pins for the type's declared element kinds."""
+    skills: list[ElementSkillSnapshotRef] = []
+    cells: list[ElementCellSnapshotRef] = []
+    seen: set[str] = set()
+    for resolved in resolve_element_fields(binding):
+        kind = resolved.field["kind"]
+        if kind in seen:
+            continue
+        seen.add(kind)
+        skills.append(resolved.platform_skill)
+        cells.append(resolved.cell)
+    return tuple(skills), tuple(cells)
 
 
 def domain_pack_path(sector_id: str, document_type_id: str, version: str) -> Path:

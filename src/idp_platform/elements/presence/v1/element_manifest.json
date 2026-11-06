@@ -1,0 +1,1 @@
+{"element_kind":"Presence","version":"v1","allowed_model_profiles":["fixture-v1","local-ollama-vision-v1"],"output_contract":{"value":"present-absent-ambiguous","evidence":"item-region","scope":"presence-not-authenticity"}}

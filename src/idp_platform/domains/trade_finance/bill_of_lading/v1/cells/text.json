@@ -1,0 +1,1 @@
+{"cell_version":"v1","document_type_id":"bill_of_lading","type_version":"v1","element_kind":"Text","applicability":{"layout_families":["house_bill"],"source_families":[]},"guidance":["Interpret only fields declared by the bill-of-lading schema.","Keep carrier, consignee, notify-party, port, and voyage labels distinct even when adjacent."],"approved_evidence_refs":[]}

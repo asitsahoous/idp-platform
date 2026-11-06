@@ -25,6 +25,11 @@ The complete learning plane is intentionally phased. Correction evidence starts 
 
 Creating this event also adds a `LEARNING_EVIDENCE_CAPTURED` entry to the package's append-only execution history. Capture alone has no path to prompts, rules, routing, retrieval, calibration, candidate generation, or model training.
 
+The element-harness registry supplies the later candidate service with a
+pinned platform element skill and a pinned type-by-element cell for every
+declared field. A correction can therefore be attributed against the exact
+three layers it used: element, cell, and document type.
+
 ### Ownership and lineage
 
 One evidence event can later support separate candidates at three levels, with no automatic fan-out:

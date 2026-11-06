@@ -6,6 +6,7 @@ import json
 import logging
 import time
 import hashlib
+from dataclasses import asdict
 from pathlib import Path
 from threading import Event, Thread
 from typing import Any
@@ -15,7 +16,11 @@ from langgraph.types import Command
 
 from idp_platform.config import Settings
 from idp_platform.domains.registry import (
-    domain_pack_path, resolve_domain_binding, resolve_retry_policy, resolve_type_snapshot,
+    domain_pack_path,
+    resolve_domain_binding,
+    resolve_element_snapshot_refs,
+    resolve_retry_policy,
+    resolve_type_snapshot,
 )
 from idp_platform.providers.domain_harness import create_domain_harness
 from idp_platform.providers.parser_gateway import SavedParseArtifactParser
@@ -289,6 +294,7 @@ class LocalWorker:
         binding = resolve_domain_binding(row["sector_id"], row["document_type_id"], row["type_version"])
         retry_policy = resolve_retry_policy(binding)
         element_contract = binding.element_contract
+        element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
         snapshot = resolve_type_snapshot(row["sector_id"], row["document_type_id"], row["type_version"])
         if snapshot.digest != row["type_digest"]:
             raise UnsupportedInput("Pinned type snapshot digest does not match the local pack")
@@ -298,7 +304,9 @@ class LocalWorker:
                 or context.get("model_registry_version") != binding.model_registry_version
                 or context.get("prompt_builder_version") != binding.prompt_builder_version
                 or context.get("retry_policy") != retry_policy
-                or context.get("element_contract") != element_contract):
+                or context.get("element_contract") != element_contract
+                or context.get("element_skill_snapshots") != [asdict(item) for item in element_skill_snapshots]
+                or context.get("element_cell_snapshots") != [asdict(item) for item in element_cell_snapshots]):
             raise UnsupportedInput("Pinned execution context does not match package version fields")
         ref = ArtifactRef(**row["source_artifact"])
         raw = LocalFilesystemArtifactStore(self.settings.artifact_root).get(ref)
