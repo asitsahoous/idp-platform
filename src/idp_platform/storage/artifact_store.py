@@ -39,11 +39,14 @@ class LocalFilesystemArtifactStore:
                 # Hard-link publication is atomic and refuses to replace an
                 # existing immutable object.
                 os.link(temporary, target)
-                directory_fd = os.open(target.parent, os.O_RDONLY)
-                try:
-                    os.fsync(directory_fd)
-                finally:
-                    os.close(directory_fd)
+                if os.name != "nt":
+                    # Windows cannot open a directory for fsync; NTFS journals
+                    # the link operation itself.
+                    directory_fd = os.open(target.parent, os.O_RDONLY)
+                    try:
+                        os.fsync(directory_fd)
+                    finally:
+                        os.close(directory_fd)
             except FileExistsError:
                 existing = target.read_bytes()
                 if hashlib.sha256(existing).hexdigest() != digest:
