@@ -3,7 +3,7 @@
 ## M5 checkpoint — 2026-11-06 (branch `codex/m5-playground`, local commits only, not pushed)
 
 - M5.1–M5.6 are implemented and verified locally: playground (upload, pins, artifacts, evidence), HITL review with bounded image annotations, append-only pattern memory with inert proposals, governed release snapshots (held-out gate, server-side evaluation judgement, separate approver, learning freeze, lifecycle graph), shadow/canary decisions with tripwire demotion, and operations (JSON logs, `/metrics`, hash-chained audit export, retention policy records, recovery report, Compose stack).
-- M3 classifier/splitter execution: deterministic local marker rules in `runtime/packet_stages.py`; fail-closed, advisory stage records only (unit-tested; not yet wired to an HTTP trigger).
+- M3 classifier/splitter execution: deterministic local marker rules in `runtime/packet_stages.py`; fail-closed, advisory stage records only (unit-tested; HTTP trigger added later, see below).
 - M0 restore drill performed 2026-11-06 against disposable `idp_drill_*`/`idp_restore_*` databases and a new artifact directory; table inventory and artifact SHA-256 matched. See `BUILD_LOG.md`.
 - Verification: 36 PostgreSQL acceptance tests (fresh `idp_acceptance_*` database each run — a reused database fails older tests that assume a clean state) and the 23-test focused suite pass. `tests/test_local_backup.py` has 5 Windows-only failures (symlink/permission semantics) unrelated to this work.
 - Not verified: Docker Compose (Docker unavailable on this machine); real OIDC/JWKS against an external IdP; automatic `INVALID_PIN` tripwire path needs a tampered-pin fixture that append-only triggers prevent creating.
