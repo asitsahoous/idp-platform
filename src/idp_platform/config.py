@@ -1,10 +1,23 @@
 """Typed application settings loaded from environment or a local .env file."""
 
+import sys
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def default_ollama_model() -> str:
+    """Pick a local model tag that the current platform can actually run.
+
+    MLX builds are Apple-Silicon only, so they are selected only on macOS.
+    Every other platform (Windows, Linux) gets the portable GGUF tag that
+    Ollama can run anywhere. Override explicitly with ``IDP_OLLAMA_MODEL``.
+    """
+    if sys.platform == "darwin":
+        return "qwen3.5:4b-mlx"
+    return "qwen3.5:4b"
 
 
 class Settings(BaseSettings):
@@ -21,7 +34,7 @@ class Settings(BaseSettings):
     fixture_root: Path = Path("fixtures")
     model_provider: Literal["fixture", "ollama"] = "fixture"
     ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "qwen3.5:4b-mlx"
+    ollama_model: str = default_ollama_model()
     log_level: str = "INFO"
     max_upload_bytes: int = 50 * 1024 * 1024
     oidc_issuer: str = "https://local-idp.test"

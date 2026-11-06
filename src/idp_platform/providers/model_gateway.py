@@ -11,6 +11,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from idp_platform.config import default_ollama_model
+
 
 @dataclass(frozen=True, slots=True)
 class ModelRequest:
@@ -47,7 +49,7 @@ class OllamaModelGateway:
     not provide that business guarantee.
     """
 
-    model: str = "qwen3.5:4b-mlx"
+    model: str = field(default_factory=default_ollama_model)
     base_url: str = "http://localhost:11434"
     timeout_seconds: float = 180.0
 

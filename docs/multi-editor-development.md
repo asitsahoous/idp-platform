@@ -33,6 +33,29 @@ Every editor follows this file and `docs/application-completion-plan.md`.
 | Nodes, adapters, APIs, providers, infrastructure glue | GPT-6.1 Terra, high effort |
 | Fixtures, manifests, boilerplate, mechanical commits | GPT-6 Luna, low effort |
 
+## Cross-platform (Windows + macOS)
+
+The codebase runs on both Windows and macOS (Apple Silicon). Honor these
+platform differences so a checkout behaves the same on either machine.
+
+1. **Toolchain.** Use `uv` on both. Run anything through `uv run ...`
+   (e.g. `uv run python -m unittest ...`); do not rely on a bare `python`
+   on PATH, especially on Windows.
+2. **Local model (Ollama).** The model tag is auto-selected by platform:
+   macOS uses the MLX build `qwen3.5:4b-mlx`; Windows/Linux use the portable
+   GGUF tag `qwen3.5:4b`. Install Ollama per OS, `ollama pull` the tag for
+   that machine, and override only with `IDP_OLLAMA_MODEL` when pinning a
+   specific build. Ollama is optional: the default `IDP_MODEL_PROVIDER=fixture`
+   runs the whole pipeline with no model server.
+3. **PostgreSQL.** Acceptance tests need an isolated `idp_acceptance_*`
+   database via `IDP_ACCEPTANCE_DATABASE_URL`. Use Docker Desktop
+   (`docker compose up`) on either OS, or a native server; keep the artifact
+   root and database per-branch as above.
+4. **Parsing sandbox.** The Docling sandbox worker degrades gracefully where
+   POSIX resource limits are unavailable (Windows), so parsing works on both.
+5. **Line endings / paths.** Commit LF; let Git handle checkout. Never hardcode
+   OS-specific path separators — use `pathlib.Path`.
+
 ## Prohibited shortcuts
 
 - Do not directly commit incomplete feature work to `main`.
