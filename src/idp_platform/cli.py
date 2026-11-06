@@ -52,6 +52,15 @@ def main() -> None:
     token.add_argument("--consent", default="")
     token.add_argument("--permissions", default="")
     token.add_argument("--minutes", type=int, default=60)
+    audit = commands.add_parser("audit-export", help="write a hash-chained governance audit export for one tenant")
+    audit.add_argument("--tenant", required=True)
+    audit.add_argument("--output", type=Path, required=True)
+    audit.add_argument("--verify", action="store_true", help="re-verify an existing export file instead of writing one")
+    recovery = commands.add_parser("recovery-report", help="read-only report of stale runs and unpublished outbox rows")
+    recovery.add_argument("--tenant")
+    recovery.add_argument("--stale-minutes", type=int, default=10)
+    retention = commands.add_parser("retention-report", help="read-only report of records past their retention window")
+    retention.add_argument("--tenant", required=True)
     args = parser.parse_args()
     settings = get_settings()
 
@@ -83,8 +92,33 @@ def main() -> None:
             subject=args.subject, tenant_id=args.tenant, roles=split(args.roles), consent=split(args.consent),
             permissions=split(args.permissions), expires_in_seconds=max(1, args.minutes) * 60,
         ))
+    elif args.command in {"audit-export", "recovery-report", "retention-report"}:
+        _ops_command(settings, args)
     elif args.command == "serve":
         uvicorn.run("idp_platform.api.app:app", host=args.host, port=args.port, reload=False)
+
+
+def _ops_command(settings, args) -> None:
+    from idp_platform.storage.database import create_pool
+    from idp_platform.storage.ops_repository import OpsRepository, verify_audit_chain
+
+    if args.command == "audit-export" and args.verify:
+        lines = args.output.read_text(encoding="utf-8").splitlines()
+        ok = bool(lines) and verify_audit_chain(lines)
+        print("audit chain valid" if ok else "audit chain INVALID")
+        raise SystemExit(0 if ok else 1)
+    pool = create_pool(settings.database_url)
+    try:
+        ops = OpsRepository(pool)
+        if args.command == "audit-export":
+            args.output.write_text("\n".join(ops.audit_export(args.tenant)) + "\n", encoding="utf-8")
+            print(f"wrote {args.output}")
+        elif args.command == "recovery-report":
+            print(json.dumps(ops.recovery_report(args.tenant, stale_minutes=args.stale_minutes), indent=2, default=str))
+        else:
+            print(json.dumps(ops.retention_report(args.tenant), indent=2, default=str))
+    finally:
+        pool.close()
 
 
 def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: str) -> None:

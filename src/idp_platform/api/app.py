@@ -6,6 +6,7 @@ import hashlib
 import html
 import json
 import logging
+import os
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from datetime import datetime
@@ -65,6 +66,9 @@ from idp_platform.storage.playground_repository import PlaygroundRepository
 from idp_platform.storage.pattern_repository import PatternMemoryRepository
 from idp_platform.storage.release_repository import ReleaseRepository
 from idp_platform.api.promotion import router as promotion_router
+from idp_platform.api.ops import router as ops_router
+from idp_platform.observability import ObservabilityMiddleware, configure_logging
+from idp_platform.storage.ops_repository import OpsRepository
 from idp_platform.api.playground import router as playground_router
 
 logger = logging.getLogger("idp_platform.api")
@@ -170,6 +174,7 @@ class DatasetInput(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
+    configure_logging(os.environ.get("IDP_LOG_LEVEL", "INFO"))
     apply_migrations(settings.database_url)
     pool = create_pool(settings.database_url)
     app.state.settings = settings
@@ -181,6 +186,7 @@ async def lifespan(app: FastAPI):
     app.state.playground = PlaygroundRepository(pool)
     app.state.patterns = PatternMemoryRepository(pool)
     app.state.releases = ReleaseRepository(pool)
+    app.state.ops = OpsRepository(pool)
     app.state.artifacts = LocalFilesystemArtifactStore(settings.artifact_root)
     try:
         yield
@@ -197,6 +203,7 @@ app = FastAPI(
 
 app.include_router(playground_router)
 app.include_router(promotion_router)
+app.include_router(ops_router)
 
 
 @app.middleware("http")
@@ -213,6 +220,9 @@ async def request_correlation(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
     return response
+
+
+app.add_middleware(ObservabilityMiddleware)  # outermost: logs and counts every response, including auth failures
 
 
 def _principal(request: Request) -> Principal:
