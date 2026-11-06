@@ -105,15 +105,117 @@ def run_detail(request: Request, run_id: UUID) -> JSONResponse:
         except (OSError, ValueError):
             # A missing/tampered manifest is reported, never silently ignored.
             manifest = {"error": "manifest artifact is unavailable or failed digest verification"}
+    occurrences = state.field_reviews.list_occurrences(principal.tenant_id, run_id)
+    stage_records = state.playground.document_stage_summary(principal.tenant_id, run_id)
+    extraction = (manifest or {}).get("extraction") if isinstance(manifest, dict) and not manifest.get("error") else None
+    missing_evidence = sorted(f for f, r in (extraction or {}).items() if not (r or {}).get("evidence"))
     return JSONResponse(_jsonable({
         "run": run,
         "pins": summarize_pins(context),
         "events": state.repository.list_events(principal.tenant_id, run_id) or [],
         "artifacts": artifacts,
         "manifest": manifest,
-        "field_occurrences": state.field_reviews.list_occurrences(principal.tenant_id, run_id),
+        "field_occurrences": occurrences,
+        "missing_evidence": missing_evidence,
+        "stages": _stage_bar(stage_records, manifest_ref, extraction, occurrences),
         "packets": state.playground.packet_links(principal.tenant_id, run_id),
     }))
+
+
+def _stage_bar(stage_records: list[dict], manifest_ref: Any, extraction: Any, occurrences: list[dict]) -> list[dict]:
+    """Derive stage states only from recorded evidence; anything unrecorded is 'not executed'."""
+    def latest(stage: str) -> dict | None:
+        rows = [r for r in stage_records if r["stage"] == stage]
+        return rows[-1] if rows else None
+
+    classification = latest("CLASSIFICATION")
+    decided = sum(1 for o in occurrences if o["decisions"])
+    return [
+        {"stage": "classify", "state": classification["disposition"] if classification else "not executed",
+         "detail": classification["reason_code"] if classification else None},
+        {"stage": "parse", "state": "recorded" if manifest_ref else "not executed", "detail": None},
+        {"stage": "extract", "state": "recorded" if extraction is not None else "not executed", "detail": None},
+        {"stage": "review", "state": ("in progress" if decided < len(occurrences) else "complete") if occurrences else "not executed",
+         "detail": f"{decided}/{len(occurrences)} fields decided" if occurrences else None},
+        {"stage": "manifest", "state": "recorded" if manifest_ref else "not executed", "detail": None},
+    ]
+
+
+_ACCEPTED_UPLOADS = ("application/pdf", "image/png", "image/jpeg", "image/tiff", "application/vnd.idp.parse+json")
+
+
+@router.get("/v1/playground/contract")
+def upload_contract(request: Request) -> dict:
+    """Sectors, types and versions come from the registered domain packs, never from the client."""
+    _principal(request, *_READ_ROLES)
+    root = Path(__file__).resolve().parent.parent / "domains"
+    sectors = []
+    for sector in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith("_")):
+        types = []
+        for doc in sorted(p for p in sector.iterdir() if p.is_dir() and not p.name.startswith("_")):
+            versions = sorted(v.name for v in doc.iterdir() if v.is_dir() and not v.name.startswith("_"))
+            if versions:
+                types.append({"document_type_id": doc.name, "versions": versions})
+        if types:
+            sectors.append({"sector_id": sector.name, "document_types": types})
+    return {"sectors": sectors, "accepted_media_types": list(_ACCEPTED_UPLOADS),
+            "max_upload_bytes": request.app.state.settings.max_upload_bytes,
+            "tier": "Local operator playground: your own documents stay on this machine; no credits or hosted models."}
+
+
+_CANONICAL_PARSE_TYPES = {"application/json", "application/vnd.idp.parse+json"}
+
+
+class StageExecutionInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    candidate_document_types: list[str] | None = Field(default=None, min_length=2, max_length=20)
+
+
+@router.post("/v1/playground/packets/{packet_id}/documents/{packet_document_id}/stage-execution", status_code=202)
+def execute_document_stages(request: Request, packet_id: UUID, packet_document_id: UUID,
+                            body: StageExecutionInput | None = None) -> JSONResponse:
+    """Governed trigger for the local classifier/splitter.
+
+    Fail-closed: it needs a digest-verified canonical parse artifact; it appends advisory,
+    deterministic stage records only. A KNOWN result never accepts anything, and a split is
+    only proposed, never applied.
+    """
+    from idp_platform.runtime.packet_stages import MARKERS, execute_stages
+
+    principal = _principal(request, *_REVIEW_ROLES)
+    state = request.app.state
+    document = state.playground.packet_document(principal.tenant_id, packet_id, packet_document_id)
+    if document is None:
+        raise HTTPException(404, "Packet document not found")
+    source = document["source_artifact"]
+    if source.get("media_type") not in _CANONICAL_PARSE_TYPES:
+        raise HTTPException(409, "Stage execution needs a canonical parse artifact; this source is not one")
+    try:
+        parse_artifact = json.loads(state.artifacts.get_by_digest(source["artifact_id"], source["sha256"]))
+    except (OSError, ValueError) as exc:
+        raise HTTPException(409, "Parse artifact is unavailable or failed digest verification") from exc
+    if not isinstance(parse_artifact, dict) or not isinstance(parse_artifact.get("pages"), list):
+        raise HTTPException(409, "Parse artifact is not canonical")
+    pages = tuple(document["original_pages"])
+    if not pages:
+        raise HTTPException(409, "The document has no registered original pages")
+    candidates = tuple(body.candidate_document_types) if body and body.candidate_document_types else tuple(sorted(MARKERS))
+    if len(set(candidates)) != len(candidates) or any(c not in MARKERS for c in candidates):
+        raise HTTPException(422, "Candidates must be distinct registered document types")
+    try:
+        outcome = execute_stages(
+            state.packet_repository, tenant_id=principal.tenant_id, packet_id=packet_id,
+            packet_document_id=packet_document_id, parse_artifact=parse_artifact, original_pages=pages,
+            candidates=candidates)
+    except (ValueError, IdempotencyConflict) as exc:
+        raise HTTPException(409, str(exc)) from exc
+    result = outcome["classification"]
+    return JSONResponse(status_code=202, content=_jsonable({
+        "classification": {"disposition": result.disposition.value, "document_type_id": result.document_type_id,
+                           "candidates": list(result.candidates), "reason_code": result.reason_code},
+        "segmentation_confirmed": outcome["segmentation_confirmed"], "proposed_segments": outcome["proposed_segments"],
+        "stage_record_ids": [outcome["classification_record"], outcome["segmentation_record"]],
+        "acceptance_effect": "none", "runtime_mutation": "none"}))
 
 
 @router.get("/v1/playground/runs/{run_id}/artifacts/{artifact_id:path}")

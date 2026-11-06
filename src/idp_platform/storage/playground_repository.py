@@ -96,3 +96,24 @@ class PlaygroundRepository:
                 "FROM evaluation_runs ORDER BY created_at DESC,evaluation_id LIMIT %s",
                 (limit,),
             ).fetchall())
+
+    def document_stage_summary(self, tenant_id: str, run_id: UUID) -> list[dict[str, Any]]:
+        """Latest recorded stage result per packet document linked to this run (read-only)."""
+        with self.pool.connection() as conn:
+            return list(conn.execute(
+                """SELECT DISTINCT ON (s.packet_document_id, s.stage) s.packet_document_id,s.stage,s.disposition,
+                          s.document_type_id,s.reason_code,s.recorded_at
+                   FROM document_stage_records s
+                   JOIN packet_documents d ON d.packet_document_id=s.packet_document_id
+                   JOIN packet_runs p ON p.packet_id=d.packet_id
+                   WHERE p.tenant_id=%s AND d.run_id=%s
+                   ORDER BY s.packet_document_id, s.stage, s.sequence DESC""", (tenant_id, run_id)).fetchall())
+
+    def packet_document(self, tenant_id: str, packet_id: UUID, packet_document_id: UUID) -> dict[str, Any] | None:
+        with self.pool.connection() as conn:
+            return conn.execute(
+                """SELECT d.packet_document_id,d.packet_id,d.run_id,d.source_artifact,d.original_pages,r.sector_id
+                   FROM packet_documents d JOIN packet_runs p ON p.packet_id=d.packet_id
+                   JOIN package_runs r ON r.run_id=d.run_id
+                   WHERE p.tenant_id=%s AND d.packet_id=%s AND d.packet_document_id=%s""",
+                (tenant_id, packet_id, packet_document_id)).fetchone()

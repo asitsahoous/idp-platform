@@ -1,5 +1,6 @@
 "use strict";
-// Local playground UI. All server data is rendered with textContent only.
+// Local playground UI. All server data is rendered as text nodes only (no HTML-parsing
+// APIs, no inline styles). Identity comes from the bearer token; nothing here asserts a tenant or reviewer.
 const view = document.getElementById("view");
 const tabs = document.getElementById("tabs");
 const who = document.getElementById("who");
@@ -12,7 +13,7 @@ function el(tag, attrs, ...children) {
     else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
     else node.setAttribute(key, value);
   }
-  for (const child of children.flat()) {
+  for (const child of children.flat(Infinity)) {
     if (child === null || child === undefined) continue;
     node.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
@@ -35,26 +36,20 @@ async function api(path, options = {}) {
 const json = async (path) => (await api(path)).json();
 const pretty = (value) => JSON.stringify(value, null, 2);
 const short = (text) => (text ? String(text).slice(0, 12) : "");
+const textOf = (v) => (v === null || v === undefined ? "null" : typeof v === "string" ? v : JSON.stringify(v));
+const chip = (text, kind) => el("span", { class: "chip " + (kind || "neutral") }, text);
 
 function table(columns, rows, onClick) {
   const head = el("tr", {}, columns.map((c) => el("th", {}, c.label)));
-  const body = rows.map((row) => {
-    const tr = el("tr", onClick ? { class: "click", onclick: () => onClick(row) } : {},
-      columns.map((c) => el("td", {}, c.render ? c.render(row) : row[c.key])));
-    return tr;
-  });
+  const body = rows.map((row) => el("tr", onClick ? { class: "click", onclick: () => onClick(row) } : {},
+    columns.map((c) => el("td", {}, c.render ? c.render(row) : row[c.key]))));
   return el("table", {}, el("thead", {}, head), el("tbody", {}, body));
 }
 
-function section(title, ...content) {
-  return el("section", {}, el("h2", {}, title), ...content);
-}
-
-function fail(error) {
-  view.prepend(el("p", { class: "error", role: "alert" }, error.message));
-}
-
+function section(title, ...content) { return el("section", {}, el("h2", {}, title), ...content); }
+function fail(error) { view.prepend(el("p", { class: "error", role: "alert" }, error.message)); }
 function stopPolling() { if (timer) { clearInterval(timer); timer = null; } }
+const tile = (label, value, note) => el("div", { class: "tile" }, el("div", { class: "tile-value" }, value), el("div", { class: "tile-label" }, label), note ? el("small", {}, note) : null);
 
 const TABS = { Runs: showRuns, Packets: showPackets, Evaluations: showEvaluations, Candidates: showCandidates, Patterns: showPatterns, Promotion: showPromotion };
 
@@ -70,18 +65,69 @@ async function open(name) {
   try { await TABS[name](); } catch (error) { view.replaceChildren(); fail(error); }
 }
 
+// ---------------------------------------------------------------- queue landing (items 7, 9)
+const OPEN_STATES = ["PENDING", "RUNNING", "PARKED", "WAITING_REVIEW"];
+const REVIEW_STATES = ["PARKED", "WAITING_REVIEW"];
+
+function duration(ms) {
+  const minutes = Math.max(0, Math.round(ms / 60000));
+  return minutes < 60 ? minutes + " min" : Math.floor(minutes / 60) + " h " + (minutes % 60) + " min";
+}
+
+function kpis(runs) {
+  const today = new Date().toDateString();
+  const open = runs.filter((r) => OPEN_STATES.includes(r.status));
+  const oldest = open.length ? Math.min(...open.map((r) => Date.parse(r.created_at))) : null;
+  return el("div", { class: "tiles" },
+    tile("Open", open.length),
+    tile("Resolved today", runs.filter((r) => r.status === "COMPLETED" && new Date(r.updated_at).toDateString() === today).length),
+    tile("Needing review", runs.filter((r) => REVIEW_STATES.includes(r.status)).length),
+    tile("Oldest open wait", oldest === null ? "none" : duration(Date.now() - oldest), "elapsed time only; no SLA target is configured"));
+}
+
+function uploadCard(contract) {
+  const sector = el("select", { name: "sector_id" }, contract.sectors.map((s) => el("option", { value: s.sector_id }, s.sector_id)));
+  const type = el("select", { name: "document_type_id" });
+  const version = el("select", { name: "type_version" });
+  const file = el("input", { type: "file", name: "file", required: "" });
+  const status = el("p", { class: "hint" });
+  const fillTypes = () => {
+    const current = contract.sectors.find((s) => s.sector_id === sector.value);
+    type.replaceChildren(...current.document_types.map((t) => el("option", { value: t.document_type_id }, t.document_type_id)));
+    fillVersions();
+  };
+  const fillVersions = () => {
+    const current = contract.sectors.find((s) => s.sector_id === sector.value).document_types.find((t) => t.document_type_id === type.value);
+    version.replaceChildren(...current.versions.map((v) => el("option", { value: v }, v)));
+  };
+  sector.addEventListener("change", fillTypes);
+  type.addEventListener("change", fillVersions);
+  fillTypes();
+  const limitMb = Math.round(contract.max_upload_bytes / 1048576);
+  const drop = el("div", { class: "drop", tabindex: "0" }, "Drop a document here or choose a file");
+  const show = () => { status.textContent = file.files.length ? file.files[0].name + " (" + file.files[0].size + " bytes)" : ""; };
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault(); drop.classList.remove("over");
+    if (e.dataTransfer.files.length) { file.files = e.dataTransfer.files; show(); }
+  });
+  file.addEventListener("change", show);
+  const form = el("form", { id: "upload", onsubmit: submitUpload },
+    el("label", {}, "Sector ", sector), el("label", {}, "Document type ", type), el("label", {}, "Version ", version),
+    drop, el("label", {}, "File ", file), el("button", { type: "submit" }, "Submit package"));
+  return section("Upload", form, status,
+    el("p", { class: "hint" }, "Accepted: " + contract.accepted_media_types.join(", ") + ". Maximum " + limitMb + " MB. " + contract.tier));
+}
+
 async function showRuns() {
-  const runs = await json("/v1/playground/runs");
-  const upload = el("form", { id: "upload", onsubmit: submitUpload },
-    el("label", {}, "Document ", el("input", { type: "file", name: "file", required: "" })),
-    el("label", {}, "Sector ", el("input", { name: "sector_id", value: "trade_finance", required: "" })),
-    el("label", {}, "Document type ", el("input", { name: "document_type_id", value: "bill_of_lading", required: "" })),
-    el("label", {}, "Version ", el("input", { name: "type_version", value: "v1", required: "" })),
-    el("button", { type: "submit" }, "Submit package"));
+  const [runs, contract] = await Promise.all([json("/v1/playground/runs"), json("/v1/playground/contract")]);
   view.replaceChildren(
-    section("Upload", upload),
+    section("Queue", kpis(runs)),
+    uploadCard(contract),
     section("Runs", runs.length ? table([
-      { label: "Run", render: (r) => short(r.run_id) }, { label: "Status", key: "status" },
+      { label: "Run", render: (r) => short(r.run_id) },
+      { label: "Status", render: (r) => chip(r.status, REVIEW_STATES.includes(r.status) ? "amber" : r.status === "FAILED" ? "red" : "neutral") },
       { label: "Node", key: "current_node" }, { label: "Document type", render: (r) => r.sector_id + "/" + r.document_type_id },
       { label: "Updated", key: "updated_at" },
     ], runs, (r) => showRun(r.run_id)) : el("p", {}, "No runs yet.")));
@@ -97,6 +143,41 @@ async function submitUpload(event) {
   } catch (error) { fail(error); }
 }
 
+// ---------------------------------------------------------------- run page
+const STAGE_CLASS = { "not executed": "neutral", recorded: "teal", KNOWN: "teal", complete: "teal", "in progress": "amber" };
+
+function stageBar(stages) {
+  return el("ol", { class: "stagebar" }, stages.map((s) => el("li", { class: "stage-step " + (STAGE_CLASS[s.state] || "amber") },
+    el("strong", {}, s.stage), el("span", {}, s.state), s.detail ? el("small", {}, s.detail) : null)));
+}
+
+// Pins table: component, version, digest. Anything without a digest is flagged "unpinnable".
+function pinsTable(pins) {
+  const rows = [];
+  const isDigest = (key) => /digest|sha/i.test(key);
+  for (const [key, value] of Object.entries(pins)) {
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        rows.push({ component: item.element_kind || item.name || item.skill_id || key, version: item.version, digest: item.digest || item.sha256 });
+      }
+    } else if (value && typeof value === "object") {
+      rows.push({ component: key, version: value.version, digest: value.digest });
+    } else if (isDigest(key)) {
+      rows.push({ component: key.replace(/_?digest$/i, "") || key, version: null, digest: value, merge: true });
+    } else {
+      rows.push({ component: key, version: value, digest: null, versionOnly: true });
+    }
+  }
+  const flag = (value) => (value ? el("code", {}, value) : chip("unpinnable", "amber"));
+  return table([
+    { label: "Component", key: "component" },
+    { label: "Version", render: (r) => (r.version === null || r.version === undefined ? (r.merge ? "-" : chip("unpinnable", "amber")) : String(r.version)) },
+    { label: "Digest", render: (r) => (r.versionOnly ? "-" : flag(r.digest)) },
+  ], rows);
+}
+
+const reviewUi = {}; // per-run UI state that survives redraws: selected field, page, last receipt
+
 async function showRun(runId) {
   stopPolling();
   renderTabs("Runs");
@@ -104,14 +185,12 @@ async function showRun(runId) {
     const data = await json("/v1/playground/runs/" + runId);
     view.replaceChildren(
       el("button", { onclick: () => open("Runs") }, "Back to runs"),
-      section("Run " + data.run.run_id, el("p", {}, "Status: ", el("strong", {}, data.run.status), " at node ", data.run.current_node || "-")),
-      section("Immutable pins", el("pre", {}, pretty(data.pins))),
+      section("Run " + data.run.run_id, el("p", {}, "Status: ", chip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
+      section("Immutable pins", pinsTable(data.pins)),
       section("Artifacts", artifactList(runId, data.artifacts)),
       section("Extracted fields and evidence", evidence(data.manifest)),
       section("Human review (append-only)", reviewPanel(runId, data)),
-      section("Packets", data.packets.length ? table([
-        { label: "Packet", render: (p) => short(p.packet_id) }, { label: "Document type", key: "document_type_id" }, { label: "Status", key: "status" },
-      ], data.packets, (p) => showPacket(p.packet_id)) : el("p", {}, "Not part of a packet.")),
+      section("Packets", packetLinks(runId, data)),
       section("Events", table([
         { label: "#", key: "event_id" }, { label: "Type", key: "event_type" }, { label: "At", key: "occurred_at" },
         { label: "Payload", render: (e) => JSON.stringify(e.payload) },
@@ -128,6 +207,28 @@ async function showRun(runId) {
   } catch (error) { fail(error); }
 }
 
+function packetLinks(runId, data) {
+  if (!data.packets.length) return el("p", {}, "Not part of a packet.");
+  const output = el("div", {});
+  return el("div", {}, table([
+    { label: "Packet", render: (p) => short(p.packet_id) }, { label: "Document type", key: "document_type_id" }, { label: "Status", key: "status" },
+    { label: "Open", render: (p) => el("button", { onclick: () => showPacket(p.packet_id) }, "Open packet") },
+    { label: "Stages", render: (p) => el("button", { onclick: () => runStages(p, output) }, "Run classifier/splitter") },
+  ], data.packets), output,
+  el("p", { class: "hint" }, "Stage execution appends advisory records only; it never accepts a document or applies a split."));
+}
+
+async function runStages(packet, output) {
+  try {
+    const response = await api("/v1/playground/packets/" + packet.packet_id + "/documents/" + packet.packet_document_id + "/stage-execution", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const result = await response.json();
+    output.replaceChildren(el("p", {}, "Classification: ", chip(result.classification.disposition, result.classification.disposition === "KNOWN" ? "teal" : "amber"),
+      " ", result.classification.document_type_id || "", result.classification.reason_code ? " (" + result.classification.reason_code + ")" : "",
+      "; split confirmed: ", String(result.segmentation_confirmed), "; acceptance effect: ", result.acceptance_effect));
+  } catch (error) { output.replaceChildren(el("p", { class: "error" }, error.message)); }
+}
+
 function artifactList(runId, artifacts) {
   const holder = el("div", { class: "viewer" });
   const list = el("ul", {}, artifacts.map((a) => el("li", {},
@@ -136,10 +237,12 @@ function artifactList(runId, artifacts) {
   return el("div", {}, list, holder);
 }
 
+const artifactUrl = (runId, id) => "/v1/playground/runs/" + runId + "/artifacts/" + id.split("/").map(encodeURIComponent).join("/");
+
 async function preview(runId, artifact, holder) {
   holder.replaceChildren(el("p", {}, "Loading artifact…"));
   try {
-    const response = await api("/v1/playground/runs/" + runId + "/artifacts/" + artifact.artifact_id.split("/").map(encodeURIComponent).join("/"));
+    const response = await api(artifactUrl(runId, artifact.artifact_id));
     const type = response.headers.get("content-type") || "";
     const blob = await response.blob();
     if (type.startsWith("image/")) holder.replaceChildren(el("img", { src: URL.createObjectURL(blob), alt: artifact.artifact_id }));
@@ -148,41 +251,106 @@ async function preview(runId, artifact, holder) {
   } catch (error) { holder.replaceChildren(el("p", { class: "error" }, error.message)); }
 }
 
+// ---------------------------------------------------------------- review workspace (items 2-6, 8, 11)
 const ACTIONS = ["ACCEPT", "CORRECT", "MISSING", "AMBIGUOUS", "UNSUPPORTED", "ESCALATE"];
+const EXCEPTION_ACTIONS = ["MISSING", "AMBIGUOUS", "UNSUPPORTED", "ESCALATE"];
 
-// Review panel: page overlay with parser evidence boxes, reviewer-drawn boxes,
-// and a form that appends one decision (and optionally one new evidence box).
+const latestDecision = (o) => (o.decisions.length ? o.decisions[o.decisions.length - 1] : null);
+const confidenceOf = (o) => {
+  const region = (o.evidence_regions || []).find((r) => r && r.confidence !== undefined);
+  return region ? region.confidence : null;
+};
+
+// Decisions disagree when different reviewers' latest decisions differ in outcome or value.
+function conflictOf(occurrence) {
+  const latest = new Map();
+  for (const d of occurrence.decisions) latest.set(d.reviewer_id, d);
+  const signatures = new Set([...latest.values()].map((d) => d.action + "|" + JSON.stringify(d.corrected_value ?? null)));
+  return signatures.size > 1 ? [...latest.values()] : null;
+}
+
+function stateChip(occurrence) {
+  const d = latestDecision(occurrence);
+  if (conflictOf(occurrence)) return chip("conflict", "red");
+  if (!d) return chip("pending review", "amber");
+  if (EXCEPTION_ACTIONS.includes(d.action)) return chip("exception: " + d.action.toLowerCase(), "red");
+  return chip("reviewed: " + d.action.toLowerCase(), "teal");
+}
+
+function reasonDistribution(occurrences) {
+  const counts = {};
+  for (const o of occurrences) for (const d of o.decisions) counts[d.reason_code] = (counts[d.reason_code] || 0) + 1;
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  return entries.length ? el("p", {}, "Reasons in this run: ", entries.map(([code, n]) => [chip(code + " × " + n, "reason"), " "])) : el("p", { class: "hint" }, "No decisions recorded in this run yet.");
+}
+
+function receiptPanel(occurrence, ui) {
+  if (!ui.receipt) return null;
+  const d = occurrence.decisions.find((x) => x.field_decision_id === ui.receipt);
+  if (!d) return null;
+  const box = occurrence.annotations.find((a) => a.field_decision_id === d.field_decision_id);
+  const region = box ? "reviewer box p" + box.page + " " + JSON.stringify(box.bbox) : (occurrence.evidence_regions[0] ? "parser region p" + (occurrence.evidence_regions[0].page || 1) + " " + JSON.stringify(occurrence.evidence_regions[0].bbox || null) : "none");
+  return el("div", { class: "receipt", role: "status" }, el("h4", {}, "Decision receipt"),
+    el("dl", {}, [["Action", d.action], ["Value", d.action === "CORRECT" ? textOf(d.corrected_value) : "(unchanged)"], ["Reason", d.reason_code],
+      ["Reviewer", d.reviewer_id], ["Time", d.decided_at || d.recorded_at || ""], ["Region", region], ["Runtime", "unchanged"]]
+      .map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])));
+}
+
 function reviewPanel(runId, data) {
   const occurrences = data.field_occurrences;
   const source = data.artifacts.find((a) => a.role === "source");
+  const ui = (reviewUi[runId] = reviewUi[runId] || { selected: null, page: 1, receipt: null });
   const root = el("div", {});
-  const ctx = { image: null, canvas: null, selected: null, drawing: false, start: null, drawn: null, drawEnabled: false };
+  const ctx = { image: null, drawing: false, start: null, drawn: null, drawEnabled: false };
 
+  const seedMessage = el("p", { class: "hint" });
   const seed = el("button", { onclick: async () => {
-    try { await api("/v1/playground/runs/" + runId + "/occurrences", { method: "POST" }); await showRun(runId); } catch (e) { fail(e); }
+    try {
+      const result = await (await api("/v1/playground/runs/" + runId + "/occurrences", { method: "POST" })).json();
+      seedMessage.textContent = result.skipped.length ? result.skipped.length + " field(s) lack evidence and are listed as missing-evidence exceptions." : "";
+      await showRun(runId);
+    } catch (e) { fail(e); }
   } }, "Prepare review items from manifest");
+
+  const missing = data.missing_evidence.length ? el("div", { class: "exceptions" }, el("h3", {}, "Missing evidence"),
+    data.missing_evidence.map((f) => el("div", { class: "card exception" }, el("strong", {}, f), " ", chip("exception: missing evidence", "red"),
+      el("p", { class: "hint" }, "No source region was recorded, so this field cannot be reviewed against the page. Escalate it outside this screen."))))
+    : null;
+
   if (!occurrences.length) {
-    root.append(el("p", {}, data.manifest && !data.manifest.error ? "No review items yet." : "Review items appear once the run has a verified manifest."), seed);
+    root.append(...[el("p", {}, data.manifest && !data.manifest.error ? "No review items yet." : "Review items appear once the run has a verified manifest."), seed, seedMessage, missing].filter(Boolean));
     return root;
   }
-  root.append(seed);
+  root.append(...[seed, seedMessage, reasonDistribution(occurrences), missing].filter(Boolean));
 
-  const stage = el("div", { class: "stage" });
+  const maxPage = Math.max(1, ...occurrences.flatMap((o) => [...(o.evidence_regions || []).map((r) => r.page || 1), ...o.annotations.map((a) => a.page)]));
+  const isImage = !!(source && source.media_type.startsWith("image/"));
+  const selected = () => occurrences.find((o) => o.occurrence_id === ui.selected) || null;
+
   const canvas = el("canvas", { class: "overlay" });
-  ctx.canvas = canvas;
+  const stage = el("div", { class: "stage" });
+  const pageLabel = el("span", {});
+  const pageNote = el("p", { class: "hint" });
   const redraw = () => {
     const image = ctx.image;
     if (!image) return;
     canvas.width = image.clientWidth; canvas.height = image.clientHeight;
     const scale = image.clientWidth / image.naturalWidth;
     const g = canvas.getContext("2d");
-    const box = (b, color) => { g.strokeStyle = color; g.lineWidth = 2; g.strokeRect(b[0] * scale, b[1] * scale, (b[2] - b[0]) * scale, (b[3] - b[1]) * scale); };
-    const occ = ctx.selected;
-    if (occ) {
-      for (const region of occ.evidence_regions) if (region.bbox && (region.page || 1) === 1) box(region.bbox, "#1f6feb");
-      for (const a of occ.annotations) if (a.page === 1) box(a.bbox, "#1a7f37");
-    }
-    if (ctx.drawn) box(ctx.drawn, "#d97706");
+    g.font = "bold 13px system-ui";
+    const box = (b, color, width, label) => {
+      g.strokeStyle = color; g.lineWidth = width;
+      g.strokeRect(b[0] * scale, b[1] * scale, (b[2] - b[0]) * scale, (b[3] - b[1]) * scale);
+      if (label) { g.fillStyle = color; g.fillText(label, b[0] * scale + 2, Math.max(12, b[1] * scale - 3)); }
+    };
+    occurrences.forEach((o, index) => {
+      const isSel = o.occurrence_id === ui.selected;
+      for (const region of o.evidence_regions || []) {
+        if (region.bbox && (region.page || 1) === ui.page) box(region.bbox, isSel ? "#174A7E" : "#9aa8b8", isSel ? 3 : 1, String(index + 1));
+      }
+      if (isSel) for (const a of o.annotations) if (a.page === ui.page) box(a.bbox, "#0E9B8B", 2, "+");
+    });
+    if (ctx.drawn) box(ctx.drawn, "#d98e04", 2, null);
   };
   const toNatural = (event) => {
     const rect = canvas.getBoundingClientRect(), image = ctx.image;
@@ -190,7 +358,7 @@ function reviewPanel(runId, data) {
     const clamp = (v, max) => Math.max(0, Math.min(max, v));
     return [clamp((event.clientX - rect.left) * k, image.naturalWidth), clamp((event.clientY - rect.top) * k, image.naturalHeight)];
   };
-  canvas.addEventListener("mousedown", (e) => { if (ctx.drawEnabled) { ctx.start = toNatural(e); ctx.drawing = true; } });
+  canvas.addEventListener("mousedown", (e) => { if (ctx.drawEnabled && ui.page === 1) { ctx.start = toNatural(e); ctx.drawing = true; } });
   canvas.addEventListener("mousemove", (e) => {
     if (!ctx.drawing) return;
     const p = toNatural(e);
@@ -199,20 +367,31 @@ function reviewPanel(runId, data) {
   });
   window.addEventListener("mouseup", () => { ctx.drawing = false; });
 
-  if (source && source.media_type.startsWith("image/")) {
-    api("/v1/playground/runs/" + runId + "/artifacts/" + source.artifact_id.split("/").map(encodeURIComponent).join("/"))
-      .then((r) => r.blob()).then((blob) => {
-        const image = el("img", { alt: "Source page", src: URL.createObjectURL(blob) });
-        image.addEventListener("load", () => { ctx.image = image; redraw(); });
-        stage.append(image, canvas);
-      }).catch(fail);
-  } else {
-    stage.append(el("p", {}, "The source is not an image page, so the overlay is unavailable; evidence regions are listed below and boxes cannot be drawn."));
+  const renderPageNav = () => {
+    pageLabel.textContent = "Page " + ui.page + " of " + maxPage;
+    const viewable = isImage && ui.page === 1;
+    canvas.classList.toggle("hidden", !viewable);
+    pageNote.textContent = viewable ? "" : (isImage ? "This source is a single image; only page 1 can be displayed." : "Page images are not rendered for this source type; evidence regions are listed on the field cards.");
+    drawBtn.disabled = !viewable;
+    if (!viewable) { ctx.drawEnabled = false; ctx.drawn = null; }
+    redraw();
+  };
+  const nav = el("div", { class: "pagenav" },
+    el("button", { type: "button", onclick: () => { ui.page = Math.max(1, ui.page - 1); renderPageNav(); } }, "Previous page"), pageLabel,
+    el("button", { type: "button", onclick: () => { ui.page = Math.min(maxPage, ui.page + 1); renderPageNav(); } }, "Next page"));
+
+  if (isImage) {
+    api(artifactUrl(runId, source.artifact_id)).then((r) => r.blob()).then((blob) => {
+      const image = el("img", { alt: "Source page", src: URL.createObjectURL(blob) });
+      image.addEventListener("load", () => { ctx.image = image; redraw(); });
+      stage.append(image, canvas);
+    }).catch(fail);
   }
 
+  // Decision form -----------------------------------------------------------
   const form = el("form", { class: "review-form" });
-  const fieldLabel = el("h3", {}, "Select a field");
-  const info = el("pre", {});
+  const heading = el("h3", {}, "Select a field");
+  const proposed = el("p", { class: "proposed" });
   const action = el("select", { name: "action" }, ACTIONS.map((a) => el("option", { value: a }, a)));
   const value = el("input", { name: "corrected_value", type: "text" });
   const reason = el("select", { name: "reason_code" });
@@ -221,73 +400,127 @@ function reviewPanel(runId, data) {
   const note = el("textarea", { name: "note", maxlength: "1000", rows: "2" });
   const drawBtn = el("button", { type: "button" }, "Draw evidence box: off");
   const message = el("p", {});
+  const record = el("button", { type: "submit", disabled: "" }, "Record decision");
+  const reasonBlock = el("div", { class: "reason-block hidden" },
+    el("p", { class: "notice" }, "A reason is required for this change."),
+    el("label", {}, "Reason ", reason), suggestion, el("label", {}, confirm, " I confirm this reason code"));
+  const history = el("div", {});
+  const receipt = el("div", {});
   let suggested = null;
 
+  const edited = () => {
+    const o = selected();
+    return !!o && (action.value !== "ACCEPT" || value.value !== textOf(o.original_value) || !!ctx.drawn);
+  };
+  const syncForm = () => {
+    const needsReason = edited();
+    reasonBlock.classList.toggle("hidden", !needsReason);
+    // Plain ACCEPT is its own explicit confirmation of CORRECT_AS_EXTRACTED.
+    record.textContent = needsReason ? "Record decision" : "Record: accept as extracted (confirms reason CORRECT_AS_EXTRACTED)";
+    record.disabled = !selected() || (needsReason && !(confirm.checked || reason.value === "UNSURE"));
+  };
   async function refreshSuggestion() {
-    if (!ctx.selected) return;
-    const changed = action.value === "CORRECT" && value.value !== textOf(ctx.selected.original_value);
+    if (!selected()) return;
+    const changed = action.value === "CORRECT" && value.value !== textOf(selected().original_value);
     const query = new URLSearchParams({ action: action.value, has_annotation: String(!!ctx.drawn), value_changed: String(changed) });
     const result = await json("/v1/playground/reason-suggestion?" + query);
     suggested = result.suggested;
     reason.replaceChildren(...result.allowed.map((c) => el("option", { value: c }, c)));
     reason.value = suggested;
     suggestion.textContent = "Suggested: " + suggested + " (confirm below, or choose UNSURE)";
+    syncForm();
   }
-  const textOf = (v) => (typeof v === "string" ? v : JSON.stringify(v));
   drawBtn.addEventListener("click", () => {
     ctx.drawEnabled = !ctx.drawEnabled;
     drawBtn.textContent = "Draw evidence box: " + (ctx.drawEnabled ? "on (drag on the page)" : "off");
     canvas.classList.toggle("drawing", ctx.drawEnabled);
   });
-  for (const control of [action, value, canvas]) control.addEventListener(control === canvas ? "mouseup" : "change", () => refreshSuggestion().catch(fail));
+  for (const control of [action, value]) control.addEventListener("change", () => { confirm.checked = false; syncForm(); refreshSuggestion().catch(fail); });
+  value.addEventListener("input", () => { confirm.checked = false; syncForm(); });
+  canvas.addEventListener("mouseup", () => { syncForm(); refreshSuggestion().catch(fail); });
+  confirm.addEventListener("change", syncForm);
+  reason.addEventListener("change", syncForm);
 
-  function select(occurrence) {
-    ctx.selected = occurrence; ctx.drawn = null;
-    fieldLabel.textContent = "Review: " + occurrence.field_id;
-    info.textContent = pretty({ original_value: occurrence.original_value, evidence_regions: occurrence.evidence_regions,
-      decisions: occurrence.decisions.map((d) => ({ action: d.action, reason_code: d.reason_code, reviewer: d.reviewer_id, value: d.corrected_value })),
-      annotations: occurrence.annotations.map((a) => ({ page: a.page, bbox: a.bbox, reviewer: a.reviewer_id })) });
-    value.value = textOf(occurrence.original_value);
-    redraw();
+  const cards = el("div", { class: "cards" });
+  const renderCards = () => cards.replaceChildren(...occurrences.map((o, index) => {
+    const d = latestDecision(o);
+    return el("div", { class: "card" + (o.occurrence_id === ui.selected ? " selected" : ""), tabindex: "0", onclick: () => select(o.occurrence_id) },
+      el("span", { class: "marker" }, index + 1), " ", el("strong", {}, o.field_id), " ", stateChip(o),
+      el("div", {}, "machine-proposed: ", el("code", {}, textOf(o.original_value))),
+      el("small", {}, "confidence: " + textOf(confidenceOf(o)) + " · " + o.element_type), " ",
+      d ? chip(d.reason_code, "reason") : null);
+  }));
+
+  function renderDetail() {
+    const o = selected();
+    history.replaceChildren(); receipt.replaceChildren();
+    if (!o) return;
+    heading.textContent = "Review: " + o.field_id;
+    proposed.textContent = "Machine-proposed value (kept for reference): " + textOf(o.original_value);
+    const conflict = conflictOf(o);
+    if (conflict) {
+      history.append(el("div", { class: "conflict", role: "alert" }, el("h4", {}, "Reviewers disagree"),
+        table([{ label: "Reviewer", key: "reviewer_id" }, { label: "Action", key: "action" },
+          { label: "Value", render: (d) => textOf(d.corrected_value) }, { label: "Reason", key: "reason_code" },
+          { label: "Time", render: (d) => d.decided_at || "" }], conflict),
+        el("p", { class: "hint" }, "Resolution is an append-only administrator adjudication; this screen cannot overwrite any decision.")));
+    }
+    if (o.decisions.length) {
+      history.append(el("h4", {}, "Field history"), table([
+        { label: "Action", key: "action" }, { label: "Value", render: (d) => (d.action === "CORRECT" ? textOf(d.corrected_value) : "-") },
+        { label: "Reason", render: (d) => chip(d.reason_code, "reason") }, { label: "Reviewer", key: "reviewer_id" },
+        { label: "Time", render: (d) => d.decided_at || "" }, { label: "Note", render: (d) => d.reviewer_note || "" },
+      ], o.decisions));
+    }
+    const r = receiptPanel(o, ui);
+    if (r) receipt.append(r);
+  }
+
+  function select(id) {
+    ui.selected = id; ctx.drawn = null; confirm.checked = false;
+    const o = selected();
+    value.value = o ? textOf(o.original_value) : "";
+    action.value = "ACCEPT";
+    const firstPage = o && (o.evidence_regions || []).find((reg) => reg.page);
+    if (firstPage) ui.page = firstPage.page;
+    renderCards(); renderDetail(); renderPageNav(); syncForm();
     refreshSuggestion().catch(fail);
   }
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!ctx.selected) return;
-    const occurrence = ctx.selected;
+    const occurrence = selected();
+    if (!occurrence) return;
     let corrected = null;
     if (action.value === "CORRECT") {
       corrected = value.value;
       if (typeof occurrence.original_value !== "string") { try { corrected = JSON.parse(value.value); } catch (e) { /* keep text */ } }
     }
+    const plainAccept = !edited();
     const body = {
-      action: action.value, corrected_value: corrected, reason_code: reason.value, reason_confirmed: confirm.checked,
-      reason_suggestion: suggested, note: note.value || null,
-      annotation: ctx.drawn && ctx.image ? { page: 1, page_width: ctx.image.naturalWidth, page_height: ctx.image.naturalHeight, bbox: ctx.drawn, kind: "ADD" } : null,
+      action: action.value, corrected_value: corrected,
+      reason_code: plainAccept ? "CORRECT_AS_EXTRACTED" : reason.value, reason_confirmed: plainAccept ? true : confirm.checked,
+      reason_suggestion: plainAccept ? null : suggested, note: note.value || null,
+      annotation: ctx.drawn && ctx.image ? { page: ui.page, page_width: ctx.image.naturalWidth, page_height: ctx.image.naturalHeight, bbox: ctx.drawn, kind: "ADD" } : null,
     };
     try {
       const response = await api("/v1/playground/occurrences/" + occurrence.occurrence_id + "/review", {
         method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() } });
       const result = await response.json();
-      message.textContent = "Recorded decision " + short(result.field_decision_id) + "; the runtime was not changed.";
-      await showRun(runId);
+      ui.receipt = result.field_decision_id;
+      await showRun(runId); // redraws with the selection, page and receipt preserved in `reviewUi`
     } catch (error) { message.textContent = error.message; message.className = "error"; }
   });
 
-  form.append(fieldLabel, info,
-    el("label", {}, "Outcome ", action), el("label", {}, "Corrected value ", value),
-    el("label", {}, "Reason ", reason), suggestion,
-    el("label", {}, confirm, " I confirm this reason code"),
-    el("label", {}, "Note (not used as taxonomy) ", note), drawBtn,
-    el("button", { type: "submit" }, "Record decision"), message);
+  form.append(heading, proposed,
+    el("label", {}, "Outcome ", action), el("label", {}, "Corrected value ", value), reasonBlock,
+    el("label", {}, "Note (not used as taxonomy) ", note), drawBtn, record, message, receipt, history);
 
-  root.append(table([
-    { label: "Field", key: "field_id" }, { label: "Element", key: "element_type" },
-    { label: "Original value", render: (o) => textOf(o.original_value) },
-    { label: "Decisions", render: (o) => o.decisions.map((d) => d.action).join(", ") || "-" },
-    { label: "Boxes", render: (o) => o.annotations.length },
-  ], occurrences, select), el("div", { class: "review-layout" }, stage, form));
+  root.append(el("div", { class: "workspace" },
+    el("div", { class: "pane page-pane" }, nav, pageNote, stage),
+    el("div", { class: "pane field-pane" }, cards, form)));
+  renderCards(); renderPageNav();
+  if (ui.selected && selected()) select(ui.selected);
   return root;
 }
 
@@ -305,12 +538,23 @@ function evidence(manifest) {
     ], rows) : el("p", {}, "No extraction recorded."));
 }
 
+// ---------------------------------------------------------------- packets (item 10)
 async function showPackets() {
   const packets = await json("/v1/playground/packets");
   view.replaceChildren(section("Packets", packets.length ? table([
     { label: "Packet", render: (p) => short(p.packet_id) }, { label: "Type", render: (p) => p.sector_id + "/" + p.packet_type_id },
     { label: "Status", key: "status" }, { label: "Updated", key: "updated_at" },
   ], packets, (p) => showPacket(p.packet_id)) : el("p", {}, "No packets yet.")));
+}
+
+function findingCard(finding) {
+  const items = Array.isArray(finding.evidence) ? finding.evidence : [];
+  const scalar = (item) => Object.entries(item || {}).filter(([, v]) => v === null || ["string", "number", "boolean"].includes(typeof v) || Array.isArray(v));
+  return el("div", { class: "finding" },
+    el("h3", {}, "Rule ", el("code", {}, finding.rule_id), " ", chip("review candidate", "amber"), " ", chip(finding.reason_code, "reason")),
+    el("p", { class: "hint" }, "A finding opens a review item. It never accepts or rejects the packet."),
+    el("div", { class: "sidebyside" }, items.map((item, index) => el("div", { class: "card" }, el("h4", {}, "Source " + (index + 1)),
+      el("dl", {}, scalar(item).map(([k, v]) => [el("dt", {}, k), el("dd", {}, textOf(v))]))))));
 }
 
 async function showPacket(packetId) {
@@ -325,25 +569,43 @@ async function showPacket(packetId) {
       el("button", { onclick: () => open("Packets") }, "Back to packets"),
       section("Packet " + packet.packet_id, el("p", {}, "Status: ", el("strong", {}, packet.status)), el("pre", {}, pretty(packet.completeness))),
       section("Documents", el("pre", {}, pretty(documents))),
-      section("Findings (review candidates only)", findings.length ? el("pre", {}, pretty(findings)) : el("p", {}, "No findings.")),
+      section("Findings (review candidates only)", findings.length ? findings.map(findingCard) : el("p", {}, "No findings.")),
       section("Events", el("pre", {}, pretty(events))));
   } catch (error) { view.replaceChildren(); fail(error); }
 }
 
+// ---------------------------------------------------------------- evaluations (item 12)
+function scoreTiles(metrics) {
+  const source = metrics && metrics.metrics && typeof metrics.metrics === "object" ? metrics.metrics : metrics || {};
+  const tiles = [];
+  const walk = (prefix, value) => {
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      for (const [k, v] of Object.entries(value)) walk(prefix ? prefix + "." + k : k, v);
+    } else tiles.push(tile(prefix, textOf(value)));
+  };
+  walk("", source);
+  return tiles;
+}
+
 async function showEvaluations() {
   const rows = await json("/v1/playground/evaluations");
-  view.replaceChildren(section("Evaluations (admin)", rows.length ? table([
-    { label: "Suite", key: "suite_id" }, { label: "Route", key: "route" }, { label: "Manifest", render: (r) => short(r.manifest_sha256) },
-    { label: "Metrics", render: (r) => el("pre", {}, pretty(r.metrics)) }, { label: "At", key: "created_at" },
-  ], rows) : el("p", {}, "No evaluation runs recorded.")));
+  view.replaceChildren(section("Evaluations (admin)", el("p", { class: "hint" }, "Each metric is shown separately. No combined score is computed; omission and fabrication are never merged."),
+    ...(rows.length ? rows.map((r) => el("div", { class: "scorecard" },
+      el("h3", {}, r.suite_id, " · ", r.route), el("p", { class: "hint" }, "manifest sha256 ", el("code", {}, r.manifest_sha256 || "unrecorded"), " · ", r.created_at),
+      el("div", { class: "tiles" }, scoreTiles(r.metrics)))) : [el("p", {}, "No evaluation runs recorded.")])));
 }
+
+// ---------------------------------------------------------------- candidates & promotion (item 13), read-only
+const NOT_REPORTED = chip("not reported", "neutral");
 
 async function showCandidates() {
   const rows = await json("/v1/learning-candidates");
-  view.replaceChildren(section("Learning candidates (draft only)", rows.length ? table([
+  view.replaceChildren(section("Learning candidates (draft only, read-only gate view)", rows.length ? table([
     { label: "Candidate", render: (r) => short(r.candidate_id) }, { label: "Kind", key: "candidate_kind" },
-    { label: "Element", key: "element_kind" }, { label: "Status", key: "status" }, { label: "Created", key: "created_at" },
-  ], rows) : el("p", {}, "No candidates.")));
+    { label: "Element", key: "element_kind" }, { label: "Status", render: (r) => chip(r.status, "amber") },
+    { label: "ECE", render: () => NOT_REPORTED.cloneNode(true) }, { label: "Cost", render: () => NOT_REPORTED.cloneNode(true) },
+    { label: "Escapes", render: () => NOT_REPORTED.cloneNode(true) }, { label: "Created", key: "created_at" },
+  ], rows) : el("p", {}, "NOT_CONFIGURED: no candidates exist for this tenant.")));
 }
 
 async function showPatterns() {
@@ -357,18 +619,47 @@ async function showPatterns() {
       await open("Patterns");
     } catch (e) { fail(e); }
   };
+  const counts = (obj) => Object.entries(obj || {}).map(([k, v]) => [chip(k + " × " + v, "reason"), " "]);
   view.replaceChildren(
     section("Pattern memory (tenant-scoped, append-only)", aggregate, snapshots.length ? table([
       { label: "Document type", key: "document_type_id" }, { label: "Element", key: "element_type" },
       { label: "Layout", key: "layout_family" }, { label: "Samples", key: "sample_count" },
-      { label: "Actions", render: (s) => JSON.stringify(s.action_counts) }, { label: "Reasons", render: (s) => JSON.stringify(s.reason_counts) },
+      { label: "Actions", render: (s) => counts(s.action_counts) }, { label: "Reasons", render: (s) => counts(s.reason_counts) },
     ], snapshots, propose) : el("p", {}, "No patterns yet."), el("p", {}, "Click a row (admin with training consent) to draft a review proposal. Proposals never change the runtime.")),
     section("Draft proposals", proposals.length ? el("pre", {}, pretty(proposals)) : el("p", {}, "None.")));
 }
 
+async function showRelease(releaseId) {
+  const [detail, monitoring] = await Promise.all([json("/v1/releases/" + releaseId), json("/v1/releases/" + releaseId + "/monitoring")]);
+  const latest = detail.evaluations[detail.evaluations.length - 1];
+  view.replaceChildren(
+    el("button", { onclick: () => open("Promotion") }, "Back to promotion"),
+    section("Release " + short(releaseId) + " (read-only)", el("p", {}, "State: ", chip(detail.state, detail.state === "DEMOTED" ? "red" : "amber"),
+      " · learning frozen: ", String(detail.learning_frozen)), el("p", { class: "hint" }, "Promotion, approval and rollback are administrator API operations and are deliberately not offered here.")),
+    section("Gates", el("div", { class: "tiles" },
+      tile("Held-out evaluation", latest ? latest.outcome : "none", latest ? (latest.reasons || []).join(", ") || "no reasons" : "not evaluated"),
+      tile("Approval", detail.approval ? "approved" : "none", detail.approval ? "by " + detail.approval.approver_id : ""),
+      tile("ECE", "not reported"), tile("Cost", "not reported"),
+      tile("Critical escapes", latest && (latest.reasons || []).includes("critical_escape") ? "escaped" : latest ? "none recorded" : "not reported"))),
+    section("Lifecycle", table([{ label: "From", key: "from_state" }, { label: "To", key: "to_state" }, { label: "Actor", key: "actor" },
+      { label: "Reason", key: "reason" }, { label: "At", key: "created_at" }], detail.events)),
+    section("Shadow/canary and tripwires", el("p", {}, "Decisions: ", monitoring.decisions.map((d) => d.mode + (d.served ? " served" : " not served") + " × " + d.n).join("; ") || "none"),
+      monitoring.tripwires.length ? table([{ label: "Tripwire", key: "reason_code" }, { label: "Actor", key: "actor" }, { label: "Demoted", render: (t) => String(t.demoted) }], monitoring.tripwires) : el("p", {}, "No tripwires.")));
+}
+
 async function showPromotion() {
-  const status = await json("/v1/playground/promotion");
-  view.replaceChildren(section("Promotion status", el("pre", {}, pretty(status))));
+  const [status, releases] = await Promise.all([json("/v1/playground/promotion"), json("/v1/releases").catch(() => null)]);
+  if (releases === null) {
+    view.replaceChildren(section("Promotion status", el("p", {}, "Freeze: " + (status.learning_frozen ? "frozen" : "not frozen") + ". The release list needs a reviewer or administrator token.")));
+    return;
+  }
+  view.replaceChildren(
+    section("Promotion status", el("div", { class: "tiles" }, tile("Learning freeze", status.learning_frozen ? "frozen" : "not frozen"),
+      Object.entries(status.releases_by_state).map(([state, n]) => tile(state, n)))),
+    section("Releases (read-only)", releases.length ? table([
+      { label: "Release", render: (r) => short(r.release_id) }, { label: "Candidate", render: (r) => r.candidate_kind + " " + short(r.candidate_id) },
+      { label: "State", render: (r) => chip(r.state, r.state === "DEMOTED" ? "red" : "neutral") }, { label: "Created", key: "created_at" },
+    ], releases, (r) => showRelease(r.release_id).catch(fail)) : el("p", {}, "NOT_CONFIGURED: no release exists for this tenant.")));
 }
 
 document.getElementById("token-form").addEventListener("submit", async (event) => {
