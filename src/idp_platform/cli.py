@@ -45,6 +45,13 @@ def main() -> None:
     serve = commands.add_parser("serve", help="run the local API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
+    token = commands.add_parser("dev-token", help="mint a short-lived local test token (IDP_OIDC_TEST_MODE only)")
+    token.add_argument("--tenant", default="local-tenant")
+    token.add_argument("--subject", default="local-operator")
+    token.add_argument("--roles", default="operator,reviewer,admin")
+    token.add_argument("--consent", default="")
+    token.add_argument("--permissions", default="")
+    token.add_argument("--minutes", type=int, default=60)
     args = parser.parse_args()
     settings = get_settings()
 
@@ -65,6 +72,17 @@ def main() -> None:
             print("processed" if local_worker.run_once() else "idle")
         else:
             local_worker.run_forever(args.poll_interval)
+    elif args.command == "dev-token":
+        if not (settings.oidc_test_mode and settings.env in {"local", "test"} and settings.oidc_hs256_test_key):
+            raise SystemExit("dev-token requires IDP_ENV=local|test, IDP_OIDC_TEST_MODE=true and IDP_OIDC_HS256_TEST_KEY")
+        from idp_platform.auth import mint_local_test_token
+
+        split = lambda text: [item.strip() for item in text.split(",") if item.strip()]
+        print(mint_local_test_token(
+            key=settings.oidc_hs256_test_key, issuer=settings.oidc_issuer, audience=settings.oidc_audience,
+            subject=args.subject, tenant_id=args.tenant, roles=split(args.roles), consent=split(args.consent),
+            permissions=split(args.permissions), expires_in_seconds=max(1, args.minutes) * 60,
+        ))
     elif args.command == "serve":
         uvicorn.run("idp_platform.api.app:app", host=args.host, port=args.port, reload=False)
 

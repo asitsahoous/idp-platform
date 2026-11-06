@@ -1,0 +1,20 @@
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #1b1f24; background: #f6f7f9; }
+header { display: flex; gap: 1rem; align-items: center; padding: .75rem 1rem; background: #17324d; color: #fff; }
+header h1 { font-size: 1.1rem; margin: 0; }
+#token-form { display: flex; gap: .5rem; align-items: center; margin-left: auto; }
+#token { width: 20rem; }
+nav { padding: .5rem 1rem; background: #e3e8ee; }
+nav button { margin-right: .25rem; }
+nav button.active { font-weight: 700; }
+main { padding: 1rem; }
+section { background: #fff; border: 1px solid #d5dbe2; border-radius: 6px; padding: .75rem 1rem; margin-bottom: 1rem; }
+h2 { font-size: 1rem; margin: 0 0 .5rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid #e3e8ee; padding: .3rem .5rem; text-align: left; vertical-align: top; }
+tr.click { cursor: pointer; }
+tr.click:hover { background: #eef4fb; }
+pre { margin: 0; white-space: pre-wrap; word-break: break-word; max-height: 18rem; overflow: auto; background: #f1f3f5; padding: .4rem; }
+form#upload { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+.error { color: #a40e26; font-weight: 600; }
+.viewer img, .viewer iframe { max-width: 100%; width: 100%; min-height: 28rem; border: 1px solid #d5dbe2; background: #fff; }
+.viewer img { min-height: 0; width: auto; }

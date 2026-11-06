@@ -61,6 +61,8 @@ from idp_platform.storage.execution_repository import (
 from idp_platform.storage.packet_repository import PacketRepository
 from idp_platform.storage.field_review_repository import FieldReviewRepository
 from idp_platform.storage.dataset_repository import DatasetRepository
+from idp_platform.storage.playground_repository import PlaygroundRepository
+from idp_platform.api.playground import router as playground_router
 
 logger = logging.getLogger("idp_platform.api")
 
@@ -173,6 +175,7 @@ async def lifespan(app: FastAPI):
     app.state.packet_repository = PacketRepository(pool)
     app.state.field_reviews = FieldReviewRepository(pool)
     app.state.datasets = DatasetRepository(pool)
+    app.state.playground = PlaygroundRepository(pool)
     app.state.artifacts = LocalFilesystemArtifactStore(settings.artifact_root)
     try:
         yield
@@ -186,6 +189,8 @@ app = FastAPI(
     description="Sector-neutral document package intake API (local development).",
     lifespan=lifespan,
 )
+
+app.include_router(playground_router)
 
 
 @app.middleware("http")

@@ -71,6 +71,13 @@ class LocalFilesystemArtifactStore:
             raise ValueError(f"Artifact length mismatch: {ref.artifact_id}")
         return data
 
+    def get_by_digest(self, artifact_id: str, sha256: str) -> bytes:
+        """Read an artifact whose length is unknown, still verifying its digest."""
+        data = self._path_for(artifact_id).read_bytes()
+        if hashlib.sha256(data).hexdigest() != sha256:
+            raise ValueError(f"Artifact digest mismatch: {artifact_id}")
+        return data
+
     def _path_for(self, artifact_id: str) -> Path:
         if not artifact_id or any(part in {"", ".", ".."} for part in artifact_id.split("/")):
             raise ValueError("artifact_id must be a safe relative path")
