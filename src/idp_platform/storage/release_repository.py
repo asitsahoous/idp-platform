@@ -285,3 +285,86 @@ class ReleaseRepository:
     def freeze_status(self, tenant_id: str) -> dict[str, Any]:
         with self.pool.connection() as conn:
             return {"learning_frozen": self._frozen(conn, tenant_id)}
+
+    # ----- M5.5 shadow / canary / tripwires ----------------------------
+    TRIPWIRES = ("CUSTODY_FAILURE", "PROVENANCE_FAILURE", "INVALID_PIN", "CRITICAL_ESCAPE",
+                 "IMMUTABLE_RULE_VIOLATION", "SAFETY_REGRESSION", "OPERATIONAL_DEGRADATION")
+
+    def _trip(self, conn: Any, release: dict[str, Any], state: str, reason_code: str, actor: str,
+              detail: dict[str, Any]) -> bool:
+        demoted = state in SERVING or state == "APPROVED"
+        conn.execute(
+            "INSERT INTO tripwire_events(release_id,tenant_id,reason_code,actor,detail,demoted) VALUES (%s,%s,%s,%s,%s,%s)",
+            (release["release_id"], release["tenant_id"], reason_code, actor, Jsonb(detail), demoted))
+        if demoted:
+            self._append(conn, release, state, "DEMOTED", actor, f"tripwire: {reason_code}", {"tripwire": reason_code, **detail})
+        return demoted
+
+    def trip(self, tenant_id: str, release_id: UUID, reason_code: str, *, actor: str,
+             detail: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Record a tripwire; a live release is demoted automatically and irreversibly."""
+        if reason_code not in self.TRIPWIRES:
+            raise ReleaseGateDenied("Unknown tripwire reason")
+        with self.pool.connection() as conn, conn.transaction():
+            release = self._lock(conn, tenant_id, release_id)
+            state = self._state(conn, release_id)
+            demoted = self._trip(conn, release, state, reason_code, actor, detail or {})
+            return {"release_id": str(release_id), "reason_code": reason_code, "demoted": demoted,
+                    "state": "DEMOTED" if demoted else state}
+
+    def decide(self, tenant_id: str, release_id: UUID, subject_key: str, *, actor: str) -> dict[str, Any]:
+        """Deterministic, append-only routing decision. Shadow never serves; canary is bounded."""
+        with self.pool.connection() as conn, conn.transaction():
+            release = self._lock(conn, tenant_id, release_id)
+            state = self._state(conn, release_id)
+            if state not in {"SHADOW", "CANARY"}:
+                raise ReleaseGateDenied(f"A release in {state} takes no routing decisions")
+            approval = conn.execute("SELECT snapshot_sha256 FROM release_approvals WHERE release_id=%s", (release_id,)).fetchone()
+            evaluation = self._latest_evaluation(conn, release_id)
+            if (approval is None or evaluation is None
+                    or self.snapshot_digest(conn, release, evaluation) != approval["snapshot_sha256"]):
+                self._trip(conn, release, state, "INVALID_PIN", "tripwire", {"subject_key": subject_key})
+                return {"release_id": str(release_id), "served": False, "authority": "NONE", "state": "DEMOTED",
+                        "reason": "pinned snapshot invalid; release demoted"}
+            existing = conn.execute(
+                "SELECT * FROM routing_decisions WHERE release_id=%s AND subject_key=%s AND mode=%s",
+                (release_id, subject_key, state)).fetchone()
+            if existing is not None:
+                return {**self._decision_view(existing), "created": False}
+            percent = release["runtime_config"].get("canary_percent", 5)
+            percent = percent if isinstance(percent, int) and not isinstance(percent, bool) else 5
+            percent = max(0, min(25, percent))
+            bucket = int(hashlib.sha256(f"{release_id}:{subject_key}".encode()).hexdigest()[:8], 16) % 100
+            frozen = self._frozen(conn, tenant_id)
+            if state == "SHADOW":
+                served, authority, reason = False, "NONE", "shadow routes never carry authority"
+            elif frozen:
+                served, authority, reason = False, "NONE", "learning freeze active"
+            elif bucket < percent:
+                served, authority, reason = True, "BOUNDED", f"bucket {bucket} < canary {percent}%"
+            else:
+                served, authority, reason = False, "NONE", f"bucket {bucket} >= canary {percent}%"
+            row = conn.execute(
+                """INSERT INTO routing_decisions(decision_id,release_id,tenant_id,subject_key,mode,bucket,canary_percent,
+                       served,authority,reason) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
+                (uuid4(), release_id, tenant_id, subject_key, state, bucket, percent, served, authority, reason)).fetchone()
+            return {**self._decision_view(row), "created": True}
+
+    @staticmethod
+    def _decision_view(row: dict[str, Any]) -> dict[str, Any]:
+        view = {key: row[key] for key in ("mode", "bucket", "canary_percent", "served", "authority", "reason")}
+        view.update(decision_id=str(row["decision_id"]), release_id=str(row["release_id"]), state=row["mode"])
+        return view
+
+    def monitoring(self, tenant_id: str, release_id: UUID) -> dict[str, Any]:
+        with self.pool.connection() as conn:
+            if conn.execute("SELECT 1 FROM releases WHERE tenant_id=%s AND release_id=%s", (tenant_id, release_id)).fetchone() is None:
+                raise PackageNotFound("Release not found")
+            return {
+                "decisions": list(conn.execute(
+                    "SELECT mode,served,count(*) AS n FROM routing_decisions WHERE release_id=%s GROUP BY mode,served ORDER BY mode,served",
+                    (release_id,)).fetchall()),
+                "tripwires": list(conn.execute(
+                    "SELECT tripwire_id,reason_code,actor,demoted,created_at FROM tripwire_events WHERE release_id=%s ORDER BY tripwire_id",
+                    (release_id,)).fetchall()),
+            }

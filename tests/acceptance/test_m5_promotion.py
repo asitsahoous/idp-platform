@@ -147,9 +147,50 @@ class PromotionAcceptanceTests(_playground.PlaygroundAcceptanceTests):
                     summary = client.get("/v1/playground/promotion", headers=reviewer).json()
                     self.assertEqual(summary["releases_by_state"], {"ROLLED_BACK": 1})
 
+                    # M5.5: shadow has no authority, canary is bounded/deterministic, tripwires demote.
+                    second = post("/v1/releases", release_body(runtime_config={"route": "fixture", "canary_percent": 25}))
+                    rid = second.json()["release_id"]
+                    evaluated = post(f"/v1/releases/{rid}/evaluations", {"evaluation_id": str(self._evaluation())})
+                    self.assertEqual(evaluated.json()["state"], "EVALUATED")
+                    self.assertEqual(post(f"/v1/releases/{rid}/approval", {"rationale": "ok"}, headers=approver).status_code, 202)
+                    route = lambda key, h=reviewer: post(f"/v1/releases/{rid}/route", {"subject_key": key}, headers=h)
+                    step = lambda state: post(f"/v1/releases/{rid}/transitions", {"to_state": state, "reason": "step"}, headers=approver)
+                    self.assertEqual(route("doc-0").status_code, 409)  # not yet serving
+                    self.assertEqual(step("SHADOW").status_code, 202)
+                    shadow = route("doc-1").json()
+                    self.assertEqual((shadow["served"], shadow["authority"], shadow["created"]), (False, "NONE", True))
+                    self.assertEqual(route("doc-1").json()["decision_id"], shadow["decision_id"])
+                    self.assertEqual(route("doc-2", self._headers(tenant, roles=("operator",))).status_code, 202)
+                    self.assertEqual(route("doc-1", self._headers(other, roles=("reviewer",))).status_code, 404)
+                    self.assertEqual(step("CANARY").status_code, 202)
+                    decisions = [route(f"doc-{i}").json() for i in range(40)]
+                    served = [d for d in decisions if d["served"]]
+                    self.assertTrue(0 < len(served) < 40)
+                    self.assertTrue(all(d["authority"] == "BOUNDED" and d["bucket"] < 25 for d in served))
+                    self.assertTrue(all(d["authority"] == "NONE" for d in decisions if not d["served"]))
+                    again = route("doc-3").json()
+                    self.assertEqual((again["decision_id"], again["created"]), (decisions[3]["decision_id"], False))
+                    post("/v1/learning-freeze", {"action": "FREEZE", "reason": "hold"}, headers=approver)
+                    frozen = route("fresh-key").json()
+                    self.assertEqual((frozen["served"], frozen["reason"]), (False, "learning freeze active"))
+                    post("/v1/learning-freeze", {"action": "UNFREEZE", "reason": "done"}, headers=approver)
+
+                    trip = f"/v1/releases/{rid}/tripwires"
+                    self.assertEqual(post(trip, {"reason_code": "CRITICAL_ESCAPE"}, headers=reviewer).status_code, 403)
+                    self.assertEqual(post(trip, {"reason_code": "BECAUSE"}, headers=approver).status_code, 422)
+                    tripped = post(trip, {"reason_code": "CRITICAL_ESCAPE", "detail": {"field": "policy_number"}}, headers=approver)
+                    self.assertEqual((tripped.status_code, tripped.json()["demoted"], tripped.json()["state"]), (202, True, "DEMOTED"))
+                    self.assertEqual(route("doc-99").status_code, 409)
+                    self.assertEqual(step("ACTIVE").status_code, 409)
+                    monitor = client.get(f"/v1/releases/{rid}/monitoring", headers=reviewer).json()
+                    self.assertEqual([t["reason_code"] for t in monitor["tripwires"]], ["CRITICAL_ESCAPE"])
+                    self.assertEqual(client.get(f"/v1/releases/{rid}/monitoring", headers=foreign).status_code, 404)
+                    self.assertEqual(client.get(f"/v1/releases/{rid}", headers=reviewer).json()["state"], "DEMOTED")
+
                 with psycopg.connect(self.database_url) as connection:
                     for statement in ("UPDATE releases SET model_backed=true", "DELETE FROM release_events",
-                                      "UPDATE release_events SET reason='x'", "DELETE FROM release_evaluations"):
+                                      "UPDATE release_events SET reason='x'", "DELETE FROM release_evaluations",
+                                      "UPDATE routing_decisions SET served=true", "DELETE FROM tripwire_events"):
                         with self.assertRaisesRegex(Exception, "append-only|immutable|cannot"):
                             connection.execute(statement)
                         connection.rollback()

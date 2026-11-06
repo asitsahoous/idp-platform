@@ -144,3 +144,37 @@ def set_learning_freeze(request: Request, body: FreezeInput) -> dict:
 @router.get("/learning-freeze")
 def get_learning_freeze(request: Request) -> dict:
     return request.app.state.releases.freeze_status(_reader(request).tenant_id)
+
+
+class RouteInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    subject_key: str = Field(min_length=1, max_length=200)
+
+
+class TripwireInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    reason_code: Literal["CUSTODY_FAILURE", "PROVENANCE_FAILURE", "INVALID_PIN", "CRITICAL_ESCAPE",
+                         "IMMUTABLE_RULE_VIOLATION", "SAFETY_REGRESSION", "OPERATIONAL_DEGRADATION"]
+    detail: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post("/releases/{release_id}/route", status_code=202)
+def route_decision(request: Request, release_id: UUID, body: RouteInput) -> dict:
+    principal = getattr(request.state, "principal", None)
+    if not isinstance(principal, Principal):
+        raise HTTPException(401, "Bearer authentication is required")
+    require_role(principal, "operator", "reviewer", "admin")
+    return _guard(lambda: request.app.state.releases.decide(
+        principal.tenant_id, release_id, body.subject_key, actor=principal.subject))
+
+
+@router.post("/releases/{release_id}/tripwires", status_code=202)
+def raise_tripwire(request: Request, release_id: UUID, body: TripwireInput) -> dict:
+    principal = _admin(request)
+    return _guard(lambda: request.app.state.releases.trip(
+        principal.tenant_id, release_id, body.reason_code, actor=principal.subject, detail=body.detail))
+
+
+@router.get("/releases/{release_id}/monitoring")
+def release_monitoring(request: Request, release_id: UUID) -> dict:
+    return _plain(_guard(lambda: request.app.state.releases.monitoring(_reader(request).tenant_id, release_id)))
