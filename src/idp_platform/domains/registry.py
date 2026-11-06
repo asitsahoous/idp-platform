@@ -7,6 +7,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from idp_platform.contracts.base import (
     ElementCellSnapshotRef,
@@ -68,6 +69,14 @@ class ResolvedElementField:
     field: ElementFieldContract
     platform_skill: ElementSkillSnapshotRef
     cell: ElementCellSnapshotRef
+
+
+@dataclass(frozen=True, slots=True)
+class ElementCell:
+    """Validated, immutable cell content used by its matching executor only."""
+
+    snapshot: ElementCellSnapshotRef
+    executor_config: dict[str, Any]
 
 
 _BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
@@ -191,7 +200,7 @@ def resolve_element_skill_snapshot(
     return ElementSkillSnapshotRef(element_kind, version, _directory_digest(snapshot))
 
 
-def resolve_element_cell_snapshot(binding: DomainBinding, element_kind: str) -> ElementCellSnapshotRef:
+def load_element_cell(binding: DomainBinding, element_kind: str) -> ElementCell:
     """Load one immutable type-by-element bridge record, failing closed."""
     directory_name = _element_directory(element_kind)
     pack = domain_pack_path(binding.sector_id, binding.document_type_id, binding.version)
@@ -206,7 +215,7 @@ def resolve_element_cell_snapshot(binding: DomainBinding, element_kind: str) -> 
         raise ValueError(f"Cell record must be valid JSON: {path}") from exc
     required = {
         "cell_version", "document_type_id", "type_version", "element_kind",
-        "applicability", "guidance", "approved_evidence_refs",
+        "applicability", "guidance", "approved_evidence_refs", "executor_config",
     }
     if not isinstance(cell, dict) or set(cell) != required:
         raise ValueError(f"Unsupported cell record shape: {path}")
@@ -221,9 +230,18 @@ def resolve_element_cell_snapshot(binding: DomainBinding, element_kind: str) -> 
         or any(not isinstance(item, str) or not item.strip() for item in cell["guidance"])
         or not isinstance(cell["approved_evidence_refs"], list)
         or any(not isinstance(item, str) or not item for item in cell["approved_evidence_refs"])
+        or not isinstance(cell["executor_config"], dict)
     ):
         raise ValueError(f"Invalid cell record: {path}")
-    return ElementCellSnapshotRef(element_kind, cell["cell_version"], hashlib.sha256(path.read_bytes()).hexdigest())
+    return ElementCell(
+        ElementCellSnapshotRef(element_kind, cell["cell_version"], hashlib.sha256(path.read_bytes()).hexdigest()),
+        cell["executor_config"],
+    )
+
+
+def resolve_element_cell_snapshot(binding: DomainBinding, element_kind: str) -> ElementCellSnapshotRef:
+    """Return the immutable cell pin without leaking mutable cell content."""
+    return load_element_cell(binding, element_kind).snapshot
 
 
 def resolve_element_fields(binding: DomainBinding) -> tuple[ResolvedElementField, ...]:

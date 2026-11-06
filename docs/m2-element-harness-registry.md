@@ -10,7 +10,9 @@ services: runtime may read a pinned skill and cell, but never write either.
    element kind: `Table`, `KeyValue`, `CheckboxMarks`, `FreeText`,
    `Presence`, `Handwriting`, `Text`, or `Derived`.
 2. The **type-by-element cell** supplies narrow guidance for one element in
-   one document type and version. It contains no raw customer document.
+   one document type and version. It contains no raw customer document and
+   may carry typed executor configuration, such as a table's column map or a
+   derived field's declared input and scale.
 3. The **type contract** owns field meaning, requiredness, normalization,
    consequence, and business validation.
 
