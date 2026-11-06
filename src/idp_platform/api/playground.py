@@ -180,7 +180,7 @@ def execute_document_stages(request: Request, packet_id: UUID, packet_document_i
     deterministic stage records only. A KNOWN result never accepts anything, and a split is
     only proposed, never applied.
     """
-    from idp_platform.runtime.packet_stages import MARKERS, execute_stages
+    from idp_platform.runtime.packet_stages import MARKERS, execute_stages, extraction_registered
 
     principal = _principal(request, *_REVIEW_ROLES)
     state = request.app.state
@@ -219,7 +219,8 @@ def execute_document_stages(request: Request, packet_id: UUID, packet_document_i
     result = outcome["classification"]
     return JSONResponse(status_code=202, content=_jsonable({
         "classification": {"disposition": result.disposition.value, "document_type_id": result.document_type_id,
-                           "candidates": list(result.candidates), "reason_code": result.reason_code},
+                           "candidates": list(result.candidates), "reason_code": result.reason_code,
+                           "extraction_supported": extraction_registered(result.document_type_id)},
         "segmentation_confirmed": outcome["segmentation_confirmed"], "proposed_segments": outcome["proposed_segments"],
         "stage_record_ids": [outcome["classification_record"], outcome["segmentation_record"]],
         "acceptance_effect": "none", "runtime_mutation": "none"}))

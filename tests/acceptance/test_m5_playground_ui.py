@@ -173,6 +173,30 @@ class PlaygroundUiAcceptanceTests(_playground.PlaygroundAcceptanceTests):
             finally:
                 get_settings.cache_clear()
 
+    def test_intake_refuses_unsupported_or_mislabelled_sources_before_queueing(self):
+        tenant = f"ui-g-{uuid4().hex[:8]}"
+        data = {"sector_id": "trade_finance", "document_type_id": "commercial_invoice", "type_version": "v1"}
+        with patch.dict(os.environ, self._environment()):
+            get_settings.cache_clear()
+            try:
+                with TestClient(app) as client:
+                    def post(name, content, media):
+                        return client.post("/v1/packages", headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
+                                           files={"file": (name, content, media)}, data=data)
+                    self.assertEqual(post("a.docx", b"PK\x03\x04junk", "application/octet-stream").status_code, 415)
+                    self.assertEqual(post("a.csv", b"a,b\n1,2\n", "text/csv").status_code, 415)
+                    self.assertEqual(post("a.pdf", b"not a pdf", "application/pdf").status_code, 415)
+                    self.assertEqual(post("a.png", b"%PDF-1.7 body", "image/png").status_code, 415)  # mislabelled
+                    self.assertEqual(post("p.json", b"not json", "application/vnd.idp.parse+json").status_code, 415)
+                    self.assertEqual(post("p.json", b"[1,2]", "application/vnd.idp.parse+json").status_code, 415)
+                    # A recognised-but-unregistered type (the credit itself) cannot be submitted for extraction.
+                    credit = client.post("/v1/packages", headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
+                                         files={"file": ("c.json", b"{}", "application/vnd.idp.parse+json")},
+                                         data={**data, "document_type_id": "documentary_credit"})
+                    self.assertEqual(credit.status_code, 404)
+            finally:
+                get_settings.cache_clear()
+
     def test_sandbox_parse_output_is_persisted_as_canonical_artifact_and_drives_stage_execution(self):
         import struct
         import zlib

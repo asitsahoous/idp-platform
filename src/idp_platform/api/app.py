@@ -232,6 +232,32 @@ def _principal(request: Request) -> Principal:
     return principal
 
 
+_BINARY_SOURCES = {"application/pdf", "image/png", "image/jpeg", "image/tiff"}
+_PARSE_SOURCES = {"application/vnd.idp.parse+json", "application/json"}
+
+
+def _require_supported_source(media_type: str, content: bytes) -> None:
+    """Refuse unsupported or mislabelled sources at intake instead of queueing work that can only fail."""
+    from idp_platform.providers.parser_gateway import sniff_media_type
+
+    if media_type in _BINARY_SOURCES:
+        try:
+            actual = sniff_media_type(content)
+        except ValueError as exc:
+            raise HTTPException(415, "Content is not a supported PDF or image") from exc
+        if actual != media_type:
+            raise HTTPException(415, "Declared media type does not match the content")
+    elif media_type in _PARSE_SOURCES:
+        try:
+            parsed = json.loads(content)
+        except ValueError as exc:
+            raise HTTPException(415, "A saved parse artifact must be valid JSON") from exc
+        if not isinstance(parsed, dict):
+            raise HTTPException(415, "A saved parse artifact must be a JSON object")
+    else:
+        raise HTTPException(415, "Unsupported source media type; upload a PDF, PNG, JPEG, TIFF or saved parse artifact")
+
+
 def _tenant(request: Request) -> str:
     """Return the tenant asserted by a validated OIDC principal only."""
     return _principal(request).tenant_id
@@ -305,6 +331,7 @@ def submit_package(
     if len(content) > settings.max_upload_bytes:
         raise HTTPException(413, f"Upload exceeds {settings.max_upload_bytes} bytes")
     media_type = file.content_type or "application/octet-stream"
+    _require_supported_source(media_type, content)
     digest = hashlib.sha256(content).hexdigest()
     artifact = request.app.state.artifacts.put(f"sha256/{digest}", content, media_type)
     artifact_dict = asdict(artifact)

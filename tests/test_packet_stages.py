@@ -94,3 +94,27 @@ class PacketStageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DocumentaryCreditTests(unittest.TestCase):
+    CREDIT = ("Irrevocable Documentary Credit\nApplicant: Example Importer Ltd\nBeneficiary: Example Exporter Co\n"
+              "Credit Amount: USD 100,000.00\nExpiry Date: 2027-03-31").lower()
+
+    def test_the_credit_is_recognised_but_never_extractable(self):
+        from idp_platform.runtime.packet_stages import MARKERS, extraction_registered
+        result = classify(self.CREDIT, tuple(sorted(MARKERS)))
+        self.assertEqual((result.disposition, result.document_type_id), (StageDisposition.KNOWN, "documentary_credit"))
+        self.assertFalse(extraction_registered("documentary_credit"))
+        self.assertFalse(extraction_registered(None))
+        for registered in ALL:
+            self.assertTrue(extraction_registered(registered), registered)
+
+    def test_credit_text_is_not_mistaken_for_a_presentation_document(self):
+        from idp_platform.runtime.packet_stages import MARKERS
+        scores = classify(self.CREDIT, tuple(sorted(MARKERS))).scores
+        self.assertTrue(all(score < 2 for type_id, score in scores.items() if type_id != "documentary_credit"), scores)
+
+    def test_a_credit_fragment_with_one_marker_stays_unknown(self):
+        from idp_platform.runtime.packet_stages import MARKERS
+        result = classify("expiry date: tomorrow", tuple(sorted(MARKERS)))
+        self.assertEqual(result.disposition, StageDisposition.UNKNOWN)

@@ -43,3 +43,10 @@ Before treating local recovery as operationally proven, perform a user-approved 
 - Evidence-less fields: already surfaced as explicit 'missing evidence' exceptions (run detail missing_evidence + seeding skipped list); unchanged.
 - Queue rows show reason-code chips from one correlated aggregate query in list_runs. No combined score added.
 - Not verified: browser rendering of the new PDF path (Phase E headless Edge covers JS parse only).
+
+## Phase D checkpoint (Trade Finance samples)
+- The supplied archive has NO trade-finance document samples (strategy/UI material); real-document accuracy is unmeasured. See docs/trade-finance-sample-report.md (no content).
+- New: scripts/run_sample_pack.py; intake now refuses unsupported/mislabelled sources (415); documentary_credit registered as a classifier-only type (extraction_supported=false, not submittable); stage response carries extraction_supported.
+- Learning loop end to end on synthetic fixtures: tests/acceptance/test_m5_learning_loop.py.
+- Docling could not be run on this machine (fails safe / appears to need model downloads); image/PDF parse unverified.
+- Caution: M0 durability tests assume no foreign pending outbox events in the acceptance DB; use a fresh idp_acceptance_* DB after ad-hoc runs.

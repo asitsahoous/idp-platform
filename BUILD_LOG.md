@@ -348,3 +348,5 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Phase B: calibration reports + route verification, stratified held-out gate, cost metric, omission/fabrication, scorecard proposal.
 
 - Phase C: sandboxed PDF page render endpoint + multi-page PDF review pane, queue reason chips (single aggregate query).
+
+- Phase D: sample-pack runner + report, intake media gate, documentary_credit classifier type, learning-loop E2E test.

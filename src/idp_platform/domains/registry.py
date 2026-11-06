@@ -147,6 +147,11 @@ _BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
 }
 
 
+def registered_document_types() -> frozenset[str]:
+    """Document type IDs that have an executable (extraction-capable) binding in any sector."""
+    return frozenset(document_type for _, document_type, _ in _BINDINGS)
+
+
 def resolve_type_snapshot(
     sector_id: str,
     document_type_id: str,

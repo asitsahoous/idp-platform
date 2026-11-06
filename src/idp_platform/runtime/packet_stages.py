@@ -30,7 +30,17 @@ MARKERS: dict[str, tuple[str, ...]] = {
     "commercial_invoice": (r"invoice no", r"invoice total", r"\bseller\b"),
     "insurance_document": (r"sum insured", r"coverage basis", r"\binsurer\b", r"policy / certificate no"),
     "packing_list": (r"packing list", r"\bbeneficiary\b", r"gross weight", r"\bcartons?\b"),
+    # The sixth core trade document (the credit itself). Recognised for routing and review only: it has no
+    # extraction pack, so nothing can be extracted or accepted from it (see extraction_registered).
+    "documentary_credit": (r"documentary credit", r"\bapplicant\b", r"expiry date", r"credit amount", r"\bmt\s?700\b", r"irrevocable"),
 }
+
+
+def extraction_registered(document_type_id: str | None) -> bool:
+    """True only when an executable domain binding exists. Classification alone never implies extraction."""
+    from idp_platform.domains.registry import registered_document_types
+
+    return document_type_id in registered_document_types()
 
 
 def page_texts(parse_artifact: dict[str, Any]) -> dict[int, str]:
