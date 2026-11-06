@@ -51,6 +51,13 @@ element-cell pin mismatches.
    non-live skill/cell proposals with lineage and evaluation inputs.
 2. Build the remaining Trade Finance document lanes and packet comparisons.
 
+## M3 Commercial Invoice lane
+
+- Added the `trade_finance/commercial_invoice/v1` synthetic fixture pack and
+  registered it through the shared pinned declarative harness.
+- It extracts only labeled invoice number, beneficiary, currency, canonical
+  invoice total, and ports; cross-document comparisons remain deferred.
+
 ## M4 candidate foundation checkpoint
 
 - Worktree and branch: `codex/m4-candidate-foundation`, based on the committed

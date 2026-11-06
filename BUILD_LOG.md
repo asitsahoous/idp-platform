@@ -260,3 +260,9 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Candidate eligibility is evaluated from stored append-only evidence: only GOLD correction/adjudication events with explicit candidate-generation permission, matching element kind, and valid training consent qualify. Type×element candidates are bound to the evidence package's persisted document type; platform-element candidates require platform consent and cannot name a document type.
 - Added tenant-scoped draft create/list APIs. No API can modify active skills, cells, prompts, routes, models, or runtime decisions. Evaluation, approval, release, and rollback remain later governed milestones.
 - Validation: compile, whitespace diff check, and 22 strict real-PostgreSQL acceptance tests passed, including repository and HTTP tests for source-type binding, cross-type denial, replay, append-only storage, and tenant isolation.
+
+## 2026-11-05 — M3 Commercial Invoice lane
+
+- Added a versioned Trade Finance Commercial Invoice v1 pack using the shared deterministic declarative harness. The fixture extracts labeled invoice number, beneficiary, currency, canonical decimal total, and UN/LOCODE port fields with region evidence.
+- The pack has no invoice-specific runtime code and does not execute cross-document amount or port decisions; those remain the later Letter-of-Credit packet comparison module.
+- Validation: focused fixture test and 23 strict real-PostgreSQL acceptance tests passed, including worker/checkpoint execution of the registered invoice fixture.
