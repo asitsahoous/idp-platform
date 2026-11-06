@@ -208,6 +208,7 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                 "008_document_stage_records.sql", "009_learning_candidates.sql",
                 "010_packet_comparison_findings.sql",
                 "011_evaluation_runs.sql",
+                "012_field_review.sql",
             ])
             # Inspect stored state before calling a repository method that could
             # refresh completeness: the migration itself must invalidate it.
@@ -540,5 +541,38 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                     self.assertEqual(client.post("/v1/learning-candidates", json={**body, "document_type_id": "certificate_of_insurance"}, headers={**candidate_headers, "Idempotency-Key": uuid4().hex}).status_code, 422)
                     self.assertEqual(len(client.get("/v1/learning-candidates", headers=headers).json()), 1)
                     self.assertEqual(client.get("/v1/learning-candidates", headers=self._api_headers(tenant="other-tenant")).json(), [])
+            finally:
+                get_settings.cache_clear()
+
+    def test_http_field_review_uses_signed_identity_and_never_mutates_runtime(self):
+        artifact = ArtifactRef(f"field-review/{uuid4().hex}", "a" * 64, "application/pdf", 10)
+        run_id = self._run("bill_of_lading", artifact)
+        occurrence = {
+            "document_id": "field-review-doc", "field_id": "carrier", "element_type": "Text",
+            "original_value": "Original Carrier",
+            "evidence_regions": [{"page": 1, "bbox": [1, 2, 3, 4], "quote": "Original Carrier"}],
+            "provenance": {"parser_artifact_sha256": "a" * 64},
+        }
+        with patch.dict(os.environ, self._api_environment()):
+            get_settings.cache_clear()
+            try:
+                with TestClient(app) as client:
+                    headers = self._api_headers()
+                    url = f"/v1/packages/{run_id}/field-occurrences"
+                    created = client.post(url, json=occurrence, headers=headers)
+                    self.assertEqual(created.status_code, 202, created.text)
+                    occurrence_id = created.json()["occurrence_id"]
+                    self.assertEqual(client.post(url, json=occurrence, headers=headers).status_code, 200)
+                    decision = {
+                        "action": "CORRECT", "corrected_value": "Corrected Carrier", "reason_code": "OCR",
+                        "decided_at": datetime.now(UTC).isoformat(),
+                    }
+                    made = client.post(f"/v1/field-occurrences/{occurrence_id}/decisions", json=decision, headers=headers)
+                    self.assertEqual(made.status_code, 202, made.text)
+                    decision_id = made.json()["field_decision_id"]
+                    adjudication = {"status": "GOLD", "rationale_code": "second_review", "adjudicated_at": datetime.now(UTC).isoformat()}
+                    self.assertEqual(client.post(f"/v1/field-decisions/{decision_id}/adjudications", json=adjudication, headers=headers).status_code, 202)
+                    self.assertEqual(client.get(f"/review/packages/{run_id}", headers=headers).status_code, 200)
+                    self.assertEqual(client.post(f"/v1/field-decisions/{decision_id}/adjudications", json=adjudication, headers=self._api_headers(roles=("reviewer",))).status_code, 403)
             finally:
                 get_settings.cache_clear()

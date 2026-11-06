@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import logging
 from contextlib import asynccontextmanager
@@ -13,7 +14,7 @@ from typing import Annotated, Any
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
 from idp_platform.auth import Principal, principal_from_request, require_role
@@ -31,6 +32,10 @@ from idp_platform.contracts.learning import (
     LearningEvidenceSubmission,
 )
 from idp_platform.contracts.review import ReviewAction, ReviewDecisionSubmission
+from idp_platform.contracts.field_review import (
+    FieldAdjudicationStatus, FieldAdjudicationSubmission, FieldOccurrenceSubmission,
+    FieldReviewAction, FieldReviewSubmission,
+)
 from idp_platform.domains.registry import (
     UnknownElementSnapshot,
     UnknownTypeSnapshot,
@@ -53,6 +58,7 @@ from idp_platform.storage.execution_repository import (
 )
 
 from idp_platform.storage.packet_repository import PacketRepository
+from idp_platform.storage.field_review_repository import FieldReviewRepository
 
 logger = logging.getLogger("idp_platform.api")
 
@@ -113,6 +119,37 @@ class ReviewDecisionInput(BaseModel):
     rationale_code: str | None = Field(default=None, max_length=200)
 
 
+class FieldOccurrenceInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    document_id: str = Field(min_length=1, max_length=200)
+    field_id: str = Field(min_length=1, max_length=200)
+    element_type: str = Field(min_length=1, max_length=100)
+    original_value: Any = None
+    evidence_regions: list[dict[str, Any]] = Field(min_length=1)
+    provenance: dict[str, Any] = Field(min_length=1)
+
+
+class FieldDecisionInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    action: FieldReviewAction
+    corrected_value: Any | None = None
+    reason_code: str = Field(min_length=1, max_length=200)
+    decided_at: datetime
+
+    @model_validator(mode="after")
+    def correction_needs_value(self) -> "FieldDecisionInput":
+        if (self.action is FieldReviewAction.CORRECT) != (self.corrected_value is not None):
+            raise ValueError("Only CORRECT decisions require corrected_value")
+        return self
+
+
+class FieldAdjudicationInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    status: FieldAdjudicationStatus
+    rationale_code: str = Field(min_length=1, max_length=200)
+    adjudicated_at: datetime
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
@@ -122,6 +159,7 @@ async def lifespan(app: FastAPI):
     app.state.pool = pool
     app.state.repository = ExecutionRepository(pool)
     app.state.packet_repository = PacketRepository(pool)
+    app.state.field_reviews = FieldReviewRepository(pool)
     app.state.artifacts = LocalFilesystemArtifactStore(settings.artifact_root)
     try:
         yield
@@ -143,7 +181,7 @@ async def request_correlation(request: Request, call_next):
     supplied = request.headers.get("X-Request-ID", "").strip()
     request_id = supplied if 1 <= len(supplied) <= 128 else str(uuid4())
     request.state.request_id = request_id
-    if request.url.path.startswith("/v1/"):
+    if request.url.path.startswith(("/v1/", "/review/")):
         try:
             request.state.principal = principal_from_request(request)
         except HTTPException as exc:
@@ -470,6 +508,87 @@ def submit_review_decision(
             "created": result.created,
             "resume": "queued",
         },
+    )
+
+
+def _field_request_digest(payload: dict[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()
+
+
+@app.post("/v1/packages/{run_id}/field-occurrences", status_code=202)
+def register_field_occurrence(
+    request: Request, run_id: UUID, occurrence: FieldOccurrenceInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> JSONResponse:
+    """Register immutable, parser-grounded field evidence before review."""
+    principal = _require(request, "reviewer", "admin")
+    result = request.app.state.field_reviews.register_occurrence(FieldOccurrenceSubmission(
+        tenant_id=principal.tenant_id, run_id=run_id, idempotency_key=idempotency_key,
+        request_digest=_field_request_digest(occurrence.model_dump(mode="json")),
+        **occurrence.model_dump(),
+    ))
+    return JSONResponse(status_code=202 if result.created else 200, content={
+        "occurrence_id": str(result.record_id), "created": result.created,
+    })
+
+
+@app.get("/v1/packages/{run_id}/field-occurrences")
+def list_field_occurrences(request: Request, run_id: UUID) -> list[dict[str, Any]]:
+    _require(request, "reviewer", "admin")
+    return request.app.state.field_reviews.list_occurrences(_tenant(request), run_id)
+
+
+@app.post("/v1/field-occurrences/{occurrence_id}/decisions", status_code=202)
+def record_field_decision(
+    request: Request, occurrence_id: UUID, decision: FieldDecisionInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> JSONResponse:
+    principal = _require(request, "reviewer", "admin")
+    result = request.app.state.field_reviews.record_decision(FieldReviewSubmission(
+        tenant_id=principal.tenant_id, occurrence_id=occurrence_id, idempotency_key=idempotency_key,
+        request_digest=_field_request_digest(decision.model_dump(mode="json")), action=decision.action,
+        corrected_value=decision.corrected_value, reason_code=decision.reason_code,
+        reviewer_id=principal.subject, decided_at=decision.decided_at,
+    ))
+    return JSONResponse(status_code=202 if result.created else 200, content={
+        "field_decision_id": str(result.record_id), "created": result.created,
+        "runtime_mutation": "none",
+    })
+
+
+@app.post("/v1/field-decisions/{field_decision_id}/adjudications", status_code=202)
+def adjudicate_field_decision(
+    request: Request, field_decision_id: UUID, adjudication: FieldAdjudicationInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> JSONResponse:
+    principal = _require(request, "admin")
+    result = request.app.state.field_reviews.adjudicate(FieldAdjudicationSubmission(
+        tenant_id=principal.tenant_id, field_decision_id=field_decision_id, idempotency_key=idempotency_key,
+        request_digest=_field_request_digest(adjudication.model_dump(mode="json")), status=adjudication.status,
+        adjudicator_id=principal.subject, rationale_code=adjudication.rationale_code,
+        adjudicated_at=adjudication.adjudicated_at,
+    ))
+    return JSONResponse(status_code=202 if result.created else 200, content={
+        "adjudication_id": str(result.record_id), "created": result.created,
+        "runtime_mutation": "none",
+    })
+
+
+@app.get("/review/packages/{run_id}", response_class=HTMLResponse)
+def field_review_surface(request: Request, run_id: UUID) -> HTMLResponse:
+    """Small local server-rendered inspection surface; mutations remain API-only."""
+    principal = _require(request, "reviewer", "admin")
+    rows = request.app.state.field_reviews.list_occurrences(principal.tenant_id, run_id)
+    items = "".join(
+        "<li><strong>{}</strong> ({}) — original: <code>{}</code>; decisions: {}</li>".format(
+            html.escape(row["field_id"]), html.escape(row["element_type"]),
+            html.escape(json.dumps(row["original_value"])), html.escape(json.dumps(row["decisions"])),
+        ) for row in rows
+    ) or "<li>No registered field occurrences.</li>"
+    return HTMLResponse(
+        f"<!doctype html><title>Field review</title><main><h1>Field review</h1>"
+        f"<p>Run {html.escape(str(run_id))}; reviewer {html.escape(principal.subject)}.</p>"
+        f"<p>Corrections are append-only and do not mutate runtime configuration.</p><ul>{items}</ul></main>"
     )
 
 

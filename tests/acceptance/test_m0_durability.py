@@ -30,6 +30,10 @@ from idp_platform.contracts.learning import (
 )
 from idp_platform.contracts.packet import PacketSubmission
 from idp_platform.contracts.review import ReviewAction, ReviewDecisionSubmission
+from idp_platform.contracts.field_review import (
+    FieldAdjudicationStatus, FieldAdjudicationSubmission, FieldOccurrenceSubmission,
+    FieldReviewAction, FieldReviewSubmission,
+)
 from idp_platform.domains.registry import (
     domain_pack_path,
     resolve_domain_binding,
@@ -46,6 +50,7 @@ from idp_platform.storage.database import apply_migrations, create_pool
 from idp_platform.storage.execution_repository import ExecutionRepository, PackageSubmission
 from idp_platform.storage.execution_repository import CandidateIneligible, IdempotencyConflict
 from idp_platform.storage.packet_repository import PacketRepository
+from idp_platform.storage.field_review_repository import FieldReviewRepository
 
 
 def _database_name(url: str) -> str:
@@ -112,6 +117,7 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         apply_migrations(cls.database_url)
         cls.pool = create_pool(cls.database_url)
         cls.repository = ExecutionRepository(cls.pool)
+        cls.field_reviews = FieldReviewRepository(cls.pool)
         cls.artifact_directory = TemporaryDirectory(prefix="idp-m0-acceptance-")
         cls.settings = Settings(
             database_url=cls.database_url,
@@ -441,6 +447,38 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         with self.pool.connection() as connection:
             with self.assertRaisesRegex(Exception, "append-only"):
                 connection.execute("UPDATE learning_candidate_snapshots SET status='DRAFT' WHERE candidate_id=%s", (created.candidate_id,))
+
+    def test_field_review_is_evidence_addressed_append_only_and_non_serving(self) -> None:
+        run_id = self.repository.submit_package(self._submission()).run_id
+        occurrence = FieldOccurrenceSubmission(
+            tenant_id="acceptance-tenant", run_id=run_id, idempotency_key="field-occurrence",
+            request_digest="field-occurrence-v1", document_id="source-doc", field_id="carrier",
+            element_type="Text", original_value="Original Carrier",
+            evidence_regions=[{"page": 1, "bbox": [1, 2, 3, 4], "quote": "Original Carrier"}],
+            provenance={"parser_artifact_sha256": "a" * 64},
+        )
+        registered = self.field_reviews.register_occurrence(occurrence)
+        self.assertTrue(registered.created)
+        self.assertFalse(self.field_reviews.register_occurrence(occurrence).created)
+        decision = FieldReviewSubmission(
+            tenant_id="acceptance-tenant", occurrence_id=registered.record_id, idempotency_key="field-decision",
+            request_digest="field-decision-v1", action=FieldReviewAction.CORRECT,
+            corrected_value="Corrected Carrier", reason_code="OCR", reviewer_id="signed-reviewer",
+            decided_at=datetime.now(UTC),
+        )
+        decided = self.field_reviews.record_decision(decision)
+        self.assertTrue(decided.created)
+        adjudicated = self.field_reviews.adjudicate(FieldAdjudicationSubmission(
+            tenant_id="acceptance-tenant", field_decision_id=decided.record_id, idempotency_key="field-adjudication",
+            request_digest="field-adjudication-v1", status=FieldAdjudicationStatus.GOLD,
+            adjudicator_id="signed-admin", rationale_code="second_review", adjudicated_at=datetime.now(UTC),
+        ))
+        self.assertTrue(adjudicated.created)
+        self.assertEqual(self.repository.get_package_by_id(run_id)["execution_context"], {"test_run": self.repository.get_package_by_id(run_id)["execution_context"]["test_run"]})
+        self.assertEqual(len(self.field_reviews.list_occurrences("acceptance-tenant", run_id)), 1)
+        self.assertEqual(self.field_reviews.list_occurrences("other-tenant", run_id), [])
+        with self.pool.connection() as connection, self.assertRaisesRegex(Exception, "append-only"):
+            connection.execute("UPDATE field_review_decisions SET reason_code='tampered' WHERE field_decision_id=%s", (decided.record_id,))
 
     def test_a_fresh_worker_recovers_after_process_death_post_checkpoint(self) -> None:
         run_id = self.repository.submit_package(

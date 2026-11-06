@@ -128,3 +128,13 @@ element-cell pin mismatches.
   Request bodies cannot select another reviewer or grant consent or permission.
 - This checkpoint does not include the field-occurrence review surface,
   label/dataset registries, or M5 promotion controls.
+
+## M4 field review checkpoint
+
+- Migration 012 creates immutable field-occurrence, field-review-decision,
+  and field-adjudication ledgers. Each correction retains original value and
+  parser-grounded regions.
+- The local authenticated `/review/packages/{run_id}` surface renders stored
+  occurrences and decisions. Reviewers can correct; only admins adjudicate.
+- Decisions and adjudications are non-serving: no runtime configuration can be
+  changed through these endpoints. Label and dataset registries remain next.
