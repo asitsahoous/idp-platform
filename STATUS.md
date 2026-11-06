@@ -45,7 +45,7 @@ Before treating local recovery as operationally proven, perform a user-approved 
 - Not verified: browser rendering of the new PDF path (Phase E headless Edge covers JS parse only).
 
 ## Phase D checkpoint (Trade Finance samples)
-- The supplied archive has NO trade-finance document samples (strategy/UI material); real-document accuracy is unmeasured. See docs/trade-finance-sample-report.md (no content).
+- The Drive zip is strategy/UI material (436 files: mostly PNG/MD/CSV/DOCX); not trade-finance document samples. Content-free run: `docs/trade-finance-sample-report.json` and `docs/trade-finance-sample-report.md` (2026-11-06). Bounded Docling (`--max-parses 2`): 212 rejected at intake (415), 221 image/PDF not parsed after budget, 3 worker attempts failed closed (Docling unavailable), 0 auto-accepted, 1 canonical-parse JSON fixture only. Real-document accuracy still unmeasured until lane-aligned PDF/images or parse artifacts exist locally (not in git).
 - New: scripts/run_sample_pack.py; intake now refuses unsupported/mislabelled sources (415); documentary_credit registered as a classifier-only type (extraction_supported=false, not submittable); stage response carries extraction_supported.
 - Learning loop end to end on synthetic fixtures: tests/acceptance/test_m5_learning_loop.py.
 - Docling could not be run on this machine (fails safe / appears to need model downloads); image/PDF parse unverified.

@@ -1,77 +1,26 @@
-# Trade Finance sample run report (no document content)
+# Trade Finance sample pack run (Drive zip, content-free)
 
-Input: the "IDP 2027 Strategy" archive supplied for Phase D, unpacked to a scratch directory outside the repo
-(nothing from it is committed). Runner: `scripts/run_sample_pack.py` (local only, in-process API with the test
-identity, no hosted model, no network). Per-file names are deliberately not recorded; hashes are 12-hex prefixes.
+**Source:** local zip on the machine (not in this repository).  
+**Run:** `scripts/run_sample_pack.py` with `--max-parses 2` (bounded Docling attempts on images/PDFs).  
+**Artifacts:** aggregate metrics only — see `trade-finance-sample-report.json` (hashes are truncated to 12 hex chars; no file names or content).
 
-## Headline finding: the archive contains no trade-finance document samples
-It is strategy, product, GTM and UI-design material. There is no letter of credit, bill of lading, invoice,
-packing list, certificate or policy as a scan or PDF, so **no real-sample extraction result exists to report**.
-Real-sample results below are about intake gating and fail-closed behaviour only. Real-document accuracy remains
-unmeasured and needs actual presentation sets.
+## Summary (436 files in archive)
 
-## Inventory (436 files)
-| Kind | Count | Notes |
-|---|---|---|
-| PNG | 223 | PRD/playground screen mock-ups (UI screens, not documents) |
-| Markdown | 72 | |
-| CSV | 63 | acceptance maps |
-| SVG | 30 | figures |
-| DOCX | 28 | strategy/spec documents, incl. one Trade Finance Packet concept note |
-| HTML | 7 | |
-| JSON | 4 | one Bill of Lading "build contract" set (schema, routing policy, expected extraction, parse artifact) |
-| MP4 | 3 | |
-| XLSX / PPTX / ZIP / no extension | 2 / 2 / 1 / 1 | |
+| Count | Meaning |
+| --- | --- |
+| 212 | Rejected at intake (`415` Unsupported Media Type) — not accepted document sources (e.g. `.docx`, `.md`, `.csv`, video, etc.). |
+| 221 | PNG/TIFF/PDF paths: parse **not attempted** after the bounded parse budget (`--max-parses 2`); **never auto-accepted**. |
+| 3 | Submitted to worker (2 PNG + 1 bounded PDF attempt): Docling raised **unsupported input** (`Docling parser failed safely`); **auto_accepted: 0**. |
+| 1 | Valid canonical parse JSON (fixture-shaped): classified in pipeline; not used as accuracy evidence for real documents. |
 
-## Lane mapping
-The platform has five Trade Finance extraction lanes: `bill_of_lading`, `commercial_invoice`, `packing_list`,
-`insurance_document`, `certificate_of_origin`. The concept note names six core presentation documents: those five
-plus the credit itself.
+**Conclusion:** this archive is strategy/UI material (screens, docs, spreadsheets), not a pack of trade-finance **document** samples. There is **no** reliable end-to-end accuracy or calibration metric from these files until you provide PDFs/images/parse artifacts aligned to the five TF lanes (or expand intake for Office formats under explicit governance).
 
-| Source material | Lane |
-|---|---|
-| Bill of Lading build-contract parse artifact (1 file) | `bill_of_lading` |
-| Bill of Lading schema / routing policy / expected extraction (3 files) | `bill_of_lading` (contract material, not a source document) |
-| Trade Finance concept note | defines the six core types; no lane input |
-| 223 PNGs | none: UI screens |
-| everything else | none: not a document source |
+## Reproducibility
 
-The credit has no extraction lane. It is now a registered classifier type (`documentary_credit`, marker rules only):
-it can be recognised and routed, but `extraction_supported` is false, it cannot be submitted as a package type
-(404), and nothing can be extracted or accepted from it. Other types the concept note lists (air waybill, bill of
-exchange, inspection/beneficiary/weight certificates, shipping guarantee, sector documents) are deliberately not
-registered: the note puts them after the six core documents.
+Recreate the JSON locally (do not commit private maps with paths if you publish the repo):
 
-## Pipeline results
-| Group | Files | Result |
-|---|---|---|
-| Non-document files (docx, csv, md, svg, html, xlsx, pptx, zip, json contracts, no-extension) | 209 | Refused at intake, HTTP 415 |
-| Videos over the upload limit | 3 | Refused at intake, HTTP 413 |
-| Bill of Lading parse artifact | 1 | Valid canonical parse; local classifier: `bill_of_lading`, KNOWN (5 markers). Submitted as `bill_of_lading`: run FAILED with `UnsupportedInput`, never accepted |
-| PNG screens, bounded parse attempts | 2 | Submitted under an operator-declared type (`commercial_invoice`): runs FAILED `UnsupportedInput`, never accepted |
-| PNG screens, not attempted | 221 | Not parsed (bounded run); unclassified, never auto-accepted |
+```bash
+uv run python scripts/run_sample_pack.py --samples <unpacked_zip_root> --database-url postgresql://.../idp_sample_* --report docs/trade-finance-sample-report.json
+```
 
-AUTO_ACCEPTED count across all samples: **0**.
-
-### Why the Bill of Lading parse artifact fails
-The pipeline only trusts a saved parse artifact whose digest equals the pinned fixture for that type. This archive's
-Bill of Lading files differ byte-for-byte from the repo's pinned fixtures (all three compared files have different
-digests), so the worker treats it as an ordinary source and routes it to the Docling sandbox, which rejects a JSON
-source. That is the intended fail-closed outcome. The archive's contract was not substituted for the repo's
-fixtures (golden fixtures are never edited). Whether the two versions are meant to converge is an open question.
-
-### Docling in this environment
-Both bounded image parse attempts ended with the sandbox's generic "failed safely". A direct run of the worker
-hung for more than two minutes with no output, consistent with it trying to fetch model weights. I stopped it and
-made no attempt to allow network access. Image/PDF parsing is therefore **unverified on this machine**; the cause
-was not diagnosed.
-
-## Learning loop
-Exercised separately and only on synthetic in-repo fixtures:
-`tests/acceptance/test_m5_learning_loop.py` (reviewer correction, pattern memory, draft candidate, held-out gate,
-separate-admin approval, shadow, canary, with no-automatic-promotion and no-mutation-surface assertions).
-No real-sample data entered the loop.
-
-## Side effect worth knowing
-Running the archive exposed that intake accepted arbitrary files labelled as octet-stream (209 of them queued).
-Intake now refuses unsupported or mislabelled sources with 415 before queueing anything.
+Use a disposable `idp_sample_*` database; apply migrations via the script.
