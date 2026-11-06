@@ -24,6 +24,14 @@ class Settings(BaseSettings):
     ollama_model: str = "qwen3.5:4b-mlx"
     log_level: str = "INFO"
     max_upload_bytes: int = 50 * 1024 * 1024
+    oidc_issuer: str = "https://local-idp.test"
+    oidc_audience: str = "idp-platform"
+    # A production verifier must be configured with exactly one asymmetric
+    # trust source. The symmetric option is deliberately test-only.
+    oidc_jwks_url: str | None = None
+    oidc_public_key_pem: str | None = None
+    oidc_test_mode: bool = False
+    oidc_hs256_test_key: str | None = None
 
 
 @lru_cache

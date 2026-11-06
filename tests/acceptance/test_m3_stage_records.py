@@ -21,6 +21,7 @@ from psycopg.conninfo import make_conninfo
 from fastapi.testclient import TestClient
 
 from idp_platform.api.app import app
+from idp_platform.auth import mint_local_test_token
 from idp_platform.config import get_settings
 from idp_platform.contracts.base import ArtifactRef
 from idp_platform.contracts.packet import DocumentStage, DocumentStageSubmission, PacketSubmission, StageDisposition
@@ -31,6 +32,8 @@ from idp_platform.storage.packet_repository import PacketRepository
 
 
 class M3StageRecordsAcceptanceTests(unittest.TestCase):
+    oidc_key = "acceptance-test-key-which-is-at-least-32-bytes"
+
     @classmethod
     def setUpClass(cls):
         cls.database_url = os.environ.get("IDP_ACCEPTANCE_DATABASE_URL", "")
@@ -50,6 +53,21 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
         return self.packets.submit_packet(PacketSubmission(
             "stage-tenant", uuid4().hex, uuid4().hex, "trade_finance", "letter_of_credit", "v1", self.digest,
         )).packet_id
+
+    def _api_environment(self) -> dict[str, str]:
+        return {
+            "IDP_DATABASE_URL": self.database_url, "IDP_ENV": "test",
+            "IDP_OIDC_TEST_MODE": "true", "IDP_OIDC_HS256_TEST_KEY": self.oidc_key,
+        }
+
+    def _api_headers(self, *, tenant: str = "stage-tenant", x_tenant: str | None = None,
+                     roles: tuple[str, ...] = ("reviewer", "admin")) -> dict[str, str]:
+        token = mint_local_test_token(
+            key=self.oidc_key, issuer="https://local-idp.test", audience="idp-platform",
+            subject=f"{tenant}-reviewer", tenant_id=tenant, roles=roles,
+            consent=("TENANT_TRAINING_ALLOWED",), permissions=("candidate_generation",),
+        )
+        return {"Authorization": f"Bearer {token}", "X-Tenant-ID": x_tenant or tenant, "Idempotency-Key": uuid4().hex}
 
     def _document(self, packet_id, *, pages=(2, 5)):
         content = uuid4().bytes
@@ -410,8 +428,8 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
         url = f"/v1/packets/{packet_id}/documents"
         body = {"source_artifact": asdict(ArtifactRef(f"page-bounds/{uuid4().hex}", "f" * 64, "application/pdf", 20)),
                 "original_pages": [1, 2_147_483_647], "provenance": {"source": "page-bounds-test"}}
-        headers = {"X-Tenant-ID": "stage-tenant", "Idempotency-Key": uuid4().hex}
-        with patch.dict(os.environ, {"IDP_DATABASE_URL": self.database_url}):
+        headers = self._api_headers()
+        with patch.dict(os.environ, self._api_environment()):
             get_settings.cache_clear()
             try:
                 with TestClient(app) as client:
@@ -441,11 +459,11 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
             self._document(packet_id, pages=(2_147_483_648,))
 
     def test_http_packet_stage_flow_validation_replay_conflict_and_tenant_isolation(self):
-        with patch.dict(os.environ, {"IDP_DATABASE_URL": self.database_url}):
+        with patch.dict(os.environ, self._api_environment()):
             get_settings.cache_clear()
             try:
                 with TestClient(app) as client:
-                    headers = {"X-Tenant-ID": "stage-tenant", "Idempotency-Key": uuid4().hex}
+                    headers = self._api_headers()
                     body = {"sector_id": "trade_finance", "packet_type_id": "letter_of_credit", "packet_version": "v1"}
                     response = client.post("/v1/packets", json=body, headers=headers)
                     self.assertEqual(response.status_code, 202, response.text)
@@ -481,8 +499,10 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                     self.assertEqual(len(packet["completeness"]["missing_document_types"]), 4)
                     self.assertEqual(len(client.get(stage_url, headers=headers).json()), 2)
                     self.assertGreater(len(client.get(f"/v1/packets/{packet_id}/events", headers=headers).json()), 3)
-                    self.assertEqual(client.get(stage_url, headers={"X-Tenant-ID": "other-tenant"}).status_code, 404)
-                    self.assertEqual(client.get(f"/v1/packets/{packet_id}", headers={"X-Tenant-ID": "other-tenant"}).status_code, 404)
+                    # A forged tenant header cannot alter the signed principal's scope.
+                    self.assertEqual(client.get(stage_url, headers=self._api_headers(x_tenant="other-tenant")).status_code, 200)
+                    self.assertEqual(client.get(f"/v1/packets/{packet_id}", headers=self._api_headers(x_tenant="other-tenant")).status_code, 200)
+                    self.assertEqual(client.get(stage_url, headers=self._api_headers(tenant="other-tenant")).status_code, 404)
             finally:
                 get_settings.cache_clear()
 
@@ -498,23 +518,27 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
             "consent_state": "TENANT_TRAINING_ALLOWED",
             "permission_scope": {"candidate_generation": True}, "provenance": {"source": "acceptance"},
         }
-        with patch.dict(os.environ, {"IDP_DATABASE_URL": self.database_url}):
+        with patch.dict(os.environ, self._api_environment()):
             get_settings.cache_clear()
             try:
                 with TestClient(app) as client:
-                    headers = {"X-Tenant-ID": "stage-tenant", "Idempotency-Key": uuid4().hex}
+                    headers = self._api_headers()
+                    self.assertEqual(client.get("/v1/learning-candidates").status_code, 401)
+                    self.assertEqual(client.get(
+                        "/v1/learning-candidates", headers=self._api_headers(roles=("viewer",)),
+                    ).status_code, 403)
                     captured = client.post(f"/v1/packages/{run_id}/learning-evidence", json=evidence, headers=headers)
                     self.assertEqual(captured.status_code, 202, captured.text)
                     body = {"evidence_id": captured.json()["evidence_id"], "candidate_kind": "TYPE_ELEMENT_CELL",
                             "element_kind": "Text", "document_type_id": "bill_of_lading",
                             "proposal": {"change": "guidance"}, "provenance": {"source": "acceptance"}}
-                    candidate_headers = {"X-Tenant-ID": "stage-tenant", "Idempotency-Key": uuid4().hex}
+                    candidate_headers = self._api_headers()
                     created = client.post("/v1/learning-candidates", json=body, headers=candidate_headers)
                     self.assertEqual(created.status_code, 202, created.text)
                     self.assertEqual(created.json()["status"], "DRAFT")
                     self.assertEqual(client.post("/v1/learning-candidates", json=body, headers=candidate_headers).status_code, 200)
                     self.assertEqual(client.post("/v1/learning-candidates", json={**body, "document_type_id": "certificate_of_insurance"}, headers={**candidate_headers, "Idempotency-Key": uuid4().hex}).status_code, 422)
                     self.assertEqual(len(client.get("/v1/learning-candidates", headers=headers).json()), 1)
-                    self.assertEqual(client.get("/v1/learning-candidates", headers={**headers, "X-Tenant-ID": "other-tenant"}).json(), [])
+                    self.assertEqual(client.get("/v1/learning-candidates", headers=self._api_headers(tenant="other-tenant")).json(), [])
             finally:
                 get_settings.cache_clear()

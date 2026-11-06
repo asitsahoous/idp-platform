@@ -16,6 +16,7 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadF
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
+from idp_platform.auth import Principal, principal_from_request, require_role
 from idp_platform.config import get_settings
 from idp_platform.contracts.base import ArtifactRef, ExecutionContext
 from idp_platform.contracts.packet import (DocumentStage, DocumentStageSubmission, PacketSubmission, StageDisposition)
@@ -73,11 +74,8 @@ class LearningEvidenceInput(BaseModel):
     source_page: int | None = Field(default=None, ge=1)
     evidence_regions: list[dict[str, Any]] = Field(default_factory=list)
     crop_artifact: dict[str, Any] | None = None
-    reviewer_id: str = Field(min_length=1, max_length=200)
     reviewed_at: datetime
     adjudication_status: AdjudicationStatus = AdjudicationStatus.PENDING
-    consent_state: ConsentState
-    permission_scope: dict[str, Any]
     provenance: dict[str, Any]
 
     @model_validator(mode="after")
@@ -111,7 +109,6 @@ class ReviewDecisionInput(BaseModel):
 
     decision_id: UUID
     action: ReviewAction
-    reviewer_id: str = Field(min_length=1, max_length=200)
     decided_at: datetime
     rationale_code: str | None = Field(default=None, max_length=200)
 
@@ -142,20 +139,44 @@ app = FastAPI(
 
 @app.middleware("http")
 async def request_correlation(request: Request, call_next):
-    """Attach a bounded correlation ID without trusting arbitrary headers."""
+    """Authenticate API callers and attach a bounded correlation ID."""
     supplied = request.headers.get("X-Request-ID", "").strip()
     request_id = supplied if 1 <= len(supplied) <= 128 else str(uuid4())
     request.state.request_id = request_id
+    if request.url.path.startswith("/v1/"):
+        try:
+            request.state.principal = principal_from_request(request)
+        except HTTPException as exc:
+            return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
     return response
 
 
-def _tenant(tenant_id: str) -> str:
-    value = tenant_id.strip()
-    if not value or len(value) > 120:
-        raise HTTPException(400, "X-Tenant-ID must contain 1–120 characters")
-    return value
+def _principal(request: Request) -> Principal:
+    principal = getattr(request.state, "principal", None)
+    if not isinstance(principal, Principal):
+        raise HTTPException(401, "Bearer authentication is required")
+    return principal
+
+
+def _tenant(request: Request) -> str:
+    """Return the tenant asserted by a validated OIDC principal only."""
+    return _principal(request).tenant_id
+
+
+def _require(request: Request, *roles: str) -> Principal:
+    principal = _principal(request)
+    require_role(principal, *roles)
+    return principal
+
+
+def _learning_authorization(principal: Principal) -> tuple[ConsentState, dict[str, bool]]:
+    """Project consent and permissions from signed claims, never the request body."""
+    recognized = [state for state in ConsentState if state.value in principal.consent]
+    if len(recognized) != 1:
+        raise HTTPException(403, "Principal must assert exactly one valid consent state")
+    return recognized[0], {"candidate_generation": "candidate_generation" in principal.permissions}
 
 
 @app.get("/healthz")
@@ -187,12 +208,11 @@ def submit_package(
     request: Request,
     file: Annotated[UploadFile, File(...)],
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
     sector_id: Annotated[str, Form()] = "trade_finance",
     document_type_id: Annotated[str, Form()] = "bill_of_lading",
     type_version: Annotated[str, Form()] = "v1",
 ) -> JSONResponse:
-    tenant = _tenant(tenant_id)
+    tenant = _tenant(request)
     if not idempotency_key.strip() or len(idempotency_key) > 200:
         raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
     settings = request.app.state.settings
@@ -281,9 +301,8 @@ def submit_package(
 def get_package(
     request: Request,
     run_id: UUID,
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> dict:
-    row = request.app.state.repository.get_package(_tenant(tenant_id), run_id)
+    row = request.app.state.repository.get_package(_tenant(request), run_id)
     if row is None:
         raise HTTPException(404, "Package not found")
     return {key: (str(value) if isinstance(value, UUID) else value) for key, value in row.items()}
@@ -293,9 +312,8 @@ def get_package(
 def get_events(
     request: Request,
     run_id: UUID,
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> list[dict]:
-    rows = request.app.state.repository.list_events(_tenant(tenant_id), run_id)
+    rows = request.app.state.repository.list_events(_tenant(request), run_id)
     if rows is None:
         raise HTTPException(404, "Package not found")
     return rows
@@ -307,14 +325,15 @@ def capture_learning_evidence(
     run_id: UUID,
     evidence: LearningEvidenceInput,
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> JSONResponse:
     """Store a correction, adjudication, or blind audit in its final raw format.
 
     This endpoint intentionally has no side effect on runtime prompts, rules,
     routing, candidate generation, or model training.
     """
-    tenant = _tenant(tenant_id)
+    principal = _require(request, "reviewer", "admin")
+    tenant = principal.tenant_id
+    consent_state, permission_scope = _learning_authorization(principal)
     if not idempotency_key.strip() or len(idempotency_key) > 200:
         raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
     payload = evidence.model_dump(mode="json")
@@ -342,11 +361,11 @@ def capture_learning_evidence(
                 source_page=evidence.source_page,
                 evidence_regions=evidence.evidence_regions,
                 crop_artifact=evidence.crop_artifact,
-                reviewer_id=evidence.reviewer_id,
+                reviewer_id=principal.subject,
                 reviewed_at=evidence.reviewed_at.isoformat(),
                 adjudication_status=evidence.adjudication_status,
-                consent_state=evidence.consent_state,
-                permission_scope=evidence.permission_scope,
+                consent_state=consent_state,
+                permission_scope=permission_scope,
                 provenance=evidence.provenance,
             )
         )
@@ -369,10 +388,9 @@ def create_learning_candidate(
     request: Request,
     candidate: LearningCandidateInput,
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> JSONResponse:
     """Create a governed draft; it cannot change a live skill, cell, or route."""
-    tenant = _tenant(tenant_id)
+    tenant = _require(request, "reviewer", "admin").tenant_id
     if not idempotency_key.strip() or len(idempotency_key) > 200:
         raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
     payload = candidate.model_dump(mode="json")
@@ -404,10 +422,10 @@ def create_learning_candidate(
 @app.get("/v1/learning-candidates")
 def list_learning_candidates(
     request: Request,
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> list[dict[str, Any]]:
     """Inspect tenant-scoped drafts; promotion and mutation endpoints do not exist."""
-    return request.app.state.repository.list_learning_candidates(_tenant(tenant_id))
+    _require(request, "reviewer", "admin")
+    return request.app.state.repository.list_learning_candidates(_tenant(request))
 
 
 @app.post("/v1/packages/{run_id}/review-decision", status_code=202)
@@ -415,14 +433,14 @@ def submit_review_decision(
     request: Request,
     run_id: UUID,
     decision: ReviewDecisionInput,
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> JSONResponse:
     """Persist a decision, then enqueue a same-thread graph resume.
 
     The decision endpoint never invokes LangGraph itself. That separation keeps
     the decision durable even if a worker is unavailable at submission time.
     """
-    tenant = _tenant(tenant_id)
+    principal = _require(request, "reviewer", "admin")
+    tenant = principal.tenant_id
     payload = decision.model_dump(mode="json")
     request_digest = hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -435,7 +453,7 @@ def submit_review_decision(
                 decision_id=decision.decision_id,
                 request_digest=request_digest,
                 action=decision.action,
-                reviewer_id=decision.reviewer_id,
+                reviewer_id=principal.subject,
                 decided_at=decision.decided_at.isoformat(),
                 rationale_code=decision.rationale_code,
             )
@@ -511,9 +529,8 @@ def _packet_exception(exc: Exception) -> HTTPException:
 def submit_packet(
     request: Request, packet: PacketInput,
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> JSONResponse:
-    tenant = _tenant(tenant_id)
+    tenant = _tenant(request)
     if not idempotency_key.strip() or len(idempotency_key) > 200:
         raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
     try:
@@ -540,9 +557,8 @@ def submit_packet(
 @app.get("/v1/packets/{packet_id}")
 def get_packet(
     request: Request, packet_id: UUID,
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> dict:
-    tenant = _tenant(tenant_id)
+    tenant = _tenant(request)
     repository = request.app.state.packet_repository
     packet = repository.get_packet(tenant, packet_id)
     if packet is None:
@@ -558,9 +574,8 @@ def get_packet(
 @app.get("/v1/packets/{packet_id}/events")
 def get_packet_events(
     request: Request, packet_id: UUID,
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> list[dict]:
-    events = request.app.state.packet_repository.list_packet_events(_tenant(tenant_id), packet_id)
+    events = request.app.state.packet_repository.list_packet_events(_tenant(request), packet_id)
     if events is None:
         raise HTTPException(404, "Packet not found")
     return events
@@ -569,10 +584,9 @@ def get_packet_events(
 @app.post("/v1/packets/{packet_id}/comparisons")
 def evaluate_packet_comparisons(
     request: Request, packet_id: UUID,
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> dict:
     """Run pinned deterministic comparisons only for an assembled packet."""
-    tenant = _tenant(tenant_id)
+    tenant = _tenant(request)
     repository = request.app.state.packet_repository
     packet = repository.get_packet(tenant, packet_id)
     if packet is None:
@@ -587,10 +601,9 @@ def evaluate_packet_comparisons(
 @app.get("/v1/packets/{packet_id}/findings")
 def get_packet_findings(
     request: Request, packet_id: UUID,
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> list[dict]:
     try:
-        return request.app.state.packet_repository.list_findings(_tenant(tenant_id), packet_id)
+        return request.app.state.packet_repository.list_findings(_tenant(request), packet_id)
     except PackageNotFound as exc:
         raise HTTPException(404, str(exc)) from exc
 
@@ -599,11 +612,10 @@ def get_packet_findings(
 def register_packet_document(
     request: Request, packet_id: UUID, document: PacketDocumentInput,
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> JSONResponse:
     try:
         result = request.app.state.packet_repository.register_document(
-            _tenant(tenant_id), packet_id, idempotency_key=idempotency_key,
+            _tenant(request), packet_id, idempotency_key=idempotency_key,
             source_artifact=ArtifactRef(**document.source_artifact.model_dump()),
             original_pages=tuple(document.original_pages), provenance=document.provenance,
         )
@@ -617,10 +629,9 @@ def register_packet_document(
 @app.get("/v1/packets/{packet_id}/documents")
 def get_packet_documents(
     request: Request, packet_id: UUID,
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> list[dict]:
     try:
-        return request.app.state.packet_repository.list_documents(_tenant(tenant_id), packet_id)
+        return request.app.state.packet_repository.list_documents(_tenant(request), packet_id)
     except PackageNotFound as exc:
         raise _packet_exception(exc) from exc
 
@@ -628,11 +639,10 @@ def get_packet_documents(
 @app.post("/v1/packets/{packet_id}/documents/{packet_document_id}/run")
 def link_packet_document_run(
     request: Request, packet_id: UUID, packet_document_id: UUID, document_run: DocumentRunInput,
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> dict:
     try:
         created = request.app.state.packet_repository.link_document_run(
-            _tenant(tenant_id), packet_id, packet_document_id, document_run.run_id,
+            _tenant(request), packet_id, packet_document_id, document_run.run_id,
         )
     except (PackageNotFound, ValueError) as exc:
         raise _packet_exception(exc) from exc
@@ -644,11 +654,10 @@ def record_packet_document_stage(
     request: Request, packet_id: UUID, packet_document_id: UUID, stage: DocumentStage,
     result: DocumentStageInput,
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> JSONResponse:
     try:
         recorded = request.app.state.packet_repository.record_document_stage(DocumentStageSubmission(
-            tenant_id=_tenant(tenant_id), packet_id=packet_id, packet_document_id=packet_document_id,
+            tenant_id=_tenant(request), packet_id=packet_id, packet_document_id=packet_document_id,
             idempotency_key=idempotency_key, stage=stage, disposition=result.disposition,
             provenance=result.provenance, reason_code=result.reason_code, document_type_id=result.document_type_id,
             candidate_document_types=tuple(result.candidate_document_types), resolved_pages=tuple(result.resolved_pages),
@@ -663,9 +672,8 @@ def record_packet_document_stage(
 @app.get("/v1/packets/{packet_id}/documents/{packet_document_id}/stages")
 def get_packet_document_stages(
     request: Request, packet_id: UUID, packet_document_id: UUID,
-    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
 ) -> list[dict]:
     try:
-        return request.app.state.packet_repository.list_document_stages(_tenant(tenant_id), packet_id, packet_document_id)
+        return request.app.state.packet_repository.list_document_stages(_tenant(request), packet_id, packet_document_id)
     except PackageNotFound as exc:
         raise _packet_exception(exc) from exc

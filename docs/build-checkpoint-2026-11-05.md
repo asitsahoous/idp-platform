@@ -115,3 +115,16 @@ element-cell pin mismatches.
   real-PostgreSQL acceptance tests pass. Coverage includes source-type binding,
   cross-type denial, idempotent replay, append-only storage, draft-only API
   response, and tenant-scoped candidate listing.
+
+## M4 OIDC authorization checkpoint
+
+- `codex/m4-oidc` replaces API tenant-header authority with a signed OIDC
+  bearer principal. `/v1/` fails closed on missing or invalid authentication;
+  tenant scope, reviewer identity, consent, and candidate permission come
+  only from verified claims.
+- Production configuration accepts a single RS256 public-key or JWKS trust
+  source. The deterministic HS256 issuer is explicit local/test-only.
+- Review, correction, and candidate operations require `reviewer` or `admin`.
+  Request bodies cannot select another reviewer or grant consent or permission.
+- This checkpoint does not include the field-occurrence review surface,
+  label/dataset registries, or M5 promotion controls.
