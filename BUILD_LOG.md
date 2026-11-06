@@ -350,3 +350,11 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Phase C: sandboxed PDF page render endpoint + multi-page PDF review pane, queue reason chips (single aggregate query).
 
 - Phase D: sample-pack runner + report, intake media gate, documentary_credit classifier type, learning-loop E2E test.
+
+## 2026-11-06 — Post-push verification (codex/m5-playground → origin)
+
+- Pushed tip `c492163` (`docs/trade-finance-sample-report.json|.md` + STATUS Phase D update). Branch tracks `origin/codex/m5-playground`.
+- **Tests (runtime):** `uv run python scripts/run_m0_acceptance.py` → **44** tests OK (~85s), fresh `idp_acceptance_*` DB. Focused + OIDC/Compose + backup: `uv run python -m unittest -q tests.test_auth … tests.test_local_backup` → **55** OK, **5** skipped (Windows symlink/permission skips only).
+- **Drive zip sample-pack:** extracted to `%TEMP%\idp_tf_unpack` (436 files). Content-free metrics in-repo; `0` auto-accepted; archive is strategy/UI material, not lane-aligned trade-finance documents. See `docs/trade-finance-sample-report.md`.
+- **Still on you:** open and merge PR `main` ← `codex/m5-playground` (no open PR detected from this environment without GitHub auth). Compare: https://github.com/asitsahoous/idp-platform/compare/main...codex/m5-playground
+- **Optional / not rerun here:** `scripts/ui_smoke.py` against live uvicorn (headless browser); remains a manual gate if you want end-to-end UI proof beyond acceptance tests.
