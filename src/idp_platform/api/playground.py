@@ -6,14 +6,23 @@ bearer token, so tenant and role come only from validated claims.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
+from pydantic import BaseModel, Field, model_validator
 
 from idp_platform.auth import Principal, require_role
+from idp_platform.contracts.field_review import (
+    EvidenceAnnotation, FieldOccurrenceSubmission, FieldReviewAction, FieldReviewSubmission,
+    ReasonCode, suggest_reason_code,
+)
+from idp_platform.storage.execution_repository import IdempotencyConflict, PackageNotFound
 
 _STATIC = Path(__file__).parent / "playground_static"
 _READ_ROLES = ("operator", "reviewer", "admin")
@@ -147,6 +156,123 @@ def list_evaluations(request: Request) -> list[dict]:
     """Evaluation records are platform-level, so only administrators may read them."""
     _principal(request, "admin")
     return _jsonable(request.app.state.playground.list_evaluations())
+
+
+_REVIEW_ROLES = ("reviewer", "admin")
+
+
+def _digest(payload: Any) -> str:
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()
+
+
+class AnnotationInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    page: int = Field(strict=True, ge=1)
+    page_width: int = Field(strict=True, ge=1)
+    page_height: int = Field(strict=True, ge=1)
+    bbox: list[float] = Field(min_length=4, max_length=4)
+    kind: Literal["ADD", "ADJUST"] = "ADD"
+    adjusts_region_index: int | None = Field(default=None, strict=True, ge=0)
+
+
+class PlaygroundReviewInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    action: FieldReviewAction
+    corrected_value: Any | None = None
+    reason_code: ReasonCode
+    # The reviewer must confirm the reason; only UNSURE may be submitted unconfirmed.
+    reason_confirmed: bool = False
+    reason_suggestion: ReasonCode | None = None
+    note: str | None = Field(default=None, max_length=1000)
+    annotation: AnnotationInput | None = None
+
+    @model_validator(mode="after")
+    def check_consistency(self) -> "PlaygroundReviewInput":
+        if (self.action is FieldReviewAction.CORRECT) != (self.corrected_value is not None):
+            raise ValueError("Only CORRECT decisions carry corrected_value, and CORRECT requires it")
+        if not self.reason_confirmed and self.reason_code is not ReasonCode.UNSURE:
+            raise ValueError("The reviewer must confirm the reason code or select UNSURE")
+        if self.annotation is not None and self.action is FieldReviewAction.ACCEPT:
+            raise ValueError("An accepted field cannot carry a new evidence annotation")
+        return self
+
+
+@router.get("/v1/playground/reason-suggestion")
+def reason_suggestion(
+    request: Request, action: FieldReviewAction, has_annotation: bool = False, value_changed: bool = False,
+) -> dict:
+    """Suggest a reason for the interaction; the reviewer must still confirm it."""
+    _principal(request, *_REVIEW_ROLES)
+    suggestion = suggest_reason_code(action, has_annotation=has_annotation, value_changed=value_changed)
+    return {"suggested": suggestion.value, "allowed": [code.value for code in ReasonCode], "requires_confirmation": True}
+
+
+@router.post("/v1/playground/runs/{run_id}/occurrences", status_code=202)
+def seed_occurrences(request: Request, run_id: UUID) -> JSONResponse:
+    """Register immutable, evidence-grounded occurrences from the run's verified manifest."""
+    principal = _principal(request, *_REVIEW_ROLES)
+    state = request.app.state
+    if state.playground.get_run(principal.tenant_id, run_id) is None:
+        raise HTTPException(404, "Package not found")
+    reference = state.playground.manifest_reference(run_id)
+    if reference is None:
+        raise HTTPException(409, "The run has no manifest to review yet")
+    try:
+        manifest = json.loads(state.artifacts.get_by_digest(reference["artifact_id"], reference["sha256"]))
+    except (OSError, ValueError) as exc:
+        raise HTTPException(409, "Manifest failed digest verification") from exc
+    kinds = {f["field_id"]: f["kind"] for f in (manifest.get("element_contract") or {}).get("fields", [])}
+    created, skipped = [], []
+    for field_id, result in sorted((manifest.get("extraction") or {}).items()):
+        evidence = result.get("evidence") or []
+        if not evidence:
+            skipped.append({"field_id": field_id, "reason": "no_evidence_regions"})
+            continue
+        payload = {"field_id": field_id, "value": result.get("normalized_value"), "evidence": evidence,
+                   "manifest_sha256": reference["sha256"]}
+        outcome = state.field_reviews.register_occurrence(FieldOccurrenceSubmission(
+            tenant_id=principal.tenant_id, run_id=run_id, idempotency_key=f"manifest:{run_id}:{field_id}",
+            request_digest=_digest(payload), document_id=str(run_id), field_id=field_id,
+            element_type=kinds.get(field_id, "Unknown"), original_value=result.get("normalized_value"),
+            evidence_regions=evidence,
+            provenance={"source": "run_manifest", "manifest_artifact_id": reference["artifact_id"],
+                        "manifest_sha256": reference["sha256"]},
+        ))
+        created.append({"field_id": field_id, "occurrence_id": str(outcome.record_id), "created": outcome.created})
+    return JSONResponse(status_code=202, content={"occurrences": created, "skipped": skipped})
+
+
+@router.post("/v1/playground/occurrences/{occurrence_id}/review", status_code=202)
+def review_occurrence(
+    request: Request, occurrence_id: UUID, review: PlaygroundReviewInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> JSONResponse:
+    """Append one decision (and optional evidence box); nothing in the runtime changes."""
+    principal = _principal(request, *_REVIEW_ROLES)
+    if not idempotency_key.strip() or len(idempotency_key) > 200:
+        raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
+    try:
+        annotation = EvidenceAnnotation(**{**review.annotation.model_dump(), "bbox": tuple(review.annotation.bbox)}) if review.annotation else None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    note = review.note.strip() if review.note and review.note.strip() else None
+    try:
+        result = request.app.state.field_reviews.record_decision(FieldReviewSubmission(
+            tenant_id=principal.tenant_id, occurrence_id=occurrence_id, idempotency_key=idempotency_key.strip(),
+            request_digest=_digest(review.model_dump(mode="json")), action=review.action,
+            corrected_value=review.corrected_value, reason_code=review.reason_code.value,
+            reviewer_id=principal.subject, decided_at=datetime.now(UTC),
+            reason_suggestion=review.reason_suggestion.value if review.reason_suggestion else None,
+            reviewer_note=note, annotation=annotation,
+        ))
+    except PackageNotFound as exc:
+        raise HTTPException(404, "Field occurrence not found") from exc
+    except IdempotencyConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return JSONResponse(status_code=202 if result.created else 200, content={
+        "field_decision_id": str(result.record_id), "created": result.created,
+        "annotation_recorded": annotation is not None and result.created, "runtime_mutation": "none",
+    })
 
 
 @router.get("/v1/playground/promotion")

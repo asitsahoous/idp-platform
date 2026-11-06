@@ -18,3 +18,9 @@ form#upload { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
 .error { color: #a40e26; font-weight: 600; }
 .viewer img, .viewer iframe { max-width: 100%; width: 100%; min-height: 28rem; border: 1px solid #d5dbe2; background: #fff; }
 .viewer img { min-height: 0; width: auto; }
+.stage { position: relative; display: inline-block; max-width: 100%; }
+.stage img { max-width: 100%; display: block; }
+.stage canvas.overlay { position: absolute; left: 0; top: 0; }
+.stage canvas.overlay.drawing { cursor: crosshair; }
+.review-layout { display: flex; gap: 1rem; align-items: flex-start; margin-top: .75rem; flex-wrap: wrap; }
+.review-form { display: flex; flex-direction: column; gap: .4rem; min-width: 20rem; flex: 1; }

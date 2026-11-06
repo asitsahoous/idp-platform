@@ -98,14 +98,19 @@ class _CrashAfterCheckpointWorker(LocalWorker):
         os._exit(47)
 
 
+_CRASH_LEASE_SECONDS = 5
+
+
 def _run_crashing_worker(database_url: str, artifact_root: str) -> None:
     """Separate-process target used to prove recovery from an abrupt worker death."""
     settings = Settings(database_url=database_url, artifact_root=Path(artifact_root))
     _CrashAfterCheckpointWorker(
         settings,
         owner_id="acceptance-crash-worker",
-        execution_lease_seconds=1,
-        outbox_lease_seconds=1,
+        # Short enough to expire quickly, long enough that a cold spawned
+        # process (slow import/connection on Windows) cannot lose it mid-claim.
+        execution_lease_seconds=_CRASH_LEASE_SECONDS,
+        outbox_lease_seconds=_CRASH_LEASE_SECONDS,
         heartbeat_interval_seconds=60,
     ).run_once()
 
@@ -522,7 +527,7 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         self.assertEqual(process.exitcode, 47)
         self.assertEqual(self.repository.get_package_by_id(run_id)["status"], "RUNNING")
 
-        sleep(1.25)  # Both test-only one-second leases must expire before takeover.
+        sleep(_CRASH_LEASE_SECONDS + 0.25)  # Both test-only leases must expire before takeover.
         recovery_worker = LocalWorker(self.settings, owner_id="acceptance-recovery-worker")
         self.assertTrue(recovery_worker.run_once())
         self.assertEqual(self.repository.get_package_by_id(run_id)["status"], "COMPLETED")

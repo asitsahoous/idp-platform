@@ -108,12 +108,7 @@ async function showRun(runId) {
       section("Immutable pins", el("pre", {}, pretty(data.pins))),
       section("Artifacts", artifactList(runId, data.artifacts)),
       section("Extracted fields and evidence", evidence(data.manifest)),
-      section("Registered field occurrences", data.field_occurrences.length ? table([
-        { label: "Field", key: "field_id" }, { label: "Element", key: "element_type" },
-        { label: "Original value", render: (o) => JSON.stringify(o.original_value) },
-        { label: "Evidence regions", render: (o) => JSON.stringify(o.evidence_regions) },
-        { label: "Decisions", render: (o) => o.decisions.length },
-      ], data.field_occurrences) : el("p", {}, "None registered.")),
+      section("Human review (append-only)", reviewPanel(runId, data)),
       section("Packets", data.packets.length ? table([
         { label: "Packet", render: (p) => short(p.packet_id) }, { label: "Document type", key: "document_type_id" }, { label: "Status", key: "status" },
       ], data.packets, (p) => showPacket(p.packet_id)) : el("p", {}, "Not part of a packet.")),
@@ -151,6 +146,149 @@ async function preview(runId, artifact, holder) {
     else if (type === "application/pdf") holder.replaceChildren(el("iframe", { src: URL.createObjectURL(blob), title: artifact.artifact_id }));
     else holder.replaceChildren(el("pre", {}, type === "application/json" ? pretty(JSON.parse(await blob.text())) : "Binary artifact (" + blob.size + " bytes)"));
   } catch (error) { holder.replaceChildren(el("p", { class: "error" }, error.message)); }
+}
+
+const ACTIONS = ["ACCEPT", "CORRECT", "MISSING", "AMBIGUOUS", "UNSUPPORTED", "ESCALATE"];
+
+// Review panel: page overlay with parser evidence boxes, reviewer-drawn boxes,
+// and a form that appends one decision (and optionally one new evidence box).
+function reviewPanel(runId, data) {
+  const occurrences = data.field_occurrences;
+  const source = data.artifacts.find((a) => a.role === "source");
+  const root = el("div", {});
+  const ctx = { image: null, canvas: null, selected: null, drawing: false, start: null, drawn: null, drawEnabled: false };
+
+  const seed = el("button", { onclick: async () => {
+    try { await api("/v1/playground/runs/" + runId + "/occurrences", { method: "POST" }); await showRun(runId); } catch (e) { fail(e); }
+  } }, "Prepare review items from manifest");
+  if (!occurrences.length) {
+    root.append(el("p", {}, data.manifest && !data.manifest.error ? "No review items yet." : "Review items appear once the run has a verified manifest."), seed);
+    return root;
+  }
+  root.append(seed);
+
+  const stage = el("div", { class: "stage" });
+  const canvas = el("canvas", { class: "overlay" });
+  ctx.canvas = canvas;
+  const redraw = () => {
+    const image = ctx.image;
+    if (!image) return;
+    canvas.width = image.clientWidth; canvas.height = image.clientHeight;
+    const scale = image.clientWidth / image.naturalWidth;
+    const g = canvas.getContext("2d");
+    const box = (b, color) => { g.strokeStyle = color; g.lineWidth = 2; g.strokeRect(b[0] * scale, b[1] * scale, (b[2] - b[0]) * scale, (b[3] - b[1]) * scale); };
+    const occ = ctx.selected;
+    if (occ) {
+      for (const region of occ.evidence_regions) if (region.bbox && (region.page || 1) === 1) box(region.bbox, "#1f6feb");
+      for (const a of occ.annotations) if (a.page === 1) box(a.bbox, "#1a7f37");
+    }
+    if (ctx.drawn) box(ctx.drawn, "#d97706");
+  };
+  const toNatural = (event) => {
+    const rect = canvas.getBoundingClientRect(), image = ctx.image;
+    const k = image.naturalWidth / rect.width;
+    const clamp = (v, max) => Math.max(0, Math.min(max, v));
+    return [clamp((event.clientX - rect.left) * k, image.naturalWidth), clamp((event.clientY - rect.top) * k, image.naturalHeight)];
+  };
+  canvas.addEventListener("mousedown", (e) => { if (ctx.drawEnabled) { ctx.start = toNatural(e); ctx.drawing = true; } });
+  canvas.addEventListener("mousemove", (e) => {
+    if (!ctx.drawing) return;
+    const p = toNatural(e);
+    ctx.drawn = [Math.min(ctx.start[0], p[0]), Math.min(ctx.start[1], p[1]), Math.max(ctx.start[0], p[0]), Math.max(ctx.start[1], p[1])].map(Math.round);
+    redraw();
+  });
+  window.addEventListener("mouseup", () => { ctx.drawing = false; });
+
+  if (source && source.media_type.startsWith("image/")) {
+    api("/v1/playground/runs/" + runId + "/artifacts/" + source.artifact_id.split("/").map(encodeURIComponent).join("/"))
+      .then((r) => r.blob()).then((blob) => {
+        const image = el("img", { alt: "Source page", src: URL.createObjectURL(blob) });
+        image.addEventListener("load", () => { ctx.image = image; redraw(); });
+        stage.append(image, canvas);
+      }).catch(fail);
+  } else {
+    stage.append(el("p", {}, "The source is not an image page, so the overlay is unavailable; evidence regions are listed below and boxes cannot be drawn."));
+  }
+
+  const form = el("form", { class: "review-form" });
+  const fieldLabel = el("h3", {}, "Select a field");
+  const info = el("pre", {});
+  const action = el("select", { name: "action" }, ACTIONS.map((a) => el("option", { value: a }, a)));
+  const value = el("input", { name: "corrected_value", type: "text" });
+  const reason = el("select", { name: "reason_code" });
+  const suggestion = el("small", {});
+  const confirm = el("input", { type: "checkbox", name: "confirm" });
+  const note = el("textarea", { name: "note", maxlength: "1000", rows: "2" });
+  const drawBtn = el("button", { type: "button" }, "Draw evidence box: off");
+  const message = el("p", {});
+  let suggested = null;
+
+  async function refreshSuggestion() {
+    if (!ctx.selected) return;
+    const changed = action.value === "CORRECT" && value.value !== textOf(ctx.selected.original_value);
+    const query = new URLSearchParams({ action: action.value, has_annotation: String(!!ctx.drawn), value_changed: String(changed) });
+    const result = await json("/v1/playground/reason-suggestion?" + query);
+    suggested = result.suggested;
+    reason.replaceChildren(...result.allowed.map((c) => el("option", { value: c }, c)));
+    reason.value = suggested;
+    suggestion.textContent = "Suggested: " + suggested + " (confirm below, or choose UNSURE)";
+  }
+  const textOf = (v) => (typeof v === "string" ? v : JSON.stringify(v));
+  drawBtn.addEventListener("click", () => {
+    ctx.drawEnabled = !ctx.drawEnabled;
+    drawBtn.textContent = "Draw evidence box: " + (ctx.drawEnabled ? "on (drag on the page)" : "off");
+    canvas.classList.toggle("drawing", ctx.drawEnabled);
+  });
+  for (const control of [action, value, canvas]) control.addEventListener(control === canvas ? "mouseup" : "change", () => refreshSuggestion().catch(fail));
+
+  function select(occurrence) {
+    ctx.selected = occurrence; ctx.drawn = null;
+    fieldLabel.textContent = "Review: " + occurrence.field_id;
+    info.textContent = pretty({ original_value: occurrence.original_value, evidence_regions: occurrence.evidence_regions,
+      decisions: occurrence.decisions.map((d) => ({ action: d.action, reason_code: d.reason_code, reviewer: d.reviewer_id, value: d.corrected_value })),
+      annotations: occurrence.annotations.map((a) => ({ page: a.page, bbox: a.bbox, reviewer: a.reviewer_id })) });
+    value.value = textOf(occurrence.original_value);
+    redraw();
+    refreshSuggestion().catch(fail);
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!ctx.selected) return;
+    const occurrence = ctx.selected;
+    let corrected = null;
+    if (action.value === "CORRECT") {
+      corrected = value.value;
+      if (typeof occurrence.original_value !== "string") { try { corrected = JSON.parse(value.value); } catch (e) { /* keep text */ } }
+    }
+    const body = {
+      action: action.value, corrected_value: corrected, reason_code: reason.value, reason_confirmed: confirm.checked,
+      reason_suggestion: suggested, note: note.value || null,
+      annotation: ctx.drawn && ctx.image ? { page: 1, page_width: ctx.image.naturalWidth, page_height: ctx.image.naturalHeight, bbox: ctx.drawn, kind: "ADD" } : null,
+    };
+    try {
+      const response = await api("/v1/playground/occurrences/" + occurrence.occurrence_id + "/review", {
+        method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() } });
+      const result = await response.json();
+      message.textContent = "Recorded decision " + short(result.field_decision_id) + "; the runtime was not changed.";
+      await showRun(runId);
+    } catch (error) { message.textContent = error.message; message.className = "error"; }
+  });
+
+  form.append(fieldLabel, info,
+    el("label", {}, "Outcome ", action), el("label", {}, "Corrected value ", value),
+    el("label", {}, "Reason ", reason), suggestion,
+    el("label", {}, confirm, " I confirm this reason code"),
+    el("label", {}, "Note (not used as taxonomy) ", note), drawBtn,
+    el("button", { type: "submit" }, "Record decision"), message);
+
+  root.append(table([
+    { label: "Field", key: "field_id" }, { label: "Element", key: "element_type" },
+    { label: "Original value", render: (o) => textOf(o.original_value) },
+    { label: "Decisions", render: (o) => o.decisions.map((d) => d.action).join(", ") || "-" },
+    { label: "Boxes", render: (o) => o.annotations.length },
+  ], occurrences, select), el("div", { class: "review-layout" }, stage, form));
+  return root;
 }
 
 function evidence(manifest) {

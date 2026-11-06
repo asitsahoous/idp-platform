@@ -55,21 +55,38 @@ class FieldReviewRepository:
         decision_id = uuid4()
         with self.pool.connection() as conn, conn.transaction():
             occurrence = conn.execute(
-                "SELECT occurrence_id FROM field_occurrences WHERE tenant_id=%s AND occurrence_id=%s FOR UPDATE",
+                "SELECT o.occurrence_id,p.source_artifact FROM field_occurrences o "
+                "JOIN package_runs p ON p.run_id=o.run_id AND p.tenant_id=o.tenant_id "
+                "WHERE o.tenant_id=%s AND o.occurrence_id=%s FOR UPDATE OF o",
                 (submission.tenant_id, submission.occurrence_id),
             ).fetchone()
             if occurrence is None:
                 raise PackageNotFound("Field occurrence not found")
             row = conn.execute(
-                """INSERT INTO field_review_decisions(field_decision_id,occurrence_id,tenant_id,idempotency_key,request_digest,action,corrected_value,reason_code,reviewer_id,decided_at)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                """INSERT INTO field_review_decisions(field_decision_id,occurrence_id,tenant_id,idempotency_key,request_digest,action,corrected_value,reason_code,reviewer_id,decided_at,reason_suggestion,reviewer_note)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                    ON CONFLICT (tenant_id,idempotency_key) DO NOTHING RETURNING field_decision_id""",
                 (decision_id, submission.occurrence_id, submission.tenant_id, submission.idempotency_key, submission.request_digest,
                  submission.action.value, Jsonb(submission.corrected_value) if submission.corrected_value is not None else None,
-                 submission.reason_code, submission.reviewer_id, submission.decided_at),
+                 submission.reason_code, submission.reviewer_id, submission.decided_at,
+                 submission.reason_suggestion, submission.reviewer_note),
             ).fetchone()
             if row is None:
                 return self._replay_or_conflict(conn, "field_review_decisions", submission.tenant_id, submission.idempotency_key, submission.request_digest, "field_decision_id")
+            if submission.annotation is not None:
+                annotation = submission.annotation
+                # The artifact identity comes from the run's pinned source, never from the caller.
+                source = occurrence["source_artifact"]
+                conn.execute(
+                    """INSERT INTO field_evidence_annotations(annotation_id,tenant_id,occurrence_id,field_decision_id,
+                       source_artifact_id,source_sha256,page,coordinate_space,page_width,page_height,bbox,kind,
+                       adjusts_region_index,reviewer_id,annotated_at)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,'image_pixels',%s,%s,%s,%s,%s,%s,%s)""",
+                    (uuid4(), submission.tenant_id, submission.occurrence_id, decision_id, source["artifact_id"],
+                     source["sha256"], annotation.page, annotation.page_width, annotation.page_height,
+                     Jsonb(list(annotation.bbox)), annotation.kind, annotation.adjusts_region_index,
+                     submission.reviewer_id, submission.decided_at),
+                )
             return FieldRecordResult(decision_id, True)
 
     def adjudicate(self, submission: FieldAdjudicationSubmission) -> FieldRecordResult:
@@ -92,8 +109,12 @@ class FieldReviewRepository:
     def list_occurrences(self, tenant_id: str, run_id: UUID) -> list[dict[str, Any]]:
         with self.pool.connection() as conn:
             return conn.execute(
-                """SELECT o.*, COALESCE(json_agg(d ORDER BY d.created_at) FILTER (WHERE d.field_decision_id IS NOT NULL), '[]') AS decisions
-                   FROM field_occurrences o LEFT JOIN field_review_decisions d ON d.occurrence_id=o.occurrence_id AND d.tenant_id=o.tenant_id
-                   WHERE o.tenant_id=%s AND o.run_id=%s GROUP BY o.occurrence_id ORDER BY o.created_at""",
+                """SELECT o.*,
+                     COALESCE((SELECT json_agg(d ORDER BY d.created_at) FROM field_review_decisions d
+                               WHERE d.occurrence_id=o.occurrence_id AND d.tenant_id=o.tenant_id), '[]') AS decisions,
+                     COALESCE((SELECT json_agg(a ORDER BY a.created_at) FROM field_evidence_annotations a
+                               WHERE a.occurrence_id=o.occurrence_id AND a.tenant_id=o.tenant_id), '[]') AS annotations
+                   FROM field_occurrences o
+                   WHERE o.tenant_id=%s AND o.run_id=%s ORDER BY o.created_at""",
                 (tenant_id, run_id),
             ).fetchall()

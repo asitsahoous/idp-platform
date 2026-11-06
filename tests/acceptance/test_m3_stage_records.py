@@ -204,12 +204,10 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                 )
                 prior_events = connection.execute("SELECT * FROM packet_events WHERE packet_id=%s ORDER BY event_id", (packet_id,)).fetchall()
                 self.assertEqual(connection.execute("SELECT status FROM packet_runs WHERE packet_id=%s", (packet_id,)).fetchone()["status"], "READY_FOR_VERIFICATION")
+            migration_dir = Path(__file__).resolve().parents[2] / "src" / "idp_platform" / "storage" / "migrations"
+            # Every migration after the 007 baseline must apply, in order.
             self.assertEqual(apply_migrations(upgrade_url), [
-                "008_document_stage_records.sql", "009_learning_candidates.sql",
-                "010_packet_comparison_findings.sql",
-                "011_evaluation_runs.sql",
-                "012_field_review.sql",
-                "013_learning_labels_datasets.sql",
+                path.name for path in sorted(migration_dir.glob("*.sql")) if path.name >= "008"
             ])
             # Inspect stored state before calling a repository method that could
             # refresh completeness: the migration itself must invalidate it.
