@@ -25,6 +25,12 @@ class PacketDocumentStatus(StrEnum):
     FAILED = "FAILED"
 
 
+class PacketComparisonDisposition(StrEnum):
+    PASS = "PASS"
+    REVIEW_CANDIDATE = "REVIEW_CANDIDATE"
+    INPUT_INCOMPLETE = "INPUT_INCOMPLETE"
+
+
 class PacketManifest(TypedDict):
     """Pinned policy for required documents and future set-scoped rules."""
 

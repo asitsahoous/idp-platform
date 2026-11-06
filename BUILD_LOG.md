@@ -298,3 +298,20 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Validation: the focused cross-lane suite, compileall, whitespace diff check,
   and all 26 strict MessagePack real-PostgreSQL acceptance tests passed,
   including the registered Certificate of Origin worker/checkpoint path.
+
+## 2026-11-05 — M3 Letter-of-Credit packet comparisons
+
+- Added migration 010 for append-only packet comparison results and
+  evidence-linked review findings. A comparison verifies every completed
+  manifest against the persisted SHA-256 event pin, requires all five required
+  document types, and rejects missing, duplicate, malformed, or ungrounded
+  comparison inputs before persisting a conclusion.
+- The deterministic Trade Finance evaluator covers declared port, gross-weight,
+  beneficiary-name, and insurance-coverage comparisons. Variances make only an
+  `OPEN` review candidate and packet `REVIEW_REQUIRED`; no comparison can
+  accept or reject a presentation.
+- Validation: focused comparison tests, compileall, whitespace diff check, and
+  all 27 strict MessagePack real-PostgreSQL acceptance tests passed. The
+  packet acceptance builds all five completed staged documents, verifies a
+  beneficiary variance preserves both source-region records, and proves an
+  idempotent replay creates no second finding.

@@ -79,6 +79,16 @@ element-cell pin mismatches.
   state and declared chamber-stamp evidence without inferring authority,
   validity, origin compliance, or party-name consequences.
 
+## M3 Letter-of-Credit packet comparisons
+
+- Added deterministic comparison of the declared five-document presentation
+  only after every required document reaches durable completion. Completed-run
+  manifests are SHA-256 verified before their grounded field evidence is read.
+- Append-only comparison results cover ports, gross weight, beneficiary-name
+  variance, and insurance coverage. A variance creates an evidence-linked
+  `OPEN` review finding and moves the packet only to `REVIEW_REQUIRED`; it
+  never accepts, rejects, or otherwise decides the presentation.
+
 ## M4 candidate foundation checkpoint
 
 - Worktree and branch: `codex/m4-candidate-foundation`, based on the committed

@@ -566,6 +566,35 @@ def get_packet_events(
     return events
 
 
+@app.post("/v1/packets/{packet_id}/comparisons")
+def evaluate_packet_comparisons(
+    request: Request, packet_id: UUID,
+    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
+) -> dict:
+    """Run pinned deterministic comparisons only for an assembled packet."""
+    tenant = _tenant(tenant_id)
+    repository = request.app.state.packet_repository
+    packet = repository.get_packet(tenant, packet_id)
+    if packet is None:
+        raise HTTPException(404, "Packet not found")
+    manifest, digest = _packet_policy(packet)
+    try:
+        return repository.evaluate_comparisons(tenant, packet_id, manifest, digest, request.app.state.settings.artifact_root)
+    except (PackageNotFound, ValueError) as exc:
+        raise _packet_exception(exc) from exc
+
+
+@app.get("/v1/packets/{packet_id}/findings")
+def get_packet_findings(
+    request: Request, packet_id: UUID,
+    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
+) -> list[dict]:
+    try:
+        return request.app.state.packet_repository.list_findings(_tenant(tenant_id), packet_id)
+    except PackageNotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
 @app.post("/v1/packets/{packet_id}/documents", status_code=202)
 def register_packet_document(
     request: Request, packet_id: UUID, document: PacketDocumentInput,

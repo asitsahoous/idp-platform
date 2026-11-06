@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import unittest
 from datetime import UTC, datetime
@@ -100,6 +101,48 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
     def _evaluate(self, packet_id):
         return self.packets.evaluate_completeness("stage-tenant", packet_id, self.manifest, self.digest)
 
+    @staticmethod
+    def _comparison_field(value, element_id):
+        return {"normalized_value": value, "null_reason": None,
+                "evidence": [{"element_id": element_id, "page": 1, "bbox": [1, 1, 2, 2], "quote": str(value)}]}
+
+    def test_completed_letter_of_credit_packet_persists_evidence_linked_review_finding(self):
+        packet_id = self._packet()
+        extractions = {
+            "bill_of_lading": {"port_of_loading": self._comparison_field("INMAA", "b1"), "port_of_discharge": self._comparison_field("USLAX", "b2"), "gross_weight_kg": self._comparison_field("9903.00", "b3")},
+            "commercial_invoice": {"port_of_loading": self._comparison_field("INMAA", "i1"), "port_of_discharge": self._comparison_field("USLAX", "i2"), "beneficiary_name": self._comparison_field("MERIDIAN TEXTILE LTD", "i3"), "currency": self._comparison_field("USD", "i4"), "invoice_total": self._comparison_field("12500.00", "i5")},
+            "packing_list": {"gross_weight_kg": self._comparison_field("9903.00", "p1")},
+            "certificate_of_origin": {"beneficiary_name": self._comparison_field("MERIDIAN TEXTILES PRIVATE LIMITED", "c1")},
+            "insurance_document": {"currency": self._comparison_field("USD", "n1"), "coverage_amount": self._comparison_field("13750.00", "n2"), "coverage_basis_percent": self._comparison_field("110.00", "n3")},
+        }
+        with TemporaryDirectory(prefix="idp-packet-manifests-") as root:
+            artifact_root = Path(root)
+            for document_type in self.manifest["required_document_types"]:
+                document_id, artifact = self._document(packet_id)
+                self._resolve(packet_id, document_id, document_type)
+                run_id = self._run(document_type, artifact)
+                self.assertTrue(self.packets.link_document_run("stage-tenant", packet_id, document_id, run_id))
+                data = json.dumps({"extraction": extractions[document_type]}, sort_keys=True).encode()
+                artifact_id = f"runs/{run_id}/manifest.json"
+                target = artifact_root / artifact_id
+                target.parent.mkdir(parents=True)
+                target.write_bytes(data)
+                digest = hashlib.sha256(data).hexdigest()
+                lease = self.packages.acquire_execution_lease(run_id, "comparison-acceptance", 60)
+                self.assertTrue(self.packages.complete_execution(run_id, lease["fencing_token"], lease["generation"], {
+                    "acceptance_state": "AUTO_ACCEPTED", "manifest_artifact_id": artifact_id, "manifest_sha256": digest,
+                }))
+            result = self.packets.evaluate_comparisons("stage-tenant", packet_id, self.manifest, self.digest, artifact_root)
+            self.assertEqual(result["status"], "REVIEW_REQUIRED")
+            self.assertEqual([entry["disposition"] for entry in result["results"]], ["PASS", "PASS", "REVIEW_CANDIDATE", "PASS"])
+            replay = self.packets.evaluate_comparisons("stage-tenant", packet_id, self.manifest, self.digest, artifact_root)
+            self.assertTrue(all(not entry["created"] for entry in replay["results"]))
+            findings = self.packets.list_findings("stage-tenant", packet_id)
+            self.assertEqual(len(findings), 1)
+            self.assertEqual(findings[0]["reason_code"], "BENEFICIARY_NAME_VARIANCE")
+            self.assertEqual([item["field_id"] for item in findings[0]["evidence"]], ["beneficiary_name", "beneficiary_name"])
+            self.assertEqual(self.packets.get_packet("stage-tenant", packet_id)["status"], "REVIEW_REQUIRED")
+
     def test_008_upgrades_existing_membership_without_inventing_pages_or_stages(self):
         schema = f"m3_upgrade_{uuid4().hex}"
         with psycopg.connect(self.database_url, autocommit=True) as connection:
@@ -144,7 +187,8 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                 prior_events = connection.execute("SELECT * FROM packet_events WHERE packet_id=%s ORDER BY event_id", (packet_id,)).fetchall()
                 self.assertEqual(connection.execute("SELECT status FROM packet_runs WHERE packet_id=%s", (packet_id,)).fetchone()["status"], "READY_FOR_VERIFICATION")
             self.assertEqual(apply_migrations(upgrade_url), [
-                "008_document_stage_records.sql", "009_learning_candidates.sql"
+                "008_document_stage_records.sql", "009_learning_candidates.sql",
+                "010_packet_comparison_findings.sql",
             ])
             # Inspect stored state before calling a repository method that could
             # refresh completeness: the migration itself must invalidate it.

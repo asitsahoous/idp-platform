@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import asdict
+from pathlib import Path
 from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
@@ -24,6 +25,7 @@ from idp_platform.contracts.packet import (
     PacketSubmissionResult,
 )
 from idp_platform.storage.execution_repository import IdempotencyConflict, PackageNotFound
+from idp_platform.packets.comparisons import ComparisonInputError, evaluate_letter_of_credit_comparisons
 
 
 class PacketRepository:
@@ -373,6 +375,114 @@ class PacketRepository:
                 connection.execute("UPDATE packet_runs SET status=%s,updated_at=now() WHERE packet_id=%s", (next_status.value, packet_id))
                 self._event(connection, packet_id, "PACKET_COMPLETENESS_EVALUATED", {"status": next_status.value, **payload})
             return {"status": next_status.value, **payload}
+
+    @staticmethod
+    def _verified_manifest(root: Path, artifact_id: str, sha256: str) -> dict:
+        """Load a completed-run manifest only after its event pin verifies."""
+        path = (root / artifact_id).resolve()
+        if not path.is_relative_to(root.resolve()) or not path.is_file():
+            raise ComparisonInputError("Completed manifest artifact is unavailable")
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != sha256:
+            raise ComparisonInputError("Completed manifest artifact digest mismatch")
+        try:
+            value = json.loads(data)
+        except json.JSONDecodeError as exc:
+            raise ComparisonInputError("Completed manifest is not valid JSON") from exc
+        if not isinstance(value, dict) or not isinstance(value.get("extraction"), dict):
+            raise ComparisonInputError("Completed manifest lacks extraction data")
+        return value
+
+    def evaluate_comparisons(
+        self, tenant_id: str, packet_id: UUID, manifest: PacketManifest, manifest_digest: str, artifact_root: Path,
+    ) -> dict[str, object]:
+        """Persist deterministic comparison results after complete document assembly.
+
+        A finding is only a reviewer-facing candidate.  This method never
+        accepts or rejects a packet, and a missing/tampered source manifest
+        fails before any comparison result is stored.
+        """
+        completeness = self.evaluate_completeness(tenant_id, packet_id, manifest, manifest_digest)
+        if completeness["status"] not in {PacketStatus.READY_FOR_VERIFICATION.value, PacketStatus.REVIEW_REQUIRED.value}:
+            raise ComparisonInputError("Packet comparisons require every required document to be completed")
+        with self.pool.connection() as connection, connection.transaction():
+            packet = self._packet(connection, tenant_id, packet_id)
+            if packet["manifest_digest"] != manifest_digest:
+                raise ValueError("Packet manifest digest does not match the pinned packet")
+            documents = self._documents(connection, packet_id)
+            by_type: dict[str, dict] = {}
+            for document in documents:
+                document_type = document["classified_document_type_id"]
+                if document_type in by_type:
+                    raise ComparisonInputError(f"Packet has duplicate completed document type: {document_type}")
+                by_type[document_type] = document
+            extractions: dict[str, dict] = {}
+            source_pins: list[dict[str, str]] = []
+            for document_type in manifest["required_document_types"]:
+                document = by_type.get(document_type)
+                if document is None or document["status"] != PacketDocumentStatus.COMPLETED.value or document["run_id"] is None:
+                    raise ComparisonInputError(f"Packet has no completed {document_type} document")
+                completed = connection.execute(
+                    """SELECT payload FROM execution_events WHERE run_id=%s AND event_type='EXECUTION_COMPLETED'
+                       ORDER BY event_id DESC LIMIT 1""", (document["run_id"],),
+                ).fetchone()
+                if completed is None:
+                    raise ComparisonInputError(f"Completed {document_type} run has no immutable manifest event")
+                payload = completed["payload"]
+                artifact_id, sha256 = payload.get("manifest_artifact_id"), payload.get("manifest_sha256")
+                if not isinstance(artifact_id, str) or not isinstance(sha256, str):
+                    raise ComparisonInputError(f"Completed {document_type} run has no manifest pin")
+                completed_manifest = self._verified_manifest(artifact_root, artifact_id, sha256)
+                extractions[document_type] = completed_manifest["extraction"]
+                source_pins.append({"document_type_id": document_type, "artifact_id": artifact_id, "sha256": sha256})
+            outcomes = evaluate_letter_of_credit_comparisons(extractions)
+            persisted: list[dict[str, object]] = []
+            for rule, outcome in zip(manifest["comparison_rules"], outcomes, strict=True):
+                if rule["rule_id"] != outcome["rule_id"]:
+                    raise ComparisonInputError("Packet comparison implementation does not match its pinned manifest")
+                payload = {"manifest_digest": manifest_digest, "source_manifests": source_pins, "rule": rule, "outcome": outcome}
+                digest = self._digest(payload)
+                existing = connection.execute(
+                    """SELECT result_id,disposition FROM packet_comparison_results
+                       WHERE packet_id=%s AND rule_id=%s AND rule_version=%s AND request_digest=%s""",
+                    (packet_id, rule["rule_id"], rule["version"], digest),
+                ).fetchone()
+                if existing:
+                    persisted.append({"rule_id": rule["rule_id"], "result_id": str(existing["result_id"]),
+                                      "disposition": existing["disposition"], "created": False})
+                    continue
+                result_id = uuid4()
+                connection.execute(
+                    """INSERT INTO packet_comparison_results(result_id,packet_id,rule_id,rule_version,request_digest,
+                       disposition,reason_code,evidence,detail) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                    (result_id, packet_id, rule["rule_id"], rule["version"], digest, outcome["disposition"],
+                     outcome["reason_code"], Jsonb(outcome["evidence"]), Jsonb({"required_coverage": outcome.get("required_coverage"), "source_manifests": source_pins})),
+                )
+                if outcome["disposition"] == "REVIEW_CANDIDATE":
+                    connection.execute(
+                        """INSERT INTO packet_findings(finding_id,packet_id,result_id,rule_id,reason_code,evidence,status)
+                           VALUES (%s,%s,%s,%s,%s,%s,'OPEN')""",
+                        (uuid4(), packet_id, result_id, rule["rule_id"], outcome["reason_code"], Jsonb(outcome["evidence"])),
+                    )
+                persisted.append({"rule_id": rule["rule_id"], "result_id": str(result_id),
+                                  "disposition": outcome["disposition"], "created": True})
+            has_candidates = any(item["disposition"] == "REVIEW_CANDIDATE" for item in persisted)
+            next_status = PacketStatus.REVIEW_REQUIRED if has_candidates else PacketStatus.READY_FOR_VERIFICATION
+            if packet["status"] != next_status.value:
+                connection.execute("UPDATE packet_runs SET status=%s,updated_at=now() WHERE packet_id=%s", (next_status.value, packet_id))
+            if any(item["created"] for item in persisted):
+                self._event(connection, packet_id, "PACKET_COMPARISONS_EVALUATED", {
+                    "status": next_status.value, "results": persisted,
+                })
+            return {"status": next_status.value, "results": persisted}
+
+    def list_findings(self, tenant_id: str, packet_id: UUID) -> list[dict]:
+        with self.pool.connection() as connection, connection.transaction():
+            self._packet(connection, tenant_id, packet_id)
+            return connection.execute(
+                "SELECT finding_id,result_id,rule_id,reason_code,evidence,status,created_at FROM packet_findings WHERE packet_id=%s ORDER BY created_at,finding_id",
+                (packet_id,),
+            ).fetchall()
 
     def get_packet(self, tenant_id: str, packet_id: UUID) -> dict | None:
         with self.pool.connection() as connection:
