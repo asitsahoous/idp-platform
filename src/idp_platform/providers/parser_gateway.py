@@ -82,6 +82,7 @@ def _validate_document(document: Any) -> None:
 
     element_ids: set[str] = set()
     cell_ids: set[str] = set()
+    handwriting_line_ids: set[str] = set()
     for element in elements:
         if not isinstance(element, dict) or not _identifier(element.get("element_id")):
             raise ValueError("Each element requires a non-empty element_id")
@@ -109,6 +110,29 @@ def _validate_document(document: Any) -> None:
             confidence = element.get("confidence")
             if confidence is not None and (not _number(confidence) or not 0 <= confidence <= 1):
                 raise ValueError(f"Mark region {element_id} has invalid confidence")
+        elif kind == "handwriting_region":
+            if "text" in element or "rows" in element:
+                raise ValueError(f"Handwriting region {element_id} must not contain text or table rows")
+            lines = element.get("lines")
+            if not isinstance(lines, list) or not lines:
+                raise ValueError(f"Handwriting region {element_id} requires non-empty lines[]")
+            reading_orders: set[int] = set()
+            for line in lines:
+                if not isinstance(line, dict) or set(line) != {
+                    "line_id", "reading_order", "bbox", "text", "confidence"
+                }:
+                    raise ValueError(f"Handwriting region {element_id} has an invalid line shape")
+                line_id = line["line_id"]
+                if not _identifier(line_id) or line_id in handwriting_line_ids:
+                    raise ValueError(f"Handwriting region {element_id} has a duplicate or invalid line_id")
+                handwriting_line_ids.add(line_id)
+                order = line["reading_order"]
+                if not _positive_integer(order) or order in reading_orders:
+                    raise ValueError(f"Handwriting region {element_id} has an invalid reading_order")
+                reading_orders.add(order)
+                if (not _bbox(line["bbox"], page) or not isinstance(line["text"], str)
+                        or not _number(line["confidence"]) or not 0 <= line["confidence"] <= 1):
+                    raise ValueError(f"Handwriting region {element_id} has an invalid line value")
         elif kind == "table":
             if "text" in element and not isinstance(element["text"], str):
                 raise ValueError(f"Table {element_id} has invalid text")

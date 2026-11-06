@@ -62,6 +62,39 @@ class PresenceExecution:
     evidence: tuple[dict[str, Any], ...]
 
 
+@dataclass(frozen=True, slots=True)
+class FreeTextSpan:
+    """One ordered narrative span with its exact source region."""
+
+    text: str
+    evidence: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class FreeTextExecution:
+    """Bounded, ordered free-text spans without domain interpretation."""
+
+    spans: tuple[FreeTextSpan, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class HandwritingLine:
+    """One handwriting line; ``text`` is absent when the executor abstains."""
+
+    line_id: str
+    text: str | None
+    confidence: float
+    abstained: bool
+    evidence: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class HandwritingExecution:
+    """Ordered handwriting transcription with line-level abstention retained."""
+
+    lines: tuple[HandwritingLine, ...]
+
+
 def _decimal(value: Any, *, context: str) -> Decimal:
     if not isinstance(value, str) or not value.strip():
         raise ElementExecutionError(f"{context} must be a non-empty decimal string")
@@ -255,3 +288,78 @@ def detect_presence(
     if ambiguous:
         return PresenceExecution("ambiguous", tuple(evidence))
     return PresenceExecution("present" if evidence else "absent", tuple(evidence))
+
+
+def _configured_element_ids(
+    element_ids: tuple[str, ...] | list[str], *, context: str, maximum: int
+) -> tuple[str, ...]:
+    if not element_ids or len(element_ids) > maximum:
+        raise ElementExecutionError(f"{context} requires from 1 to {maximum} element IDs")
+    if any(not isinstance(element_id, str) or not element_id.strip() for element_id in element_ids):
+        raise ElementExecutionError(f"{context} element IDs must be non-empty strings")
+    if len(set(element_ids)) != len(element_ids):
+        raise ElementExecutionError(f"{context} element IDs must be unique")
+    return tuple(element_ids)
+
+
+def extract_free_text(
+    parse_artifact: dict[str, Any],
+    element_ids: tuple[str, ...] | list[str],
+    *,
+    max_spans: int,
+) -> FreeTextExecution:
+    """Read only configured narrative regions, retaining their declared order."""
+    if type(max_spans) is not int or not 1 <= max_spans <= 64:
+        raise ElementExecutionError("Free-text max_spans must be an integer from 1 to 64")
+    wanted = _configured_element_ids(element_ids, context="Free-text execution", maximum=max_spans)
+    elements = {item.get("element_id"): item for item in parse_artifact.get("elements", [])}
+    spans: list[FreeTextSpan] = []
+    for element_id in wanted:
+        element = elements.get(element_id)
+        if element is None:
+            raise ElementExecutionError(f"Free-text element is missing: {element_id}")
+        if element.get("kind") != "text_block":
+            raise ElementExecutionError(f"Free-text element {element_id} is not a text block")
+        text = element.get("text")
+        if not isinstance(text, str):
+            raise ElementExecutionError(f"Free-text element {element_id} has invalid text")
+        spans.append(FreeTextSpan(text, _element_evidence(element)))
+    return FreeTextExecution(tuple(spans))
+
+
+def transcribe_handwriting(
+    parse_artifact: dict[str, Any],
+    element_ids: tuple[str, ...] | list[str],
+    *,
+    minimum_confidence: float,
+) -> HandwritingExecution:
+    """Return declared handwriting candidates or explicit low-confidence abstentions."""
+    if type(minimum_confidence) not in {int, float} or not 0 <= minimum_confidence <= 1:
+        raise ElementExecutionError("Handwriting minimum_confidence must be a number from 0 to 1")
+    wanted = _configured_element_ids(element_ids, context="Handwriting execution", maximum=64)
+    elements = {item.get("element_id"): item for item in parse_artifact.get("elements", [])}
+    lines: list[HandwritingLine] = []
+    seen_line_ids: set[str] = set()
+    for element_id in wanted:
+        element = elements.get(element_id)
+        if element is None:
+            raise ElementExecutionError(f"Handwriting element is missing: {element_id}")
+        if element.get("kind") != "handwriting_region":
+            raise ElementExecutionError(f"Handwriting element {element_id} is not a handwriting region")
+        region_lines = element.get("lines")
+        if not isinstance(region_lines, list) or not region_lines:
+            raise ElementExecutionError(f"Handwriting element {element_id} has no lines")
+        for line in region_lines:
+            line_id = line.get("line_id")
+            text = line.get("text")
+            confidence = line.get("confidence")
+            if (not isinstance(line_id, str) or not line_id or line_id in seen_line_ids
+                    or not isinstance(text, str)
+                    or type(confidence) not in {int, float} or not 0 <= confidence <= 1):
+                raise ElementExecutionError(f"Handwriting element {element_id} has an invalid line")
+            seen_line_ids.add(line_id)
+            evidence = {"element_id": element_id, "line_id": line_id, "page": element["page"],
+                        "bbox": line.get("bbox"), "quote": text}
+            abstained = confidence < minimum_confidence
+            lines.append(HandwritingLine(line_id, None if abstained else text, float(confidence), abstained, evidence))
+    return HandwritingExecution(tuple(lines))

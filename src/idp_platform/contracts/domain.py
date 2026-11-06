@@ -25,6 +25,7 @@ class ElementFieldContract(TypedDict):
     evidence_required: bool
     retry_eligible: bool
     source_element_id: NotRequired[str]
+    source_element_ids: NotRequired[list[str]]
     regex: NotRequired[str]
     boolean_mapping: NotRequired[dict[str, bool]]
 

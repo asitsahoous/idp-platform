@@ -14,5 +14,11 @@ def create_domain_harness(binding: DomainBinding) -> DomainHarness:
             load_element_cell(binding, "Presence").executor_config,
         )
     if binding.harness_id == "declarative.fixture.v1":
-        return DeclarativeFixtureHarness(binding.element_contract)
+        contract = binding.element_contract
+        configs = {
+            kind: load_element_cell(binding, kind).executor_config
+            for kind in {field["kind"] for field in contract["fields"]}
+            if kind in {"FreeText", "Handwriting"}
+        }
+        return DeclarativeFixtureHarness(contract, configs)
     raise LookupError(f"Unknown registered domain harness: {binding.harness_id}")

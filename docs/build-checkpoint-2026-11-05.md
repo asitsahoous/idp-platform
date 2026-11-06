@@ -34,10 +34,19 @@ acceptance tests. The acceptance suite covers recovery, fencing, review
 resume, packet and stage behavior, tenant isolation, and fail-closed
 element-cell pin mismatches.
 
+## M2.6 implementation in this worktree
+
+- `FreeText` now extracts only cell-declared, bounded `text_block` regions in
+  their configured order and preserves one evidence record per source span.
+- `Handwriting` now reads canonical, line-bounded `handwriting_region` records.
+  It preserves line confidence and produces explicit abstentions below the
+  immutable cell threshold rather than guessing text.
+- The Certificate of Insurance synthetic lane now executes both capabilities
+  through the shared worker path, with distinct type-by-element cells and the
+  same immutable platform skill snapshots.
+
 ## Next modules
 
-1. Add Free Text and Handwriting execution with region-level provenance and
-   conservative abstention.
-2. Add a candidate service that turns adjudicated evidence into versioned,
+1. Add a candidate service that turns adjudicated evidence into versioned,
    non-live skill/cell proposals with lineage and evaluation inputs.
-3. Build the remaining Trade Finance document lanes and packet comparisons.
+2. Build the remaining Trade Finance document lanes and packet comparisons.

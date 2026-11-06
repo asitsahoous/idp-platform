@@ -9,6 +9,9 @@
   "elements": [
     {"element_id": "coi_e01", "page": 1, "bbox": [50, 80, 600, 120], "kind": "text_block", "text": "Certificate Number: COI-2026-1001"},
     {"element_id": "coi_e02", "page": 1, "bbox": [50, 150, 800, 190], "kind": "text_block", "text": "Insured: NORTHSTAR LOGISTICS LTD"},
-    {"element_id": "coi_e03", "page": 1, "bbox": [50, 220, 600, 260], "kind": "text_block", "text": "Coverage Status: ACTIVE"}
+    {"element_id": "coi_e03", "page": 1, "bbox": [50, 220, 600, 260], "kind": "text_block", "text": "Coverage Status: ACTIVE"},
+    {"element_id": "coi_e04", "page": 1, "bbox": [50, 300, 900, 350], "kind": "text_block", "text": "Coverage includes international carriage."},
+    {"element_id": "coi_e05", "page": 1, "bbox": [50, 360, 900, 410], "kind": "text_block", "text": "Claims require notice within 30 days."},
+    {"element_id": "coi_e06", "page": 1, "bbox": [50, 470, 500, 560], "kind": "handwriting_region", "lines": [{"line_id": "coi_h01", "reading_order": 1, "bbox": [70, 490, 460, 530], "text": "Reviewed by L. Patel", "confidence": 0.96}]}
   ]
 }

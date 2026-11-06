@@ -166,13 +166,14 @@ def _overlaps(left: list[float], right: list[float]) -> bool:
 
 
 def _quote_is_in_element(quote: str, element: dict[str, Any]) -> bool:
-    """Verify normalized text against a text block or a table-cell source."""
+    """Verify normalized text against a canonical element source region."""
     candidates = [element.get("text", "")]
     candidates.extend(
         cell.get("text", "")
         for row in element.get("rows", [])
         for cell in row.get("cells", [])
     )
+    candidates.extend(line.get("text", "") for line in element.get("lines", []))
     normalized_quote = _normalize_quote(quote)
     return any(normalized_quote in _normalize_quote(candidate) for candidate in candidates)
 

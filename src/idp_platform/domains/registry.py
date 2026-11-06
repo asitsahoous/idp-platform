@@ -79,6 +79,34 @@ class ElementCell:
     executor_config: dict[str, Any]
 
 
+def _validate_element_executor_config(element_kind: str, config: dict[str, Any]) -> None:
+    """Validate generic execution bounds before a type harness reads a cell."""
+    if element_kind not in {"FreeText", "Handwriting"}:
+        return
+    fields = config.get("fields")
+    if set(config) != {"fields"} or not isinstance(fields, dict) or not fields:
+        raise ValueError(f"{element_kind} cell requires a non-empty fields object")
+    required = {"element_ids", "max_spans"} if element_kind == "FreeText" else {
+        "element_ids", "minimum_confidence"
+    }
+    for field_id, mapping in fields.items():
+        if not isinstance(field_id, str) or not field_id or not isinstance(mapping, dict) or set(mapping) != required:
+            raise ValueError(f"Invalid {element_kind} cell field configuration")
+        element_ids = mapping["element_ids"]
+        if (not isinstance(element_ids, list) or not element_ids or len(element_ids) > 64
+                or any(not isinstance(item, str) or not item.strip() for item in element_ids)
+                or len(set(element_ids)) != len(element_ids)):
+            raise ValueError(f"Invalid {element_kind} cell element IDs")
+        if element_kind == "FreeText":
+            max_spans = mapping["max_spans"]
+            if type(max_spans) is not int or not 1 <= max_spans <= 64 or len(element_ids) > max_spans:
+                raise ValueError("Invalid FreeText cell max_spans")
+        else:
+            confidence = mapping["minimum_confidence"]
+            if type(confidence) not in {int, float} or not 0 <= confidence <= 1:
+                raise ValueError("Invalid Handwriting cell minimum_confidence")
+
+
 _BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
     ("trade_finance", "bill_of_lading", "v1"): DomainBinding(
         "trade_finance", "bill_of_lading", "v1", "trade_finance.bill_of_lading.v1",
@@ -233,6 +261,7 @@ def load_element_cell(binding: DomainBinding, element_kind: str) -> ElementCell:
         or not isinstance(cell["executor_config"], dict)
     ):
         raise ValueError(f"Invalid cell record: {path}")
+    _validate_element_executor_config(element_kind, cell["executor_config"])
     return ElementCell(
         ElementCellSnapshotRef(element_kind, cell["cell_version"], hashlib.sha256(path.read_bytes()).hexdigest()),
         cell["executor_config"],
@@ -342,7 +371,7 @@ def resolve_element_contract(binding: DomainBinding) -> ElementContract:
     fields: list[ElementFieldContract] = []
     for field in contract["fields"]:
         required = {"field_id", "kind", "evidence_required", "retry_eligible"}
-        optional = {"source_element_id", "regex", "boolean_mapping"}
+        optional = {"source_element_id", "source_element_ids", "regex", "boolean_mapping"}
         if not isinstance(field, dict) or not required <= set(field) or set(field) - required - optional:
             raise ValueError("Element declarations must contain field_id, kind and boolean flags")
         field_id = field["field_id"]
@@ -351,16 +380,33 @@ def resolve_element_contract(binding: DomainBinding) -> ElementContract:
         if field_id in declared:
             raise ValueError(f"Element contract declares a schema field more than once: {field_id}")
         if not isinstance(field["kind"], str) or field["kind"] not in {
-            "Text", "Table", "Presence", "Derived"
+            "Text", "Table", "Presence", "Derived", "FreeText", "Handwriting"
         }:
             raise ValueError(f"Unsupported element kind for {field_id}: {field['kind']!r}")
         if any(type(field[flag]) is not bool for flag in ("evidence_required", "retry_eligible")):
             raise ValueError(f"Element contract flags must be booleans for {field_id}")
         source = field.get("source_element_id")
+        sources = field.get("source_element_ids")
         if "source_element_id" in field and (not isinstance(source, str) or not source.strip()):
             raise ValueError(f"Invalid source_element_id for {field_id}")
-        if source is not None and field["kind"] not in {"Text", "Presence"}:
+        if "source_element_ids" in field and (
+            not isinstance(sources, list) or not sources
+            or any(not isinstance(item, str) or not item.strip() for item in sources)
+            or len(set(sources)) != len(sources)
+        ):
+            raise ValueError(f"Invalid source_element_ids for {field_id}")
+        if source is not None and sources is not None:
+            raise ValueError(f"Element declaration cannot combine singular and plural source mappings for {field_id}")
+        if (source is not None or sources is not None) and field["kind"] not in {
+            "Text", "Presence", "FreeText", "Handwriting"
+        }:
             raise ValueError(f"Source mapping is unsupported for {field_id}")
+        if field["kind"] == "Handwriting" and source is None:
+            raise ValueError(f"Handwriting requires a singular source mapping for {field_id}")
+        if field["kind"] == "FreeText" and sources is None:
+            raise ValueError(f"FreeText requires a plural source mapping for {field_id}")
+        if sources is not None and field["kind"] != "FreeText":
+            raise ValueError(f"Plural source mapping is only supported for FreeText: {field_id}")
         if "regex" in field:
             if field["kind"] != "Text" or source is None or not isinstance(field["regex"], str):
                 raise ValueError(f"Regex requires a Text source mapping for {field_id}")
