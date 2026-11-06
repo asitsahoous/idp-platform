@@ -25,7 +25,8 @@ services:
       IDP_MODEL_PROVIDER: ${IDP_MODEL_PROVIDER:-fixture}
       IDP_OLLAMA_BASE_URL: http://ollama:11434
       IDP_LOG_LEVEL: ${IDP_LOG_LEVEL:-INFO}
-      IDP_OIDC_ISSUER: ${IDP_OIDC_ISSUER:-}
+      IDP_OIDC_ISSUER: ${IDP_OIDC_ISSUER:?set IDP_OIDC_ISSUER to your identity provider issuer}
+      IDP_OIDC_JWKS_URL: ${IDP_OIDC_JWKS_URL:?set IDP_OIDC_JWKS_URL to your identity provider JWKS endpoint}
       IDP_OIDC_AUDIENCE: ${IDP_OIDC_AUDIENCE:-idp-platform}
       LANGGRAPH_STRICT_MSGPACK: "true"
     volumes: [artifacts:/data/artifacts]

@@ -94,6 +94,24 @@ class LearningLoopAcceptanceTests(_promotion.PromotionAcceptanceTests):
                     routed = [post(f"/v1/releases/{rid}/route", {"subject_key": f"loop-doc-{i}"}, headers=reviewer).json() for i in range(40)]
                     self.assertTrue(all(d["authority"] == "BOUNDED" and d["bucket"] < 25 for d in routed if d["served"]))
                     self.assertTrue(0 < sum(1 for d in routed if d["served"]) < 40)
+                    # 6b. INVALID_PIN, legitimately: a later evaluation record is appended out of band (inserts are
+                    # allowed on the append-only table; no row is edited). The approved snapshot no longer matches
+                    # the latest evaluation, so the next routing step must demote the release.
+                    import psycopg
+                    from psycopg.types.json import Jsonb
+                    with psycopg.connect(self.database_url, autocommit=True) as connection:
+                        extra = self._evaluation()
+                        manifest_sha = connection.execute("SELECT manifest_sha256 FROM evaluation_runs WHERE evaluation_id=%s", (extra,)).fetchone()[0]
+                        heldout_sha = connection.execute("SELECT heldout_label_set_sha256 FROM release_evaluations WHERE release_id=%s LIMIT 1", (rid,)).fetchone()[0]
+                        connection.execute(
+                            "INSERT INTO release_evaluations(evaluation_record_id,release_id,tenant_id,evaluation_id,evaluation_manifest_sha256,"
+                            "heldout_label_set_sha256,calibration_digest,outcome,reasons,recorded_by) VALUES (%s,%s,%s,%s,%s,%s,NULL,'PASS',%s,%s)",
+                            (uuid4(), rid, tenant, extra, manifest_sha, heldout_sha, Jsonb([]), "out-of-band-writer"))
+                    demoted = post(f"/v1/releases/{rid}/route", {"subject_key": "loop-after-pin-change"}, headers=reviewer).json()
+                    self.assertEqual((demoted["served"], demoted["authority"], demoted["state"]), (False, "NONE", "DEMOTED"))
+                    monitor = client.get(f"/v1/releases/{rid}/monitoring", headers=reviewer).json()
+                    self.assertIn("INVALID_PIN", [t["reason_code"] for t in monitor["tripwires"]])
+                    self.assertEqual(client.get(f"/v1/releases/{rid}", headers=reviewer).json()["state"], "DEMOTED")
                     # 7. Invariants: tenant/consent only from JWT, and no direct mutation surfaces exist.
                     self.assertEqual(client.get(f"/v1/releases/{rid}", headers=self._headers(f"other-{uuid4().hex[:6]}", roles=("admin",))).status_code, 404)
                     for method in ("put", "patch", "delete"):
