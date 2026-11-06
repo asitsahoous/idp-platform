@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from typing import Any
 from uuid import UUID, uuid4
@@ -15,6 +16,7 @@ from uuid import UUID, uuid4
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
+from idp_platform.evaluation.calibration import build_calibration_report, verify_calibration
 from idp_platform.storage.execution_repository import IdempotencyConflict, PackageNotFound
 
 STATES = ("DRAFT", "EVALUATED", "INCONCLUSIVE", "APPROVED", "SHADOW", "CANARY", "ACTIVE", "ROLLED_BACK", "DEMOTED")
@@ -36,6 +38,14 @@ TRANSITIONS = {
 _GENERIC_TARGETS = SERVING | TERMINAL
 _TRAINING_CONSENT = {"TENANT_TRAINING_ALLOWED", "PLATFORM_ELEMENT_TRAINING_ALLOWED"}
 _HEX64 = re.compile(r"[0-9a-f]{64}")
+
+
+def _min_stratum() -> int:
+    """Smallest number of sealed held-out labels per document type; env-tunable, never below 1."""
+    try:
+        return max(1, int(os.environ.get("IDP_HELDOUT_MIN_PER_TYPE", "3")))
+    except ValueError:
+        return 3
 
 
 class ReleaseGateDenied(ValueError):
@@ -185,8 +195,35 @@ class ReleaseRepository:
                 fail.append("downstream_decision_incorrect")
             elif metrics.get("downstream_decision_correct") is not True:
                 inconclusive.append("downstream_decision_metric_missing")
-            if release["model_backed"] and not (isinstance(calibration_digest, str) and _HEX64.fullmatch(calibration_digest)):
-                inconclusive.append("valid_calibration_required_for_model_backed_release")
+            strata = {row["document_type_id"]: row["n"] for row in conn.execute(
+                """SELECT pr.document_type_id, count(*) AS n
+                   FROM dataset_snapshots d
+                   CROSS JOIN LATERAL jsonb_array_elements_text(d.label_ids) AS lid(label_id)
+                   JOIN learning_labels l ON l.label_id::text = lid.label_id
+                   JOIN package_runs pr ON pr.run_id = (l.lineage->>'run_id')::uuid
+                   WHERE d.dataset_id=%s GROUP BY pr.document_type_id""", (release["heldout_dataset_id"],)).fetchall()}
+            by_type = metrics.get("by_document_type")
+            minimum = _min_stratum()
+            if not strata:
+                inconclusive.append("heldout_document_types_unknown")
+            elif not isinstance(by_type, dict):
+                inconclusive.append("stratified_metrics_missing")
+            else:
+                for doc_type in sorted(strata):
+                    cell = by_type.get(doc_type)
+                    if strata[doc_type] < minimum:
+                        inconclusive.append(f"stratum_too_small:{doc_type}")
+                    if not isinstance(cell, dict) or not isinstance(cell.get("critical_escape"), dict) \
+                            or not isinstance(cell["critical_escape"].get("escaped"), bool) \
+                            or not isinstance(cell.get("downstream_decision_correct"), bool):
+                        inconclusive.append(f"stratum_metrics_missing:{doc_type}")
+                        continue
+                    if cell["critical_escape"]["escaped"]:
+                        fail.append(f"critical_escape:{doc_type}")
+                    if cell["downstream_decision_correct"] is False:
+                        fail.append(f"downstream_decision_incorrect:{doc_type}")
+            if release["model_backed"]:
+                inconclusive.extend(self._calibration_problems(conn, tenant_id, release, calibration_digest))
             outcome = "FAIL" if fail else "INCONCLUSIVE" if inconclusive else "PASS"
             record_id = uuid4()
             conn.execute(
@@ -199,6 +236,31 @@ class ReleaseRepository:
             self._append(conn, release, state, to_state, actor, f"held-out evaluation {outcome}",
                          {"evaluation_id": str(evaluation_id), "reasons": fail + inconclusive})
             return {"release_id": str(release_id), "outcome": outcome, "reasons": fail + inconclusive, "state": to_state}
+
+    @staticmethod
+    def _calibration_problems(conn: Any, tenant_id: str, release: dict[str, Any], digest: str | None) -> list[str]:
+        model = release["runtime_config"].get("model")
+        if not isinstance(model, str) or not model:
+            return ["model_reference_missing_from_runtime_config"]
+        if not (isinstance(digest, str) and _HEX64.fullmatch(digest)):
+            return ["valid_calibration_required_for_model_backed_release"]
+        row = conn.execute("SELECT report FROM calibration_reports WHERE tenant_id=%s AND report_sha256=%s",
+                           (tenant_id, digest)).fetchone()
+        if row is None:
+            return ["calibration_not_found"]
+        problem = verify_calibration(row["report"], model_reference=model)
+        return [problem] if problem else []
+
+    def record_calibration(self, tenant_id: str, *, model_reference: str, samples: list[tuple[float, bool]],
+                           actor: str) -> dict[str, Any]:
+        report = build_calibration_report(samples, model_reference=model_reference)
+        with self.pool.connection() as conn, conn.transaction():
+            inserted = conn.execute(
+                "INSERT INTO calibration_reports(report_id,tenant_id,report_sha256,model_reference,status,report,recorded_by) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (tenant_id,report_sha256) DO NOTHING RETURNING report_id",
+                (uuid4(), tenant_id, report["report_sha256"], model_reference, report["status"], Jsonb(report), actor)).fetchone()
+        return {"report_sha256": report["report_sha256"], "status": report["status"], "n": report["n"],
+                "ece": report["ece"], "created": inserted is not None, "runtime_mutation": "none"}
 
     def approve(self, tenant_id: str, release_id: UUID, *, approver_id: str, rationale: str) -> dict[str, Any]:
         with self.pool.connection() as conn, conn.transaction():

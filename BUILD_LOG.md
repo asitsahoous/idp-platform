@@ -344,3 +344,5 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Validation: 36 acceptance tests on a fresh database, 23 focused tests, 5 classifier tests.
 
 - Phase A: reuse-safe tests, Windows-safe backup tests, persisted canonical parse artifact, M2 second-sector gate test.
+
+- Phase B: calibration reports + route verification, stratified held-out gate, cost metric, omission/fabrication, scorecard proposal.

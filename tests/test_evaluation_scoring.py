@@ -16,7 +16,7 @@ class EvaluationScoringTests(unittest.TestCase):
         self.assertEqual(attempt["token_estimate"], 5)
     def test_uncalibrated_ollama_fails_closed_to_review(self) -> None:
         self.assertEqual(route_with_calibration(provider="ollama", model="local", calibration_digest=None, confidence=0.99), "REVIEW_REQUIRED")
-        self.assertEqual(route_with_calibration(provider="ollama", model="local", calibration_digest="c" * 64, confidence=0.99), "CALIBRATED_OLLAMA")
+        self.assertEqual(route_with_calibration(provider="ollama", model="local", calibration_digest="c" * 64, confidence=0.99), "REVIEW_REQUIRED")  # bare digest is not calibration
     def test_evaluation_manifest_is_hash_pinned_and_deterministic(self) -> None:
         pins = {"fixture": "a" * 64}
         config = {"model": "b" * 64}

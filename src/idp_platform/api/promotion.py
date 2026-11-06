@@ -86,6 +86,27 @@ class FreezeInput(BaseModel):
     reason: str = Field(min_length=1, max_length=1000)
 
 
+class CalibrationSample(BaseModel):
+    model_config = {"extra": "forbid"}
+    confidence: float = Field(ge=0, le=1)
+    correct: bool
+
+
+class CalibrationInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    model_reference: str = Field(min_length=1, max_length=200)
+    samples: list[CalibrationSample] = Field(min_length=1, max_length=20000)
+
+
+@router.post("/calibrations", status_code=202)
+def record_calibration(request: Request, body: CalibrationInput) -> dict:
+    """The server computes ECE and the digest; callers cannot assert a calibration outcome."""
+    principal = _admin(request)
+    return _guard(lambda: request.app.state.releases.record_calibration(
+        principal.tenant_id, model_reference=body.model_reference,
+        samples=[(s.confidence, s.correct) for s in body.samples], actor=principal.subject))
+
+
 @router.post("/releases", status_code=202)
 def create_release(request: Request, body: ReleaseInput,
                    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")]) -> JSONResponse:

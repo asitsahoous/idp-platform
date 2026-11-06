@@ -25,11 +25,18 @@ def _sha(text: str) -> str:
 class PromotionAcceptanceTests(_playground.PlaygroundAcceptanceTests):
     """Reuses the playground fixtures; the inherited tests are disabled below."""
 
-    def _evaluation(self, *, escaped=False, correct=True, suite="held-out:fixture"):
+    def _environment(self):
+        return {**super()._environment(), "IDP_HELDOUT_MIN_PER_TYPE": "1"}
+
+    def _evaluation(self, *, escaped=False, correct=True, suite="held-out:fixture", stratum_escaped=None, by_type=True):
         pool = create_pool(self.database_url)
         try:
             manifest = {"manifest_sha256": _sha(uuid4().hex), "suite_id": suite, "route": "fixture"}
             metrics = {"critical_escape": {"escaped": escaped}, "downstream_decision_correct": correct}
+            if by_type:
+                metrics["by_document_type"] = {"certificate_of_insurance": {
+                    "critical_escape": {"escaped": escaped if stratum_escaped is None else stratum_escaped},
+                    "downstream_decision_correct": correct}}
             return EvaluationRepository(pool).record(manifest, metrics, [])[0]
         finally:
             pool.close()
@@ -114,8 +121,30 @@ class PromotionAcceptanceTests(_playground.PlaygroundAcceptanceTests):
                     self.assertEqual(post(f"/v1/releases/{release_id}/approval", {"rationale": "x"}, headers=approver).status_code, 409)
                     unsealed = post(base, {"evaluation_id": str(self._evaluation(suite="dev:open"))})
                     self.assertNotEqual(unsealed.json()["state"], "EVALUATED")
+                    flat = post(base, {"evaluation_id": str(self._evaluation(by_type=False))})
+                    self.assertEqual((flat.json()["state"], flat.json()["reasons"]), ("INCONCLUSIVE", ["stratified_metrics_missing"]))
+                    hidden = post(base, {"evaluation_id": str(self._evaluation(stratum_escaped=True))})  # aggregate hides a per-type escape
+                    self.assertEqual(hidden.json()["reasons"], ["critical_escape:certificate_of_insurance"])
+                    self.assertNotEqual(hidden.json()["state"], "EVALUATED")
                     good = post(base, {"evaluation_id": str(self._evaluation())})
                     self.assertEqual(good.json()["state"], "EVALUATED", good.text)
+
+                    # Model-backed releases need a server-computed, valid, model-matched calibration report.
+                    mb = post("/v1/releases", release_body(runtime_config={"route": "ollama", "model": "ollama:m"}, model_backed=True)).json()["release_id"]
+                    mbase = f"/v1/releases/{mb}/evaluations"
+                    ev = lambda **kw: post(mbase, {"evaluation_id": str(self._evaluation()), **kw}).json()
+                    self.assertIn("valid_calibration_required_for_model_backed_release", ev()["reasons"])
+                    self.assertEqual(ev(calibration_digest="a" * 64)["reasons"], ["calibration_not_found"])
+                    thin = post("/v1/calibrations", {"model_reference": "ollama:m", "samples": [{"confidence": 0.9, "correct": True}] * 5}, key=False)
+                    self.assertEqual((thin.status_code, thin.json()["status"]), (202, "INSUFFICIENT_SAMPLES"))
+                    self.assertEqual(ev(calibration_digest=thin.json()["report_sha256"])["reasons"], ["calibration_insufficient_samples"])
+                    other_model = post("/v1/calibrations", {"model_reference": "ollama:x", "samples": [{"confidence": 0.9, "correct": i % 10 != 0} for i in range(100)]}, key=False)
+                    self.assertEqual(ev(calibration_digest=other_model.json()["report_sha256"])["reasons"], ["calibration_model_mismatch"])
+                    valid = post("/v1/calibrations", {"model_reference": "ollama:m", "samples": [{"confidence": 0.9, "correct": i % 10 != 0} for i in range(100)]}, key=False)
+                    self.assertEqual(valid.json()["status"], "VALID", valid.text)
+                    self.assertEqual(post("/v1/calibrations", {"model_reference": "ollama:m", "samples": [{"confidence": 2, "correct": True}]}, key=False).status_code, 422)
+                    self.assertEqual(post("/v1/calibrations", {"model_reference": "ollama:m", "samples": [{"confidence": 0.9, "correct": True}]}, headers=reviewer, key=False).status_code, 403)
+                    self.assertEqual(ev(calibration_digest=valid.json()["report_sha256"])["state"], "EVALUATED")
 
                     # Self-approval is denied; a freeze blocks approval; then a second admin approves.
                     self.assertEqual(post(f"/v1/releases/{release_id}/approval", {"rationale": "mine"}, headers=creator).status_code, 409)
@@ -145,7 +174,7 @@ class PromotionAcceptanceTests(_playground.PlaygroundAcceptanceTests):
                     self.assertEqual(states[0], "DRAFT")
                     self.assertIn("APPROVED", states)
                     summary = client.get("/v1/playground/promotion", headers=reviewer).json()
-                    self.assertEqual(summary["releases_by_state"], {"ROLLED_BACK": 1})
+                    self.assertEqual(summary["releases_by_state"], {"ROLLED_BACK": 1, "EVALUATED": 1})  # EVALUATED is the model-backed calibration release
 
                     # M5.5: shadow has no authority, canary is bounded/deterministic, tripwires demote.
                     second = post("/v1/releases", release_body(runtime_config={"route": "fixture", "canary_percent": 25}))

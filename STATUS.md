@@ -31,3 +31,9 @@ Before treating local recovery as operationally proven, perform a user-approved 
 - Acceptance suite is reuse-independent (41 tests pass twice on one DB); local-backup tests skip symlink/POSIX-mode asserts on Windows with explicit reasons.
 - Sandbox/Docling parse output is persisted as digest-verified runs/<run>/parse.json (PARSE_ARTIFACT_RECORDED event); stage-execution trigger uses it, requires source binding, refuses tampered bytes.
 - Named M2 gate: tests/acceptance/test_m2_second_sector.py (insurance + trade finance through the same worker).
+
+## Phase B checkpoint (evaluation)
+- Calibration: server-computed reports (ECE<=0.10, n>=50, <=30 days, model-matched), migration 019, POST /v1/calibrations (admin). A bare digest no longer routes; model-backed release evaluation needs a stored valid report.
+- Held-out gate is stratified by document type (per-type escape/decision metrics required; small strata INCONCLUSIVE; IDP_HELDOUT_MIN_PER_TYPE, default 3).
+- fully_loaded_cost_per_accepted_page computed only from explicit inputs; omission/fabrication reported separately.
+- docs/scorecard-proposal.md awaits user sign-off; no combined score.
