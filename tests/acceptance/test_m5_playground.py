@@ -42,10 +42,10 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
             "IDP_OIDC_HS256_TEST_KEY": KEY, "IDP_ARTIFACT_ROOT": self.artifacts.name,
         }
 
-    def _headers(self, tenant, roles=("operator", "reviewer"), consent=(), permissions=()):
+    def _headers(self, tenant, roles=("operator", "reviewer"), consent=(), permissions=(), subject=None):
         token = mint_local_test_token(
             key=KEY, issuer="https://local-idp.test", audience="idp-platform",
-            subject=f"{tenant}-user", tenant_id=tenant, roles=roles, consent=consent, permissions=permissions,
+            subject=subject or f"{tenant}-user", tenant_id=tenant, roles=roles, consent=consent, permissions=permissions,
         )
         return {"Authorization": f"Bearer {token}"}
 
@@ -65,7 +65,7 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
                     self.assertEqual(forbidden.status_code, 403)
                     self.assertEqual(client.get("/v1/playground/evaluations", headers=self._headers("t")).status_code, 403)
                     promotion = client.get("/v1/playground/promotion", headers=self._headers("t"))
-                    self.assertEqual(promotion.json()["status"], "NOT_CONFIGURED")
+                    self.assertEqual(promotion.json(), {"learning_frozen": False, "releases_by_state": {}})
             finally:
                 get_settings.cache_clear()
 

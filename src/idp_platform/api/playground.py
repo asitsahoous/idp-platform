@@ -345,5 +345,9 @@ def list_pattern_proposals(request: Request) -> list[dict]:
 
 @router.get("/v1/playground/promotion")
 def promotion_status(request: Request) -> dict:
-    _principal(request, *_READ_ROLES)
-    return {"status": "NOT_CONFIGURED", "detail": "The governed promotion plane is not implemented yet."}
+    principal = _principal(request, *_READ_ROLES)
+    releases = request.app.state.releases
+    by_state: dict[str, int] = {}
+    for release in releases.list(principal.tenant_id):
+        by_state[release["state"]] = by_state.get(release["state"], 0) + 1
+    return {**releases.freeze_status(principal.tenant_id), "releases_by_state": by_state}

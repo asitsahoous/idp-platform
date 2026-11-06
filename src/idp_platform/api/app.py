@@ -63,6 +63,8 @@ from idp_platform.storage.field_review_repository import FieldReviewRepository
 from idp_platform.storage.dataset_repository import DatasetRepository
 from idp_platform.storage.playground_repository import PlaygroundRepository
 from idp_platform.storage.pattern_repository import PatternMemoryRepository
+from idp_platform.storage.release_repository import ReleaseRepository
+from idp_platform.api.promotion import router as promotion_router
 from idp_platform.api.playground import router as playground_router
 
 logger = logging.getLogger("idp_platform.api")
@@ -178,6 +180,7 @@ async def lifespan(app: FastAPI):
     app.state.datasets = DatasetRepository(pool)
     app.state.playground = PlaygroundRepository(pool)
     app.state.patterns = PatternMemoryRepository(pool)
+    app.state.releases = ReleaseRepository(pool)
     app.state.artifacts = LocalFilesystemArtifactStore(settings.artifact_root)
     try:
         yield
@@ -193,6 +196,7 @@ app = FastAPI(
 )
 
 app.include_router(playground_router)
+app.include_router(promotion_router)
 
 
 @app.middleware("http")
