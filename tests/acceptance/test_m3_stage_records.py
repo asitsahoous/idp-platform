@@ -189,6 +189,7 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
             self.assertEqual(apply_migrations(upgrade_url), [
                 "008_document_stage_records.sql", "009_learning_candidates.sql",
                 "010_packet_comparison_findings.sql",
+                "011_evaluation_runs.sql",
             ])
             # Inspect stored state before calling a repository method that could
             # refresh completeness: the migration itself must invalidate it.

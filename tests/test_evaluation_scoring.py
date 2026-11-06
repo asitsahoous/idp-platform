@@ -1,0 +1,30 @@
+from __future__ import annotations
+
+import unittest
+
+from idp_platform.evaluation.scoring import score_manifest
+from idp_platform.evaluation.manifest import build_evaluation_manifest
+from idp_platform.evaluation.routing import route_with_calibration
+
+
+class EvaluationScoringTests(unittest.TestCase):
+    def test_uncalibrated_ollama_fails_closed_to_review(self) -> None:
+        self.assertEqual(route_with_calibration(provider="ollama", model="local", calibration_digest=None, confidence=0.99), "REVIEW_REQUIRED")
+        self.assertEqual(route_with_calibration(provider="ollama", model="local", calibration_digest="c" * 64, confidence=0.99), "CALIBRATED_OLLAMA")
+    def test_evaluation_manifest_is_hash_pinned_and_deterministic(self) -> None:
+        pins = {"fixture": "a" * 64}
+        config = {"model": "b" * 64}
+        first = build_evaluation_manifest(suite_id="held-out", fixture_hashes=pins, configuration_pins=config, route="fixture")
+        self.assertEqual(first, build_evaluation_manifest(suite_id="held-out", fixture_hashes=pins, configuration_pins=config, route="fixture"))
+        with self.assertRaises(ValueError):
+            build_evaluation_manifest(suite_id="held-out", fixture_hashes={"fixture": "bad"}, configuration_pins=config, route="fixture")
+    def test_exception_and_critical_escape_metrics_are_separate(self) -> None:
+        expected = {"fixture_for": "x", "fields": [{"field_id": "required", "normalized_value": "v", "null_reason": None, "evidence_element_ids": ["e"], "disposition": "exception"}], "document_outcome_after_first_pass": {"acceptance_state": "PENDING_REVIEW"}}
+        manifest = {"extraction": {"required": {"normalized_value": "v", "null_reason": None, "evidence": [{"element_id": "e"}]}}, "parse_element_ids": ["e"], "acceptance_state": "PENDING_REVIEW", "exception_fields": []}
+        metrics = score_manifest(manifest, expected)["metrics"]
+        self.assertEqual(metrics["exception_detection"]["missed"], ["required"])
+        self.assertTrue(metrics["critical_escape"]["escaped"])
+
+
+if __name__ == "__main__":
+    unittest.main()

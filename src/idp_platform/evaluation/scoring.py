@@ -52,6 +52,9 @@ def score_manifest(manifest: dict[str, Any], expected: dict[str, Any]) -> dict[s
         manifest["acceptance_state"] == expected["document_outcome_after_first_pass"]["acceptance_state"]
         and sorted(manifest["exception_fields"]) == expected_exceptions
     )
+    expected_exception_set = set(expected_exceptions)
+    actual_exception_set = set(manifest.get("exception_fields", []))
+    critical_escape = bool(expected_exception_set - actual_exception_set)
     return {
         "evaluation_version": "1",
         "fixture": expected["fixture_for"],
@@ -64,6 +67,12 @@ def score_manifest(manifest: dict[str, Any], expected: dict[str, Any]) -> dict[s
             },
             "field_completeness": {"complete": complete, "total": total, "rate": complete / total if total else None},
             "downstream_decision_correct": decision_correct,
+            "exception_detection": {
+                "expected": len(expected_exception_set), "observed": len(actual_exception_set),
+                "missed": sorted(expected_exception_set - actual_exception_set),
+                "spurious": sorted(actual_exception_set - expected_exception_set),
+            },
+            "critical_escape": {"escaped": critical_escape, "fields": sorted(expected_exception_set - actual_exception_set)},
             "fully_loaded_cost_per_accepted_page": None,
         },
         "grounding_note": (
