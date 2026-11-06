@@ -17,7 +17,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
 from idp_platform.config import get_settings
-from idp_platform.contracts.base import ExecutionContext
+from idp_platform.contracts.base import ArtifactRef, ExecutionContext
+from idp_platform.contracts.packet import (DocumentStage, DocumentStageSubmission, PacketSubmission, StageDisposition)
 from idp_platform.contracts.learning import (
     AdjudicationStatus,
     ConsentState,
@@ -28,7 +29,7 @@ from idp_platform.contracts.learning import (
 )
 from idp_platform.contracts.review import ReviewAction, ReviewDecisionSubmission
 from idp_platform.domains.registry import (
-    UnknownTypeSnapshot, resolve_domain_binding, resolve_retry_policy, resolve_type_snapshot,
+    UnknownTypeSnapshot, resolve_domain_binding, resolve_packet_manifest, resolve_retry_policy, resolve_type_snapshot,
 )
 from idp_platform.runtime.graph_registry import current_graph_build
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
@@ -40,6 +41,8 @@ from idp_platform.storage.execution_repository import (
     PackageNotFound,
     ReviewCaseUnavailable,
 )
+
+from idp_platform.storage.packet_repository import PacketRepository
 
 logger = logging.getLogger("idp_platform.api")
 
@@ -93,6 +96,7 @@ async def lifespan(app: FastAPI):
     app.state.settings = settings
     app.state.pool = pool
     app.state.repository = ExecutionRepository(pool)
+    app.state.packet_repository = PacketRepository(pool)
     app.state.artifacts = LocalFilesystemArtifactStore(settings.artifact_root)
     try:
         yield
@@ -372,3 +376,190 @@ def submit_review_decision(
             "resume": "queued",
         },
     )
+
+
+class PacketInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    sector_id: str = Field(min_length=1, max_length=80)
+    packet_type_id: str = Field(min_length=1, max_length=80)
+    packet_version: str = Field(min_length=1, max_length=80)
+
+
+class SourceArtifactInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    artifact_id: str = Field(min_length=1, max_length=500)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    media_type: str = Field(min_length=1, max_length=200)
+    byte_length: int = Field(gt=0, strict=True)
+
+
+class PacketDocumentInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    source_artifact: SourceArtifactInput
+    original_pages: list[Annotated[int, Field(ge=1, le=2_147_483_647, strict=True)]] = Field(min_length=1)
+    provenance: dict[str, Any] = Field(min_length=1)
+
+
+class DocumentStageInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    disposition: StageDisposition
+    provenance: dict[str, Any] = Field(min_length=1)
+    reason_code: str | None = Field(default=None, min_length=1, max_length=200)
+    document_type_id: str | None = Field(default=None, min_length=1, max_length=80)
+    candidate_document_types: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(default_factory=list)
+    resolved_pages: list[Annotated[int, Field(ge=1, le=2_147_483_647, strict=True)]] = Field(default_factory=list)
+
+
+class DocumentRunInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    run_id: UUID
+
+
+def _packet_policy(packet: dict):
+    try:
+        return resolve_packet_manifest(packet["sector_id"], packet["packet_type_id"], packet["packet_version"])
+    except (UnknownTypeSnapshot, ValueError) as exc:
+        raise HTTPException(409, "Pinned packet manifest is unavailable") from exc
+
+
+def _packet_exception(exc: Exception) -> HTTPException:
+    if isinstance(exc, PackageNotFound):
+        return HTTPException(404, str(exc))
+    if isinstance(exc, IdempotencyConflict):
+        return HTTPException(409, str(exc))
+    return HTTPException(400, str(exc))
+
+
+@app.post("/v1/packets", status_code=202)
+def submit_packet(
+    request: Request, packet: PacketInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
+) -> JSONResponse:
+    tenant = _tenant(tenant_id)
+    if not idempotency_key.strip() or len(idempotency_key) > 200:
+        raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
+    try:
+        _, manifest_digest = resolve_packet_manifest(packet.sector_id, packet.packet_type_id, packet.packet_version)
+    except UnknownTypeSnapshot as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    payload = {**packet.model_dump(), "manifest_digest": manifest_digest}
+    try:
+        result = request.app.state.packet_repository.submit_packet(PacketSubmission(
+            tenant_id=tenant, idempotency_key=idempotency_key.strip(),
+            request_digest=PacketRepository._digest(payload), manifest_digest=manifest_digest,
+            **packet.model_dump(),
+        ))
+    except IdempotencyConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return JSONResponse(status_code=202 if result.created else 200, content={
+        "packet_id": str(result.packet_id), "status": result.status.value, "created": result.created,
+        "manifest_digest": manifest_digest,
+    })
+
+
+@app.get("/v1/packets/{packet_id}")
+def get_packet(
+    request: Request, packet_id: UUID,
+    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
+) -> dict:
+    tenant = _tenant(tenant_id)
+    repository = request.app.state.packet_repository
+    packet = repository.get_packet(tenant, packet_id)
+    if packet is None:
+        raise HTTPException(404, "Packet not found")
+    manifest, digest = _packet_policy(packet)
+    try:
+        completeness = repository.evaluate_completeness(tenant, packet_id, manifest, digest)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {**repository.get_packet(tenant, packet_id), "completeness": completeness}
+
+
+@app.get("/v1/packets/{packet_id}/events")
+def get_packet_events(
+    request: Request, packet_id: UUID,
+    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
+) -> list[dict]:
+    events = request.app.state.packet_repository.list_packet_events(_tenant(tenant_id), packet_id)
+    if events is None:
+        raise HTTPException(404, "Packet not found")
+    return events
+
+
+@app.post("/v1/packets/{packet_id}/documents", status_code=202)
+def register_packet_document(
+    request: Request, packet_id: UUID, document: PacketDocumentInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
+) -> JSONResponse:
+    try:
+        result = request.app.state.packet_repository.register_document(
+            _tenant(tenant_id), packet_id, idempotency_key=idempotency_key,
+            source_artifact=ArtifactRef(**document.source_artifact.model_dump()),
+            original_pages=tuple(document.original_pages), provenance=document.provenance,
+        )
+    except (PackageNotFound, ValueError) as exc:
+        raise _packet_exception(exc) from exc
+    return JSONResponse(status_code=202 if result.created else 200, content={
+        "packet_document_id": str(result.packet_document_id), "created": result.created,
+    })
+
+
+@app.get("/v1/packets/{packet_id}/documents")
+def get_packet_documents(
+    request: Request, packet_id: UUID,
+    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
+) -> list[dict]:
+    try:
+        return request.app.state.packet_repository.list_documents(_tenant(tenant_id), packet_id)
+    except PackageNotFound as exc:
+        raise _packet_exception(exc) from exc
+
+
+@app.post("/v1/packets/{packet_id}/documents/{packet_document_id}/run")
+def link_packet_document_run(
+    request: Request, packet_id: UUID, packet_document_id: UUID, document_run: DocumentRunInput,
+    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
+) -> dict:
+    try:
+        created = request.app.state.packet_repository.link_document_run(
+            _tenant(tenant_id), packet_id, packet_document_id, document_run.run_id,
+        )
+    except (PackageNotFound, ValueError) as exc:
+        raise _packet_exception(exc) from exc
+    return {"packet_document_id": str(packet_document_id), "run_id": str(document_run.run_id), "created": created}
+
+
+@app.post("/v1/packets/{packet_id}/documents/{packet_document_id}/stages/{stage}", status_code=202)
+def record_packet_document_stage(
+    request: Request, packet_id: UUID, packet_document_id: UUID, stage: DocumentStage,
+    result: DocumentStageInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
+) -> JSONResponse:
+    try:
+        recorded = request.app.state.packet_repository.record_document_stage(DocumentStageSubmission(
+            tenant_id=_tenant(tenant_id), packet_id=packet_id, packet_document_id=packet_document_id,
+            idempotency_key=idempotency_key, stage=stage, disposition=result.disposition,
+            provenance=result.provenance, reason_code=result.reason_code, document_type_id=result.document_type_id,
+            candidate_document_types=tuple(result.candidate_document_types), resolved_pages=tuple(result.resolved_pages),
+        ))
+    except (PackageNotFound, ValueError) as exc:
+        raise _packet_exception(exc) from exc
+    return JSONResponse(status_code=202 if recorded.created else 200, content={
+        "stage_record_id": str(recorded.stage_record_id), "created": recorded.created,
+    })
+
+
+@app.get("/v1/packets/{packet_id}/documents/{packet_document_id}/stages")
+def get_packet_document_stages(
+    request: Request, packet_id: UUID, packet_document_id: UUID,
+    tenant_id: Annotated[str, Header(alias="X-Tenant-ID")] = "local-dev",
+) -> list[dict]:
+    try:
+        return request.app.state.packet_repository.list_document_stages(_tenant(tenant_id), packet_id, packet_document_id)
+    except PackageNotFound as exc:
+        raise _packet_exception(exc) from exc
