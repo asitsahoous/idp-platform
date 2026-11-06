@@ -5,9 +5,13 @@ import unittest
 from idp_platform.evaluation.scoring import score_manifest
 from idp_platform.evaluation.manifest import build_evaluation_manifest
 from idp_platform.evaluation.routing import route_with_calibration
+from idp_platform.evaluation.attempts import model_attempt
 
 
 class EvaluationScoringTests(unittest.TestCase):
+    def test_local_attempt_telemetry_is_normalized(self) -> None:
+        attempt = model_attempt(provider="ollama", model_reference="ollama:test", route="CALIBRATED_OLLAMA", latency_ms=7, usage={"prompt_eval_count": "2", "eval_count": "3"}, configuration_pin="d" * 64)
+        self.assertEqual(attempt["token_estimate"], 5)
     def test_uncalibrated_ollama_fails_closed_to_review(self) -> None:
         self.assertEqual(route_with_calibration(provider="ollama", model="local", calibration_digest=None, confidence=0.99), "REVIEW_REQUIRED")
         self.assertEqual(route_with_calibration(provider="ollama", model="local", calibration_digest="c" * 64, confidence=0.99), "CALIBRATED_OLLAMA")
