@@ -6,6 +6,8 @@ from idp_platform.evaluation.scoring import score_manifest
 from idp_platform.evaluation.manifest import build_evaluation_manifest
 from idp_platform.evaluation.routing import route_with_calibration
 from idp_platform.evaluation.attempts import model_attempt
+from idp_platform.evaluation.runner import compare_fixture_and_local
+from idp_platform.providers.model_gateway import ModelResponse
 
 
 class EvaluationScoringTests(unittest.TestCase):
@@ -28,6 +30,16 @@ class EvaluationScoringTests(unittest.TestCase):
         metrics = score_manifest(manifest, expected)["metrics"]
         self.assertEqual(metrics["exception_detection"]["missed"], ["required"])
         self.assertTrue(metrics["critical_escape"]["escaped"])
+
+    def test_uncalibrated_local_comparison_has_no_decision_authority(self) -> None:
+        class Gateway:
+            def invoke(self, request):
+                return ModelResponse(request.request_id, request.model_profile, {"proposal": True}, {"eval_count": "2"}, "ollama:test")
+        expected = {"fixture_for": "x", "fields": [], "document_outcome_after_first_pass": {"acceptance_state": "AUTO_ACCEPTED"}}
+        fixture = {"extraction": {}, "parse_element_ids": [], "acceptance_state": "AUTO_ACCEPTED", "exception_fields": []}
+        result = compare_fixture_and_local(suite_id="held-out", fixture_manifest=fixture, expected=expected, configuration={"model": "local"}, gateway=Gateway())
+        self.assertEqual(result["local"]["route"], "REVIEW_REQUIRED")
+        self.assertEqual(result["local"]["decision_authority"], "none")
 
 
 if __name__ == "__main__":
