@@ -158,3 +158,12 @@ element-cell pin mismatches.
 - Final integration verification passed: 30 strict PostgreSQL acceptance tests
   and 23 focused regression/safety tests. The logged worker exception in the
   intentional pin-tampering test is expected and asserted as fail-closed.
+
+## M5 playground planning checkpoint
+
+- `docs/m5-playground-promotion-plan.md` is the decision-complete handoff for
+  the remaining local-first M5 implementation.
+- It adds a unified operator/developer playground with evidence overlays and
+  bounded HITL image annotation, append-only pattern memory, governed
+  promotion, local operations, and Compose acceptance drills.
+- Cursor and Claude Code continuation prompts are in `CURSOR_HANDOFF.md`.
