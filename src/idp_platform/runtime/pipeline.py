@@ -3,47 +3,54 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Protocol, TypedDict
+import re
+from typing import Any, NotRequired, Required, TypedDict
 
 from jsonschema import Draft202012Validator
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
+from idp_platform.contracts.base import AcceptanceState, ExecutionStatus, GovernanceStatus
+from idp_platform.contracts.domain import DomainHarness, ElementContract, RetryPolicy
 
-class DomainHarness(Protocol):
-    """Domain pack operations plugged into the sector-neutral graph."""
 
-    def extract(self, parse_artifact: dict[str, Any]) -> dict[str, Any]: ...
-    def initial_attempts(self, parse_artifact: dict[str, Any]) -> list[dict[str, Any]]: ...
-    def verify(self, parse_artifact: dict[str, Any], extraction: dict[str, Any]) -> dict[str, Any]: ...
-    def retry(self, parse_artifact: dict[str, Any], extraction: dict[str, Any], field_id: str) -> dict[str, Any]: ...
-    def retry_attempt(self, extraction: dict[str, Any], field_id: str) -> dict[str, Any]: ...
-    def apply_rules(self, extraction: dict[str, Any], attempts: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
+AttemptExecutor = Callable[[str, dict[str, Any], Callable[[], dict[str, Any]]], dict[str, Any]]
 
 
 class PipelineState(TypedDict, total=False):
-    run_id: str
-    type_snapshot: dict[str, str]
-    execution_context: dict[str, Any]
-    parse_artifact: dict[str, Any]
-    schema: dict[str, Any]
-    source_artifact_id: str
-    source_artifact_sha256: str
-    extraction: dict[str, Any]
-    attempts: list[dict[str, Any]]
-    retry_count: int
-    retry_fields: list[str]
-    evidence_errors: list[str]
-    validation_errors: list[str]
-    rules: list[dict[str, Any]]
-    exception_fields: list[str]
-    acceptance_state: str
-    governance_status: str
-    execution_status: str
-    review_case_id: str
-    review_decision: dict[str, Any]
-    review_outcome: str
-    manifest: dict[str, Any]
+    """Durable graph state with explicit overwrite-only channel semantics.
+
+    This graph is sequential: each node emits a complete replacement for its
+    collection-valued fields. It intentionally has no append reducer; one
+    would duplicate attempts/rules whenever a checkpointed node replays.
+    A future parallel graph must introduce a domain-specific reducer and
+    idempotency identity for every concurrently written collection.
+    """
+
+    run_id: Required[str]
+    type_snapshot: Required[dict[str, str]]
+    execution_context: Required[dict[str, Any]]
+    parse_artifact: Required[dict[str, Any]]
+    schema: Required[dict[str, Any]]
+    retry_policy: Required[RetryPolicy]
+    element_contract: Required[ElementContract]
+    source_artifact_id: Required[str]
+    source_artifact_sha256: Required[str]
+    extraction: NotRequired[dict[str, Any]]
+    attempts: NotRequired[list[dict[str, Any]]]
+    attempt_counts: NotRequired[dict[str, int]]
+    retry_fields: NotRequired[list[str]]
+    evidence_errors: NotRequired[list[str]]
+    validation_errors: NotRequired[list[str]]
+    rules: NotRequired[list[dict[str, Any]]]
+    exception_fields: NotRequired[list[str]]
+    acceptance_state: NotRequired[AcceptanceState]
+    governance_status: NotRequired[GovernanceStatus]
+    execution_status: NotRequired[ExecutionStatus]
+    review_case_id: NotRequired[str]
+    review_decision: NotRequired[dict[str, Any]]
+    review_outcome: NotRequired[AcceptanceState]
+    manifest: NotRequired[dict[str, Any]]
 
 
 def _json_schema(type_schema: dict[str, Any]) -> dict[str, Any]:
@@ -97,30 +104,113 @@ def _validate_values(state: PipelineState) -> list[str]:
 
 def _verify_evidence(state: PipelineState) -> list[str]:
     parse_artifact = state["parse_artifact"]
+    declarations = {field["field_id"]: field for field in state["element_contract"]["fields"]}
     elements = {item["element_id"]: item for item in parse_artifact.get("elements", [])}
+    pages = {item.get("page_number"): item for item in parse_artifact.get("pages", [])}
     errors: list[str] = []
     for field_id, field in state["extraction"].items():
+        declaration = declarations.get(field_id)
+        if declaration is None:
+            errors.append(f"{field_id}: extraction emitted an undeclared element field")
         value = field.get("normalized_value")
         evidence = field.get("evidence", [])
         if value is None and not field.get("null_reason"):
             errors.append(f"{field_id}: null value is missing null_reason")
-        if value is not None and not evidence:
+        if value is not None and declaration and declaration["evidence_required"] and not evidence:
             errors.append(f"{field_id}: non-null value has no evidence")
         for region in evidence:
             element = elements.get(region.get("element_id"))
             if element is None:
                 errors.append(f"{field_id}: evidence references unknown element {region.get('element_id')}")
                 continue
-            bbox = region.get("bbox", element.get("bbox"))
-            if not isinstance(bbox, list) or len(bbox) != 4 or bbox[2] < bbox[0] or bbox[3] < bbox[1]:
+            page_number = region.get("page")
+            page = pages.get(page_number)
+            if page is None or page_number != element.get("page"):
+                errors.append(f"{field_id}: evidence page does not match the source element")
+                continue
+            if not page.get("coordinate_system"):
+                errors.append(f"{field_id}: source page has no coordinate system")
+                continue
+            bbox = region.get("bbox")
+            element_bbox = element.get("bbox")
+            if (
+                not _valid_bbox(bbox)
+                or not _valid_bbox(element_bbox)
+                or bbox[2] > page.get("width", 0)
+                or bbox[3] > page.get("height", 0)
+            ):
                 errors.append(f"{field_id}: evidence has an invalid bounding box")
+                continue
+            if not _overlaps(bbox, element_bbox):
+                errors.append(f"{field_id}: evidence region does not overlap its source element")
+            quote = region.get("quote")
+            if not isinstance(quote, str) or not quote.strip():
+                errors.append(f"{field_id}: evidence is missing its source quote")
+            elif not _quote_is_in_element(quote, element):
+                errors.append(f"{field_id}: evidence quote is not present in its source element")
     return errors
+
+
+def _valid_bbox(bbox: Any) -> bool:
+    return (
+        isinstance(bbox, list)
+        and len(bbox) == 4
+        and all(isinstance(value, (int, float)) for value in bbox)
+        and bbox[2] > bbox[0]
+        and bbox[3] > bbox[1]
+    )
+
+
+def _overlaps(left: list[float], right: list[float]) -> bool:
+    return left[0] < right[2] and right[0] < left[2] and left[1] < right[3] and right[1] < left[3]
+
+
+def _quote_is_in_element(quote: str, element: dict[str, Any]) -> bool:
+    """Verify normalized text against a canonical element source region."""
+    candidates = [element.get("text", "")]
+    candidates.extend(
+        cell.get("text", "")
+        for row in element.get("rows", [])
+        for cell in row.get("cells", [])
+    )
+    candidates.extend(line.get("text", "") for line in element.get("lines", []))
+    normalized_quote = _normalize_quote(quote)
+    return any(normalized_quote in _normalize_quote(candidate) for candidate in candidates)
+
+
+def _normalize_quote(value: str) -> str:
+    return re.sub(r"\s+", " ", value).strip().casefold()
+
+
+def _next_retry_field(state: PipelineState) -> str | None:
+    """Choose one eligible field deterministically from the pinned policy."""
+    policy = state["retry_policy"]
+    for field_id in sorted(set(state.get("retry_fields", []))):
+        max_attempts = policy["field_max_attempts"].get(field_id, policy["default_max_attempts"])
+        if state["attempt_counts"][field_id] < max_attempts:
+            return field_id
+    return None
+
+
+def package_recursion_limit(schema: dict[str, Any], retry_policy: RetryPolicy) -> int:
+    """Allow the complete configured retry budget and the terminal graph path.
+
+    The longest acyclic path has ten node executions, including the review
+    path. Each retry adds retry/validate/verify; two extra steps cover graph
+    input and termination bookkeeping. Recovery can use the same full bound.
+    """
+    max_retries = sum(
+        retry_policy["field_max_attempts"].get(field["name"], retry_policy["default_max_attempts"]) - 1
+        for field in schema["fields"]
+    )
+    return 12 + 3 * max_retries
 
 
 def build_package_graph(
     domain_harness: DomainHarness,
     checkpointer: Any = None,
     prepare_review_case: Callable[[str, list[str]], str] | None = None,
+    execute_attempt: AttemptExecutor | None = None,
 ):
     """Build a bounded graph with an optional durable review interrupt.
 
@@ -130,11 +220,26 @@ def build_package_graph(
     """
 
     def extract(state: PipelineState) -> dict[str, Any]:
-        return {
-            "extraction": domain_harness.extract(state["parse_artifact"]),
-            "attempts": domain_harness.initial_attempts(state["parse_artifact"]),
-            "retry_count": 0,
-        }
+        if state["execution_context"].get("retry_policy") != state["retry_policy"]:
+            raise ValueError("Graph retry policy does not match the pinned execution context")
+        if state["execution_context"].get("element_contract") != state["element_contract"]:
+            raise ValueError("Graph element contract does not match the pinned execution context")
+        def compute() -> dict[str, Any]:
+            return {
+                "extraction": domain_harness.extract(state["parse_artifact"]),
+                "attempts": domain_harness.initial_attempts(state["parse_artifact"]),
+                # Extraction attempts every schema field, including fields
+                # without a detailed fixture trace in the attempts list.
+                "attempt_counts": {field["name"]: 1 for field in state["schema"]["fields"]},
+                "execution_status": ExecutionStatus.RUNNING,
+            }
+        if execute_attempt is None:
+            return compute()
+        return execute_attempt(
+            "extract:1",
+            {"source_artifact_sha256": state["source_artifact_sha256"], "type_snapshot": state["type_snapshot"]},
+            compute,
+        )
 
     def validate(state: PipelineState) -> dict[str, Any]:
         return {"validation_errors": _validate_values(state)}
@@ -144,22 +249,47 @@ def build_package_graph(
         domain_result = domain_harness.verify(
             state["parse_artifact"], state["extraction"]
         )
+        declarations = {field["field_id"]: field for field in state["element_contract"]["fields"]}
+        retry_fields = []
+        for field_id in domain_result["retry_fields"]:
+            declaration = declarations.get(field_id)
+            if declaration is None:
+                generic_errors.append(f"{field_id}: retry requested for an undeclared element field")
+            elif not declaration["retry_eligible"]:
+                generic_errors.append(f"{field_id}: retry requested but element contract is not retry_eligible")
+            else:
+                retry_fields.append(field_id)
         return {
             "evidence_errors": [*generic_errors, *domain_result["errors"]],
-            "retry_fields": domain_result["retry_fields"],
+            "retry_fields": retry_fields,
         }
 
     def retry(state: PipelineState) -> dict[str, Any]:
-        field_id = state["retry_fields"][0]
-        updated = domain_harness.retry(
-            state["parse_artifact"], state["extraction"], field_id
+        field_id = _next_retry_field(state)
+        if field_id is None:
+            raise ValueError("Retry was reached without an eligible field attempt")
+        attempt_number = state["attempt_counts"][field_id] + 1
+        operation_key = f"retry:{field_id}:{attempt_number}"
+        def compute() -> dict[str, Any]:
+            updated = domain_harness.retry(state["parse_artifact"], state["extraction"], field_id)
+            new_attempt = {
+                **domain_harness.retry_attempt(updated, field_id),
+                # The graph owns logical attempt identity and numbering.
+                "field_id": field_id,
+                "attempt": attempt_number,
+            }
+            return {
+                "extraction": updated,
+                "attempts": [*state["attempts"], new_attempt],
+                "attempt_counts": {**state["attempt_counts"], field_id: attempt_number},
+            }
+        if execute_attempt is None:
+            return compute()
+        return execute_attempt(
+            operation_key,
+            {"field_id": field_id, "attempt": attempt_number, "extraction": state["extraction"]},
+            compute,
         )
-        new_attempt = domain_harness.retry_attempt(updated, field_id)
-        return {
-            "extraction": updated,
-            "attempts": [*state["attempts"], new_attempt],
-            "retry_count": state["retry_count"] + 1,
-        }
 
     def rules(state: PipelineState) -> dict[str, Any]:
         return {
@@ -173,7 +303,9 @@ def build_package_graph(
             return {
                 "exception_fields": state["exception_fields"],
                 "acceptance_state": state["review_outcome"],
-                "governance_status": "GOVERNED_COMPLETE",
+                "governance_status": state.get(
+                    "governance_status", GovernanceStatus.GOVERNED_COMPLETE
+                ),
             }
         exception_fields = sorted(
             {rule["field_id"] for rule in state["rules"] if rule.get("result") == "exception"}
@@ -187,8 +319,14 @@ def build_package_graph(
             exception_fields = sorted(set(exception_fields) | {"schema_validation"})
         return {
             "exception_fields": exception_fields,
-            "acceptance_state": "PENDING_REVIEW" if exception_fields else "AUTO_ACCEPTED",
-            "governance_status": "GOVERNED_COMPLETE",
+            "acceptance_state": (
+                AcceptanceState.PENDING_REVIEW if exception_fields else AcceptanceState.AUTO_ACCEPTED
+            ),
+            "governance_status": (
+                GovernanceStatus.FAILED_VALIDATION
+                if state.get("validation_errors")
+                else GovernanceStatus.GOVERNED_COMPLETE
+            ),
         }
 
     def manifest(state: PipelineState) -> dict[str, Any]:
@@ -196,10 +334,11 @@ def build_package_graph(
         return {
             "manifest": {
                 "manifest_version": "1",
-                "pipeline_version": "m1.0",
+                "pipeline_version": "m2.2",
                 "run_id": state["run_id"],
                 "type_snapshot": state["type_snapshot"],
                 "execution_context": state["execution_context"],
+                "element_contract": state["element_contract"],
                 "parse_artifact_id": document.get("artifact_id"),
                 "source_artifact_id": state["source_artifact_id"],
                 "source_artifact_sha256": state["source_artifact_sha256"],
@@ -208,6 +347,7 @@ def build_package_graph(
                 "parse_element_ids": [item["element_id"] for item in document.get("elements", [])],
                 "extraction": state["extraction"],
                 "attempts": state["attempts"],
+                "attempt_counts": state["attempt_counts"],
                 "validation_errors": state.get("validation_errors", []),
                 "evidence_errors": state.get("evidence_errors", []),
                 "rules": state["rules"],
@@ -225,7 +365,7 @@ def build_package_graph(
         review_case_id = prepare_review_case(state["run_id"], state["exception_fields"])
         return {
             "review_case_id": review_case_id,
-            "execution_status": "WAITING_REVIEW",
+            "execution_status": ExecutionStatus.WAITING_REVIEW,
         }
 
     def review_gate(state: PipelineState) -> dict[str, Any]:
@@ -238,24 +378,24 @@ def build_package_graph(
         )
         if not isinstance(decision, dict):
             raise ValueError("Review resume payload must be an object")
-        return {"review_decision": decision, "execution_status": "RUNNING"}
+        return {"review_decision": decision, "execution_status": ExecutionStatus.RUNNING}
 
     def apply_review(state: PipelineState) -> dict[str, Any]:
         action = state["review_decision"].get("action")
         if action == "ACCEPT_EXCEPTIONS":
-            return {"review_outcome": "HUMAN_ACCEPTED"}
+            return {"review_outcome": AcceptanceState.ACCEPTED_AFTER_REVIEW}
         if action == "REJECT_PACKAGE":
-            return {"review_outcome": "REJECTED"}
+            return {"review_outcome": AcceptanceState.REJECTED}
         raise ValueError(f"Unsupported review action: {action!r}")
 
     def after_validation(state: PipelineState) -> str:
         return "failed" if state.get("validation_errors") else "verify"
 
     def after_verification(state: PipelineState) -> str:
-        return "retry" if state.get("retry_fields") and state["retry_count"] < 1 else "rules"
+        return "retry" if _next_retry_field(state) is not None else "rules"
 
     def after_rollup(state: PipelineState) -> str:
-        if state["acceptance_state"] == "PENDING_REVIEW" and prepare_review_case is not None:
+        if state["acceptance_state"] == AcceptanceState.PENDING_REVIEW and prepare_review_case is not None:
             return "prepare_review"
         return "manifest"
 
@@ -270,8 +410,8 @@ def build_package_graph(
     graph.add_node("failed", lambda state: {
         "rules": [{"rule_id": "schema_validation", "field_id": "schema_validation", "result": "exception"}],
         "exception_fields": ["schema_validation"],
-        "acceptance_state": "PENDING_REVIEW",
-        "governance_status": "FAILED_VALIDATION",
+        "acceptance_state": AcceptanceState.PENDING_REVIEW,
+        "governance_status": GovernanceStatus.FAILED_VALIDATION,
     })
     graph.add_edge(START, "extract")
     graph.add_edge("extract", "validate")

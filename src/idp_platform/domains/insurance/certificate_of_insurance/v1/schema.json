@@ -1,0 +1,11 @@
+{
+  "type_id": "certificate_of_insurance",
+  "version": "v1",
+  "fields": [
+    {"name": "certificate_number", "type": "string"},
+    {"name": "insured_name", "type": "string"},
+    {"name": "coverage_active", "type": "boolean"},
+    {"name": "coverage_notes", "type": "string"},
+    {"name": "underwriter_note", "type": "string"}
+  ]
+}

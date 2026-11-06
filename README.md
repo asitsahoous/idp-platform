@@ -9,7 +9,8 @@ Local-first, sector-neutral intelligent document processing platform. Trade Fina
 - docs/learning-loop.md — selected agent runtime and planned learning lifecycle
 - docs/model-reasoning-allocation.md — model and reasoning allocation policy for implementation work
 - docs/model-providers.md — local model host choice and setup
-- ../IDP-2027-Strategy-reading-index.md — source material index
+- docs/drive-index.md — metadata index of the Google Drive "IDP 2027 Strategy" folder (Drive is the source of truth)
+- `docs/code-and-build-audit-2026-11-04.md` — current honest delivery status and source-derived audit
 
 ## Current state
 
@@ -111,3 +112,8 @@ curl -X POST http://127.0.0.1:8000/v1/packages/<run-id>/learning-evidence \
     "provenance": {"source": "manual-review"}
   }'
 ```
+
+The next M3 increment provides immutable classification and segmentation result
+capture, logical packet documents with original source page references, and
+packet/document HTTP inspection. See [docs/m3-stage-records.md](docs/m3-stage-records.md)
+for the API boundary, disposition rules, and the work still deferred.

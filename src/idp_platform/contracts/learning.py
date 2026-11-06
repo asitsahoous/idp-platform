@@ -46,6 +46,19 @@ class ConsentState(StrEnum):
     REVOKED = "REVOKED"
 
 
+class CandidateKind(StrEnum):
+    """The immutable artifact layer a proposal may address."""
+
+    ELEMENT_SKILL = "ELEMENT_SKILL"
+    TYPE_ELEMENT_CELL = "TYPE_ELEMENT_CELL"
+
+
+class CandidateStatus(StrEnum):
+    """Drafts cannot serve; lifecycle transitions arrive with promotion."""
+
+    DRAFT = "DRAFT"
+
+
 @dataclass(frozen=True, slots=True)
 class LearningEvidenceSubmission:
     """The M1 fixed correction-event record; it is not yet a training label."""
@@ -80,3 +93,25 @@ class LearningEvidenceSubmission:
 class LearningEvidenceResult:
     evidence_id: UUID
     created: bool
+
+
+@dataclass(frozen=True, slots=True)
+class CandidateSubmission:
+    """A reviewable proposal derived from one eligible evidence event."""
+
+    tenant_id: str
+    evidence_id: UUID
+    idempotency_key: str
+    request_digest: str
+    candidate_kind: CandidateKind
+    element_kind: str
+    document_type_id: str | None
+    proposal: dict[str, Any]
+    provenance: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class CandidateResult:
+    candidate_id: UUID
+    created: bool
+    status: CandidateStatus

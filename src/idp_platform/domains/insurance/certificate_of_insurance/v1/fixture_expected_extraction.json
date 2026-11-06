@@ -1,0 +1,14 @@
+{
+  "fixture_for": "parse-fixture-coi-0001",
+  "type_id": "certificate_of_insurance",
+  "snapshot_version": "v1",
+  "synthetic": true,
+  "fields": [
+    {"field_id": "certificate_number", "normalized_value": "COI-2026-1001", "null_reason": null, "evidence_element_ids": ["coi_e01"], "disposition": "accepted"},
+    {"field_id": "insured_name", "normalized_value": "NORTHSTAR LOGISTICS LTD", "null_reason": null, "evidence_element_ids": ["coi_e02"], "disposition": "accepted"},
+    {"field_id": "coverage_active", "normalized_value": true, "null_reason": null, "evidence_element_ids": ["coi_e03"], "disposition": "accepted"},
+    {"field_id": "coverage_notes", "normalized_value": "Coverage includes international carriage.\nClaims require notice within 30 days.", "null_reason": null, "evidence_element_ids": ["coi_e04", "coi_e05"], "disposition": "accepted"},
+    {"field_id": "underwriter_note", "normalized_value": "Reviewed by L. Patel", "null_reason": null, "evidence_element_ids": ["coi_e06"], "disposition": "accepted"}
+  ],
+  "document_outcome_after_first_pass": {"acceptance_state": "AUTO_ACCEPTED", "exceptions": []}
+}

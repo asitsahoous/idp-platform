@@ -1,0 +1,494 @@
+"""Local operator/developer playground.
+
+The HTML shell and its static assets contain no tenant data. All data is read
+through authenticated, read-only ``/v1/playground`` endpoints with the caller's
+bearer token, so tenant and role come only from validated claims.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, Response
+from pydantic import BaseModel, Field, model_validator
+
+from idp_platform.auth import Principal, require_role
+from idp_platform.contracts.field_review import (
+    EvidenceAnnotation, FieldOccurrenceSubmission, FieldReviewAction, FieldReviewSubmission,
+    ReasonCode, suggest_reason_code,
+)
+from idp_platform.storage.execution_repository import IdempotencyConflict, PackageNotFound
+
+_STATIC = Path(__file__).parent / "playground_static"
+_READ_ROLES = ("operator", "reviewer", "admin")
+# Only these media types are ever served inline; everything else is a download.
+_INLINE_TYPES = {"application/pdf", "image/png", "image/jpeg", "image/tiff", "application/json"}
+_SHELL_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; "
+        "frame-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
+
+router = APIRouter()
+
+
+def _principal(request: Request, *roles: str) -> Principal:
+    principal = getattr(request.state, "principal", None)
+    if not isinstance(principal, Principal):
+        raise HTTPException(401, "Bearer authentication is required")
+    require_role(principal, *roles)
+    return principal
+
+
+def _jsonable(value):
+    return json.loads(json.dumps(value, default=str))
+
+
+_SHELL = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>IDP Playground</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/playground/assets/playground.css"></head>
+<body><header><h1>IDP Playground</h1>
+<form id="token-form"><label>Bearer token <input id="token" type="password" autocomplete="off" required></label>
+<button type="submit">Use token</button><span id="who"></span></form></header>
+<nav id="tabs"></nav><main id="view"><p>Enter a bearer token to begin.</p></main>
+<script src="/playground/assets/playground.js"></script></body></html>
+"""
+
+
+@router.get("/playground", response_class=HTMLResponse)
+def playground_shell() -> HTMLResponse:
+    return HTMLResponse(_SHELL, headers=_SHELL_HEADERS)
+
+
+@router.get("/playground/assets/{name}")
+def playground_asset(name: str) -> Response:
+    types = {"playground.js": "text/javascript", "playground.css": "text/css"}
+    if name not in types:
+        raise HTTPException(404, "Not found")
+    return Response((_STATIC / name).read_bytes(), media_type=types[name], headers=_SHELL_HEADERS)
+
+
+@router.get("/v1/playground/runs")
+def list_runs(request: Request) -> list[dict]:
+    principal = _principal(request, *_READ_ROLES)
+    return _jsonable(request.app.state.playground.list_runs(principal.tenant_id))
+
+
+@router.get("/v1/playground/runs/{run_id}")
+def run_detail(request: Request, run_id: UUID) -> JSONResponse:
+    from idp_platform.storage.playground_repository import summarize_pins
+
+    principal = _principal(request, *_READ_ROLES)
+    state = request.app.state
+    run = state.playground.get_run(principal.tenant_id, run_id)
+    if run is None:
+        raise HTTPException(404, "Package not found")
+    context = run.pop("execution_context") or {}
+    source = run.pop("source_artifact")
+    artifacts = [{"role": "source", "artifact_id": source["artifact_id"], "sha256": source["sha256"],
+                  "media_type": source["media_type"], "byte_length": source["byte_length"]}]
+    manifest, manifest_ref = None, state.playground.manifest_reference(run_id)
+    if manifest_ref:
+        artifacts.append({"role": "manifest", **manifest_ref, "media_type": "application/json"})
+        try:
+            manifest = json.loads(state.artifacts.get_by_digest(manifest_ref["artifact_id"], manifest_ref["sha256"]))
+        except (OSError, ValueError):
+            # A missing/tampered manifest is reported, never silently ignored.
+            manifest = {"error": "manifest artifact is unavailable or failed digest verification"}
+    occurrences = state.field_reviews.list_occurrences(principal.tenant_id, run_id)
+    stage_records = state.playground.document_stage_summary(principal.tenant_id, run_id)
+    extraction = (manifest or {}).get("extraction") if isinstance(manifest, dict) and not manifest.get("error") else None
+    missing_evidence = sorted(f for f, r in (extraction or {}).items() if not (r or {}).get("evidence"))
+    return JSONResponse(_jsonable({
+        "run": run,
+        "pins": summarize_pins(context),
+        "events": state.repository.list_events(principal.tenant_id, run_id) or [],
+        "artifacts": artifacts,
+        "manifest": manifest,
+        "field_occurrences": occurrences,
+        "missing_evidence": missing_evidence,
+        "stages": _stage_bar(stage_records, manifest_ref, extraction, occurrences),
+        "packets": state.playground.packet_links(principal.tenant_id, run_id),
+    }))
+
+
+def _stage_bar(stage_records: list[dict], manifest_ref: Any, extraction: Any, occurrences: list[dict]) -> list[dict]:
+    """Derive stage states only from recorded evidence; anything unrecorded is 'not executed'."""
+    def latest(stage: str) -> dict | None:
+        rows = [r for r in stage_records if r["stage"] == stage]
+        return rows[-1] if rows else None
+
+    classification = latest("CLASSIFICATION")
+    decided = sum(1 for o in occurrences if o["decisions"])
+    return [
+        {"stage": "classify", "state": classification["disposition"] if classification else "not executed",
+         "detail": classification["reason_code"] if classification else None},
+        {"stage": "parse", "state": "recorded" if manifest_ref else "not executed", "detail": None},
+        {"stage": "extract", "state": "recorded" if extraction is not None else "not executed", "detail": None},
+        {"stage": "review", "state": ("in progress" if decided < len(occurrences) else "complete") if occurrences else "not executed",
+         "detail": f"{decided}/{len(occurrences)} fields decided" if occurrences else None},
+        {"stage": "manifest", "state": "recorded" if manifest_ref else "not executed", "detail": None},
+    ]
+
+
+_ACCEPTED_UPLOADS = ("application/pdf", "image/png", "image/jpeg", "image/tiff", "application/vnd.idp.parse+json")
+
+
+@router.get("/v1/playground/contract")
+def upload_contract(request: Request) -> dict:
+    """Sectors, types and versions come from the registered domain packs, never from the client."""
+    _principal(request, *_READ_ROLES)
+    root = Path(__file__).resolve().parent.parent / "domains"
+    sectors = []
+    for sector in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith("_")):
+        types = []
+        for doc in sorted(p for p in sector.iterdir() if p.is_dir() and not p.name.startswith("_")):
+            versions = sorted(v.name for v in doc.iterdir() if v.is_dir() and not v.name.startswith("_"))
+            if versions:
+                types.append({"document_type_id": doc.name, "versions": versions})
+        if types:
+            sectors.append({"sector_id": sector.name, "document_types": types})
+    return {"sectors": sectors, "accepted_media_types": list(_ACCEPTED_UPLOADS),
+            "max_upload_bytes": request.app.state.settings.max_upload_bytes,
+            "tier": "Local operator playground: your own documents stay on this machine; no credits or hosted models."}
+
+
+_CANONICAL_PARSE_TYPES = {"application/json", "application/vnd.idp.parse+json"}
+
+
+class StageExecutionInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    candidate_document_types: list[str] | None = Field(default=None, min_length=2, max_length=20)
+
+
+@router.post("/v1/playground/packets/{packet_id}/documents/{packet_document_id}/stage-execution", status_code=202)
+def execute_document_stages(request: Request, packet_id: UUID, packet_document_id: UUID,
+                            body: StageExecutionInput | None = None) -> JSONResponse:
+    """Governed trigger for the local classifier/splitter.
+
+    Fail-closed: it needs a digest-verified canonical parse artifact; it appends advisory,
+    deterministic stage records only. A KNOWN result never accepts anything, and a split is
+    only proposed, never applied.
+    """
+    from idp_platform.runtime.packet_stages import MARKERS, execute_stages, extraction_registered
+
+    principal = _principal(request, *_REVIEW_ROLES)
+    state = request.app.state
+    document = state.playground.packet_document(principal.tenant_id, packet_id, packet_document_id)
+    if document is None:
+        raise HTTPException(404, "Packet document not found")
+    source = document["source_artifact"]
+    if source.get("media_type") in _CANONICAL_PARSE_TYPES:
+        reference, bound_to_source = source, False  # the source is itself the saved canonical parse artifact
+    else:
+        recorded = state.playground.parse_reference(document["run_id"])
+        if recorded is None or recorded["source_artifact_sha256"] != source["sha256"]:
+            raise HTTPException(409, "No canonical parse artifact has been recorded for this source yet")
+        reference, bound_to_source = recorded, True
+    try:
+        parse_artifact = json.loads(state.artifacts.get_by_digest(reference["artifact_id"], reference["sha256"]))
+    except (OSError, ValueError) as exc:
+        raise HTTPException(409, "Parse artifact is unavailable or failed digest verification") from exc
+    if bound_to_source and (not isinstance(parse_artifact, dict) or parse_artifact.get("source_sha256") != source["sha256"]):
+        raise HTTPException(409, "Parse artifact is not bound to this document's source")
+    if not isinstance(parse_artifact, dict) or not isinstance(parse_artifact.get("pages"), list):
+        raise HTTPException(409, "Parse artifact is not canonical")
+    pages = tuple(document["original_pages"])
+    if not pages:
+        raise HTTPException(409, "The document has no registered original pages")
+    candidates = tuple(body.candidate_document_types) if body and body.candidate_document_types else tuple(sorted(MARKERS))
+    if len(set(candidates)) != len(candidates) or any(c not in MARKERS for c in candidates):
+        raise HTTPException(422, "Candidates must be distinct registered document types")
+    try:
+        outcome = execute_stages(
+            state.packet_repository, tenant_id=principal.tenant_id, packet_id=packet_id,
+            packet_document_id=packet_document_id, parse_artifact=parse_artifact, original_pages=pages,
+            candidates=candidates)
+    except (ValueError, IdempotencyConflict) as exc:
+        raise HTTPException(409, str(exc)) from exc
+    result = outcome["classification"]
+    return JSONResponse(status_code=202, content=_jsonable({
+        "classification": {"disposition": result.disposition.value, "document_type_id": result.document_type_id,
+                           "candidates": list(result.candidates), "reason_code": result.reason_code,
+                           "extraction_supported": extraction_registered(result.document_type_id)},
+        "segmentation_confirmed": outcome["segmentation_confirmed"], "proposed_segments": outcome["proposed_segments"],
+        "stage_record_ids": [outcome["classification_record"], outcome["segmentation_record"]],
+        "acceptance_effect": "none", "runtime_mutation": "none"}))
+
+
+@router.get("/v1/playground/runs/{run_id}/artifacts/{artifact_id:path}")
+def run_artifact(request: Request, run_id: UUID, artifact_id: str) -> Response:
+    """Serve only artifacts this run references, digest-verified, never as active content."""
+    principal = _principal(request, *_READ_ROLES)
+    state = request.app.state
+    run = state.playground.get_run(principal.tenant_id, run_id)
+    if run is None:
+        raise HTTPException(404, "Package not found")
+    source = run["source_artifact"]
+    manifest = state.playground.manifest_reference(run_id)
+    if artifact_id == source["artifact_id"]:
+        sha256, media_type = source["sha256"], source["media_type"]
+    elif manifest and artifact_id == manifest["artifact_id"]:
+        sha256, media_type = manifest["sha256"], "application/json"
+    else:
+        raise HTTPException(404, "Artifact is not part of this run")
+    try:
+        data = state.artifacts.get_by_digest(artifact_id, sha256)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Artifact content not found") from exc
+    except ValueError as exc:
+        raise HTTPException(409, "Artifact failed digest verification") from exc
+    served = media_type if media_type in _INLINE_TYPES else "application/octet-stream"
+    return Response(data, media_type=served, headers={
+        "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+        "Content-Security-Policy": "sandbox", "X-Artifact-SHA256": sha256,
+    })
+
+
+@router.get("/v1/playground/runs/{run_id}/pages/{page}/image")
+def run_page_image(request: Request, run_id: UUID, page: int) -> Response:
+    """Render one page of a PDF source (out-of-process) so reviewers can draw on any page."""
+    from idp_platform.providers.pdf_page_renderer import render_pdf_page
+
+    principal = _principal(request, *_READ_ROLES)
+    state = request.app.state
+    run = state.playground.get_run(principal.tenant_id, run_id)
+    if run is None:
+        raise HTTPException(404, "Package not found")
+    source = run["source_artifact"]
+    if source.get("media_type") != "application/pdf":
+        raise HTTPException(409, "Page rendering is only available for PDF sources")
+    try:
+        data = state.artifacts.get_by_digest(source["artifact_id"], source["sha256"])
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Artifact content not found") from exc
+    except ValueError as exc:
+        raise HTTPException(409, "Artifact failed digest verification") from exc
+    try:
+        rendered = render_pdf_page(data, page)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return Response(rendered.png, media_type="image/png", headers={
+        "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+        "X-Page-Count": str(rendered.page_count), "X-Page-Width": repr(rendered.width_points),
+        "X-Page-Height": repr(rendered.height_points), "X-Source-SHA256": source["sha256"],
+        "Access-Control-Expose-Headers": "X-Page-Count, X-Page-Width, X-Page-Height",
+    })
+
+
+@router.get("/v1/playground/packets")
+def list_packets(request: Request) -> list[dict]:
+    principal = _principal(request, *_READ_ROLES)
+    return _jsonable(request.app.state.playground.list_packets(principal.tenant_id))
+
+
+@router.get("/v1/playground/evaluations")
+def list_evaluations(request: Request) -> list[dict]:
+    """Evaluation records are platform-level, so only administrators may read them."""
+    _principal(request, "admin")
+    return _jsonable(request.app.state.playground.list_evaluations())
+
+
+_REVIEW_ROLES = ("reviewer", "admin")
+
+
+def _digest(payload: Any) -> str:
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()
+
+
+class AnnotationInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    page: int = Field(strict=True, ge=1)
+    page_width: int = Field(strict=True, ge=1)
+    page_height: int = Field(strict=True, ge=1)
+    bbox: list[float] = Field(min_length=4, max_length=4)
+    kind: Literal["ADD", "ADJUST"] = "ADD"
+    adjusts_region_index: int | None = Field(default=None, strict=True, ge=0)
+
+
+class PlaygroundReviewInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    action: FieldReviewAction
+    corrected_value: Any | None = None
+    reason_code: ReasonCode
+    # The reviewer must confirm the reason; only UNSURE may be submitted unconfirmed.
+    reason_confirmed: bool = False
+    reason_suggestion: ReasonCode | None = None
+    note: str | None = Field(default=None, max_length=1000)
+    annotation: AnnotationInput | None = None
+
+    @model_validator(mode="after")
+    def check_consistency(self) -> "PlaygroundReviewInput":
+        if (self.action is FieldReviewAction.CORRECT) != (self.corrected_value is not None):
+            raise ValueError("Only CORRECT decisions carry corrected_value, and CORRECT requires it")
+        if not self.reason_confirmed and self.reason_code is not ReasonCode.UNSURE:
+            raise ValueError("The reviewer must confirm the reason code or select UNSURE")
+        if self.annotation is not None and self.action is FieldReviewAction.ACCEPT:
+            raise ValueError("An accepted field cannot carry a new evidence annotation")
+        return self
+
+
+@router.get("/v1/playground/reason-suggestion")
+def reason_suggestion(
+    request: Request, action: FieldReviewAction, has_annotation: bool = False, value_changed: bool = False,
+) -> dict:
+    """Suggest a reason for the interaction; the reviewer must still confirm it."""
+    _principal(request, *_REVIEW_ROLES)
+    suggestion = suggest_reason_code(action, has_annotation=has_annotation, value_changed=value_changed)
+    return {"suggested": suggestion.value, "allowed": [code.value for code in ReasonCode], "requires_confirmation": True}
+
+
+@router.post("/v1/playground/runs/{run_id}/occurrences", status_code=202)
+def seed_occurrences(request: Request, run_id: UUID) -> JSONResponse:
+    """Register immutable, evidence-grounded occurrences from the run's verified manifest."""
+    principal = _principal(request, *_REVIEW_ROLES)
+    state = request.app.state
+    if state.playground.get_run(principal.tenant_id, run_id) is None:
+        raise HTTPException(404, "Package not found")
+    reference = state.playground.manifest_reference(run_id)
+    if reference is None:
+        raise HTTPException(409, "The run has no manifest to review yet")
+    try:
+        manifest = json.loads(state.artifacts.get_by_digest(reference["artifact_id"], reference["sha256"]))
+    except (OSError, ValueError) as exc:
+        raise HTTPException(409, "Manifest failed digest verification") from exc
+    kinds = {f["field_id"]: f["kind"] for f in (manifest.get("element_contract") or {}).get("fields", [])}
+    created, skipped = [], []
+    for field_id, result in sorted((manifest.get("extraction") or {}).items()):
+        evidence = result.get("evidence") or []
+        if not evidence:
+            skipped.append({"field_id": field_id, "reason": "no_evidence_regions"})
+            continue
+        payload = {"field_id": field_id, "value": result.get("normalized_value"), "evidence": evidence,
+                   "manifest_sha256": reference["sha256"]}
+        outcome = state.field_reviews.register_occurrence(FieldOccurrenceSubmission(
+            tenant_id=principal.tenant_id, run_id=run_id, idempotency_key=f"manifest:{run_id}:{field_id}",
+            request_digest=_digest(payload), document_id=str(run_id), field_id=field_id,
+            element_type=kinds.get(field_id, "Unknown"), original_value=result.get("normalized_value"),
+            evidence_regions=evidence,
+            provenance={"source": "run_manifest", "manifest_artifact_id": reference["artifact_id"],
+                        "manifest_sha256": reference["sha256"]},
+        ))
+        created.append({"field_id": field_id, "occurrence_id": str(outcome.record_id), "created": outcome.created})
+    return JSONResponse(status_code=202, content={"occurrences": created, "skipped": skipped})
+
+
+@router.post("/v1/playground/occurrences/{occurrence_id}/review", status_code=202)
+def review_occurrence(
+    request: Request, occurrence_id: UUID, review: PlaygroundReviewInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> JSONResponse:
+    """Append one decision (and optional evidence box); nothing in the runtime changes."""
+    principal = _principal(request, *_REVIEW_ROLES)
+    if not idempotency_key.strip() or len(idempotency_key) > 200:
+        raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
+    try:
+        annotation = EvidenceAnnotation(**{**review.annotation.model_dump(), "bbox": tuple(review.annotation.bbox)}) if review.annotation else None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    note = review.note.strip() if review.note and review.note.strip() else None
+    try:
+        result = request.app.state.field_reviews.record_decision(FieldReviewSubmission(
+            tenant_id=principal.tenant_id, occurrence_id=occurrence_id, idempotency_key=idempotency_key.strip(),
+            request_digest=_digest(review.model_dump(mode="json")), action=review.action,
+            corrected_value=review.corrected_value, reason_code=review.reason_code.value,
+            reviewer_id=principal.subject, decided_at=datetime.now(UTC),
+            reason_suggestion=review.reason_suggestion.value if review.reason_suggestion else None,
+            reviewer_note=note, annotation=annotation,
+        ))
+    except PackageNotFound as exc:
+        raise HTTPException(404, "Field occurrence not found") from exc
+    except IdempotencyConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return JSONResponse(status_code=202 if result.created else 200, content={
+        "field_decision_id": str(result.record_id), "created": result.created,
+        "annotation_recorded": annotation is not None and result.created, "runtime_mutation": "none",
+    })
+
+
+@router.get("/v1/playground/runs/{run_id}/review-context")
+def review_context(request: Request, run_id: UUID) -> dict:
+    """Short-term, per-run context. It describes this document only and feeds nothing forward."""
+    principal = _principal(request, *_READ_ROLES)
+    state = request.app.state
+    if state.playground.get_run(principal.tenant_id, run_id) is None:
+        raise HTTPException(404, "Package not found")
+    occurrences = state.field_reviews.list_occurrences(principal.tenant_id, run_id)
+    latest = {o["field_id"]: (o["decisions"][-1] if o["decisions"] else None) for o in occurrences}
+    return _jsonable({
+        "run_id": run_id, "scope": "this_run_only", "influences_future_runs": False,
+        "fields_total": len(occurrences),
+        "fields_unreviewed": sorted(f for f, d in latest.items() if d is None),
+        "latest_outcomes": {f: {"action": d["action"], "reason_code": d["reason_code"]} for f, d in latest.items() if d},
+    })
+
+
+_PROPOSAL_CONSENT = {"TENANT_TRAINING_ALLOWED", "PLATFORM_ELEMENT_TRAINING_ALLOWED"}
+
+
+@router.post("/v1/playground/patterns/aggregate", status_code=202)
+def aggregate_patterns(request: Request) -> dict:
+    """Append tenant-scoped pattern snapshots; unchanged evidence creates nothing."""
+    principal = _principal(request, *_REVIEW_ROLES)
+    return {"snapshots": request.app.state.patterns.aggregate(principal.tenant_id, principal.subject),
+            "runtime_mutation": "none"}
+
+
+@router.get("/v1/playground/patterns")
+def list_patterns(request: Request) -> list[dict]:
+    principal = _principal(request, *_REVIEW_ROLES)
+    return _jsonable(request.app.state.patterns.list_snapshots(principal.tenant_id))
+
+
+@router.post("/v1/playground/patterns/{snapshot_id}/proposals", status_code=202)
+def propose_from_pattern(
+    request: Request, snapshot_id: UUID, idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> JSONResponse:
+    """Create an inert, reviewable draft. It cannot edit any prompt, skill, cell, rule, route, or model."""
+    from idp_platform.storage.pattern_repository import ProposalIneligible
+
+    principal = _principal(request, "admin")
+    if not idempotency_key.strip() or len(idempotency_key) > 200:
+        raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
+    consent = sorted(principal.consent & _PROPOSAL_CONSENT)
+    if len(consent) != 1 or "candidate_generation" not in principal.permissions:
+        raise HTTPException(403, "Proposals need training consent and candidate_generation permission in the token")
+    try:
+        result = request.app.state.patterns.propose(
+            principal.tenant_id, snapshot_id, idempotency_key=idempotency_key.strip(),
+            proposed_by=principal.subject, consent_state=consent[0])
+    except PackageNotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ProposalIneligible as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except IdempotencyConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return JSONResponse(status_code=202 if result.created else 200, content={
+        "proposal_id": str(result.proposal_id), "created": result.created, "status": "DRAFT",
+        "learning_action": "draft_only", "runtime_mutation": "none"})
+
+
+@router.get("/v1/playground/pattern-proposals")
+def list_pattern_proposals(request: Request) -> list[dict]:
+    principal = _principal(request, *_REVIEW_ROLES)
+    return _jsonable(request.app.state.patterns.list_proposals(principal.tenant_id))
+
+
+@router.get("/v1/playground/promotion")
+def promotion_status(request: Request) -> dict:
+    principal = _principal(request, *_READ_ROLES)
+    releases = request.app.state.releases
+    by_state: dict[str, int] = {}
+    for release in releases.list(principal.tenant_id):
+        by_state[release["state"]] = by_state.get(release["state"], 0) + 1
+    return {**releases.freeze_status(principal.tenant_id), "releases_by_state": by_state}

@@ -28,12 +28,35 @@ def current_graph_build() -> GraphBuild:
     implementation deliberately supports one build at a time, which makes an
     unsafe resume fail closed rather than silently running changed graph code.
     """
-    graph_source = Path(__file__).with_name("pipeline.py").read_bytes()
+    runtime_root = Path(__file__).parent
+    source_root = runtime_root.parent
+    digest_inputs = (
+        runtime_root / "graph_registry.py",
+        runtime_root / "pipeline.py",
+        runtime_root / "worker.py",
+        source_root / "api" / "app.py",
+        source_root / "cli.py",
+        source_root / "contracts" / "base.py",
+        source_root / "contracts" / "domain.py",
+        source_root / "contracts" / "review.py",
+        source_root / "domains" / "registry.py",
+        source_root / "domains" / "trade_finance" / "bill_of_lading" / "v1" / "element_contract.json",
+        source_root / "domains" / "insurance" / "certificate_of_insurance" / "v1" / "element_contract.json",
+        source_root / "providers" / "domain_harness.py",
+        source_root / "providers" / "parser_gateway.py",
+        source_root / "fixtures" / "trade_finance" / "bill_of_lading.py",
+        source_root / "fixtures" / "declarative.py",
+        source_root / "elements" / "executors.py",
+    )
+    graph_source = b"".join(
+        path.relative_to(source_root).as_posix().encode("utf-8") + b"\0" + path.read_bytes() + b"\0"
+        for path in digest_inputs
+    )
     return GraphBuild(
-        graph_version="m1.0",
+        graph_version="m2.6",
         graph_artifact_digest=hashlib.sha256(graph_source).hexdigest(),
         langgraph_version=version("langgraph"),
-        state_schema_version="1",
+        state_schema_version="5",
     )
 
 

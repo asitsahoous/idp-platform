@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass
 from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
@@ -10,6 +12,10 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 from idp_platform.contracts.learning import (
+    CandidateKind,
+    CandidateResult,
+    CandidateStatus,
+    CandidateSubmission,
     LearningEvidenceResult,
     LearningEvidenceSubmission,
 )
@@ -49,8 +55,18 @@ class PackageNotFound(LookupError):
     """The tenant has no access to the requested package."""
 
 
+class CandidateIneligible(ValueError):
+    """Stored evidence cannot safely support a learning candidate."""
+
+
 class ReviewCaseUnavailable(ValueError):
     """A review case is unavailable for a new decision."""
+
+
+@dataclass(frozen=True, slots=True)
+class AttemptReservation:
+    attempt_id: UUID
+    completed_result: dict[str, Any] | None
 
 
 class ExecutionRepository:
@@ -212,6 +228,85 @@ class ExecutionRepository:
             )
             return LearningEvidenceResult(evidence_id, True)
 
+    def create_learning_candidate(self, submission: CandidateSubmission) -> CandidateResult:
+        """Create an immutable non-serving draft from eligible stored evidence."""
+        candidate_id = uuid4()
+        proposal_sha256 = hashlib.sha256(json.dumps(
+            submission.proposal, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")).hexdigest()
+        with self.pool.connection() as conn, conn.transaction():
+            evidence = conn.execute(
+                "SELECT e.evidence_id,e.run_id,e.event_kind,e.adjudication_status,e.consent_state,"
+                "e.permission_scope,e.element_type,p.document_type_id "
+                "FROM learning_evidence_events e JOIN package_runs p "
+                "ON p.run_id=e.run_id AND p.tenant_id=e.tenant_id "
+                "WHERE e.tenant_id=%s AND e.evidence_id=%s FOR UPDATE OF e,p",
+                (submission.tenant_id, submission.evidence_id),
+            ).fetchone()
+            if evidence is None:
+                raise PackageNotFound("Learning evidence not found")
+            if evidence["event_kind"] not in {"CORRECTION", "ADJUDICATION"}:
+                raise CandidateIneligible("Only correction or adjudication evidence can create a candidate")
+            if evidence["adjudication_status"] != "GOLD":
+                raise CandidateIneligible("Candidate evidence must have GOLD adjudication")
+            if not isinstance(evidence["permission_scope"], dict) or evidence["permission_scope"].get("candidate_generation") is not True:
+                raise CandidateIneligible("Evidence does not grant candidate_generation permission")
+            if evidence["element_type"] != submission.element_kind:
+                raise CandidateIneligible("Candidate element kind does not match evidence")
+            consent = evidence["consent_state"]
+            if submission.candidate_kind is CandidateKind.ELEMENT_SKILL:
+                if submission.document_type_id is not None:
+                    raise CandidateIneligible("Element candidates must not name a document type")
+                if consent != "PLATFORM_ELEMENT_TRAINING_ALLOWED":
+                    raise CandidateIneligible("Element candidates require platform-element training consent")
+            else:
+                if submission.document_type_id != evidence["document_type_id"]:
+                    raise CandidateIneligible("Cell candidate document type does not match source evidence")
+                if consent not in {"TENANT_TRAINING_ALLOWED", "PLATFORM_ELEMENT_TRAINING_ALLOWED"}:
+                    raise CandidateIneligible("Cell candidates require training consent")
+            provenance = dict(submission.provenance)
+            provenance["verified_source_document_type_id"] = evidence["document_type_id"]
+            inserted = conn.execute(
+                "INSERT INTO learning_candidate_snapshots(candidate_id,tenant_id,evidence_id,"
+                "idempotency_key,request_digest,candidate_kind,element_kind,document_type_id,"
+                "proposal,proposal_sha256,provenance) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                "ON CONFLICT (tenant_id,idempotency_key) DO NOTHING RETURNING candidate_id",
+                (candidate_id, submission.tenant_id, submission.evidence_id,
+                 submission.idempotency_key, submission.request_digest,
+                 submission.candidate_kind.value, submission.element_kind,
+                 submission.document_type_id, Jsonb(submission.proposal), proposal_sha256,
+                 Jsonb(provenance)),
+            ).fetchone()
+            if inserted is None:
+                existing = conn.execute(
+                    "SELECT candidate_id,request_digest,status FROM learning_candidate_snapshots "
+                    "WHERE tenant_id=%s AND idempotency_key=%s FOR UPDATE",
+                    (submission.tenant_id, submission.idempotency_key),
+                ).fetchone()
+                if existing["request_digest"] != submission.request_digest:
+                    raise IdempotencyConflict("Idempotency key was already used with different candidate content")
+                return CandidateResult(existing["candidate_id"], False, CandidateStatus(existing["status"]))
+            conn.execute(
+                "INSERT INTO execution_events(run_id,event_type,payload) VALUES (%s,%s,%s)",
+                (evidence["run_id"], "LEARNING_CANDIDATE_DRAFTED", Jsonb({
+                    "candidate_id": str(candidate_id), "evidence_id": str(submission.evidence_id),
+                    "candidate_kind": submission.candidate_kind.value,
+                    "verified_source_document_type_id": evidence["document_type_id"],
+                    "proposal_sha256": proposal_sha256, "status": CandidateStatus.DRAFT.value,
+                })),
+            )
+            return CandidateResult(candidate_id, True, CandidateStatus.DRAFT)
+
+    def list_learning_candidates(self, tenant_id: str) -> list[dict[str, Any]]:
+        """Read immutable metadata only; no runtime mutation route exists."""
+        with self.pool.connection() as conn:
+            return list(conn.execute(
+                "SELECT candidate_id,evidence_id,candidate_kind,element_kind,document_type_id,"
+                "proposal,proposal_sha256,provenance,status,created_at "
+                "FROM learning_candidate_snapshots WHERE tenant_id=%s ORDER BY created_at,candidate_id",
+                (tenant_id,),
+            ).fetchall())
+
     def list_events(self, tenant_id: str, run_id: UUID) -> list[dict[str, Any]] | None:
         with self.pool.connection() as conn:
             exists = conn.execute(
@@ -286,7 +381,7 @@ class ExecutionRepository:
             if lease is None:
                 return False
             review_case = conn.execute(
-                "SELECT 1 FROM review_cases WHERE run_id=%s AND status='OPEN' FOR UPDATE",
+                "SELECT 1 FROM review_cases WHERE run_id=%s AND status IN ('OPEN','DECIDED') FOR UPDATE",
                 (run_id,),
             ).fetchone()
             if review_case is None:
@@ -499,6 +594,12 @@ class ExecutionRepository:
             ).fetchone()
             return row
 
+    def event_exists(self, run_id: UUID, event_type: str) -> bool:
+        with self.pool.connection() as conn:
+            return conn.execute(
+                "SELECT 1 FROM execution_events WHERE run_id=%s AND event_type=%s LIMIT 1", (run_id, event_type)
+            ).fetchone() is not None
+
     def append_fenced_event(
         self, run_id: UUID, token: UUID, generation: int, event_type: str,
         payload: dict[str, Any], status: str | None = None, current_node: str | None = None,
@@ -522,6 +623,72 @@ class ExecutionRepository:
                 )
             return True
 
+    def reserve_execution_attempt(self, run_id: UUID, token: UUID, generation: int,
+                                  operation_key: str, request_digest: str) -> AttemptReservation:
+        """Reserve a deterministic graph operation or return its persisted update."""
+        attempt_id = uuid5(NAMESPACE_URL, f"idp://package/{run_id}/attempt/{operation_key}")
+        with self.pool.connection() as conn, conn.transaction():
+            lease = conn.execute(
+                "SELECT 1 FROM execution_leases WHERE run_id=%s AND fencing_token=%s "
+                "AND generation=%s AND expires_at > clock_timestamp() FOR UPDATE",
+                (run_id, token, generation),
+            ).fetchone()
+            if lease is None:
+                raise ReviewCaseUnavailable("Worker lost its execution lease")
+            current = conn.execute(
+                "SELECT attempt_id,request_digest,status,result FROM execution_attempts "
+                "WHERE run_id=%s AND operation_key=%s FOR UPDATE", (run_id, operation_key)
+            ).fetchone()
+            if current is None:
+                conn.execute(
+                    "INSERT INTO execution_attempts(attempt_id,run_id,operation_key,request_digest,status,owner_token,owner_generation) "
+                    "VALUES (%s,%s,%s,%s,'RESERVED',%s,%s)",
+                    (attempt_id, run_id, operation_key, request_digest, token, generation),
+                )
+                return AttemptReservation(attempt_id, None)
+            if current["request_digest"] != request_digest:
+                raise IdempotencyConflict("Attempt operation key was reused with different input")
+            if current["status"] == "COMPLETED":
+                return AttemptReservation(current["attempt_id"], current["result"])
+            conn.execute(
+                "UPDATE execution_attempts SET owner_token=%s,owner_generation=%s,updated_at=now() WHERE attempt_id=%s",
+                (token, generation, current["attempt_id"]),
+            )
+            return AttemptReservation(current["attempt_id"], None)
+
+    def complete_execution_attempt(self, run_id: UUID, token: UUID, generation: int,
+                                   attempt_id: UUID, request_digest: str, result: dict[str, Any]) -> dict[str, Any]:
+        """Store one node update and its audit event under the current lease fence."""
+        with self.pool.connection() as conn, conn.transaction():
+            lease = conn.execute(
+                "SELECT 1 FROM execution_leases WHERE run_id=%s AND fencing_token=%s "
+                "AND generation=%s AND expires_at > clock_timestamp() FOR UPDATE",
+                (run_id, token, generation),
+            ).fetchone()
+            if lease is None:
+                raise ReviewCaseUnavailable("Worker lost its execution lease")
+            attempt = conn.execute(
+                "SELECT operation_key,request_digest,status,owner_token,owner_generation,result "
+                "FROM execution_attempts WHERE attempt_id=%s AND run_id=%s FOR UPDATE", (attempt_id, run_id)
+            ).fetchone()
+            if attempt is None or attempt["request_digest"] != request_digest:
+                raise IdempotencyConflict("Attempt completion does not match its reservation")
+            if attempt["status"] == "COMPLETED":
+                if attempt["result"] != result:
+                    raise IdempotencyConflict("Attempt was already completed with a different result")
+                return attempt["result"]
+            if attempt["owner_token"] != token or attempt["owner_generation"] != generation:
+                raise ReviewCaseUnavailable("Attempt reservation belongs to a newer worker")
+            conn.execute(
+                "UPDATE execution_attempts SET status='COMPLETED',result=%s,completed_at=now(),updated_at=now() WHERE attempt_id=%s",
+                (Jsonb(result), attempt_id),
+            )
+            conn.execute(
+                "INSERT INTO execution_events(run_id,event_type,payload) VALUES (%s,%s,%s)",
+                (run_id, "EXECUTION_ATTEMPT_COMPLETED", Jsonb({"attempt_id": str(attempt_id), "operation_key": attempt["operation_key"]})),
+            )
+            return result
+
     def release_execution_lease(self, run_id: UUID, token: UUID, generation: int) -> bool:
         """Release a parked run so a later resume worker may acquire it."""
         with self.pool.connection() as conn, conn.transaction():
@@ -529,6 +696,30 @@ class ExecutionRepository:
                 "UPDATE execution_leases SET expires_at=now(),heartbeat_at=now() "
                 "WHERE run_id=%s AND fencing_token=%s AND generation=%s",
                 (run_id, token, generation),
+            )
+            return cursor.rowcount == 1
+
+    def renew_execution_lease(
+        self, run_id: UUID, token: UUID, generation: int, lease_seconds: int
+    ) -> bool:
+        """Extend only a still-current lease; an expired worker cannot revive itself."""
+        with self.pool.connection() as conn, conn.transaction():
+            cursor = conn.execute(
+                "UPDATE execution_leases SET expires_at=now() + (%s * interval '1 second'), "
+                "heartbeat_at=now() WHERE run_id=%s AND fencing_token=%s AND generation=%s "
+                "AND expires_at > now()",
+                (lease_seconds, run_id, token, generation),
+            )
+            return cursor.rowcount == 1
+
+    def renew_outbox_claim(self, event_id: UUID, claim_token: UUID, lease_seconds: int) -> bool:
+        """Extend only the worker's live outbox claim."""
+        with self.pool.connection() as conn:
+            cursor = conn.execute(
+                "UPDATE outbox_events SET claimed_until=now() + (%s * interval '1 second') "
+                "WHERE event_id=%s AND claim_token=%s AND published_at IS NULL "
+                "AND claimed_until > now()",
+                (lease_seconds, event_id, claim_token),
             )
             return cursor.rowcount == 1
 

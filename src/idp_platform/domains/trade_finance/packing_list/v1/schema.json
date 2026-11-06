@@ -1,0 +1,1 @@
+{"type_id":"packing_list","version":"v1","fields":[{"name":"packing_list_number","type":"string"},{"name":"beneficiary_name","type":"string"},{"name":"goods_lines","type":"table","columns":[{"name":"line_id","type":"string"},{"name":"description","type":"string"},{"name":"gross_weight_kg","type":"decimal"}]},{"name":"gross_weight_kg","type":"decimal"}]}

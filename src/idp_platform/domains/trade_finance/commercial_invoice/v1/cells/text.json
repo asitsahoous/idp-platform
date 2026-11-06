@@ -1,0 +1,1 @@
+{"cell_version":"v1","document_type_id":"commercial_invoice","type_version":"v1","element_kind":"Text","applicability":{"layout_families":["commercial_invoice"],"source_families":[]},"guidance":["Extract only declared labeled invoice regions.","Do not infer a beneficiary or port from unrelated addresses."],"approved_evidence_refs":[],"executor_config":{}}

@@ -39,11 +39,14 @@ class LocalFilesystemArtifactStore:
                 # Hard-link publication is atomic and refuses to replace an
                 # existing immutable object.
                 os.link(temporary, target)
-                directory_fd = os.open(target.parent, os.O_RDONLY)
-                try:
-                    os.fsync(directory_fd)
-                finally:
-                    os.close(directory_fd)
+                if os.name != "nt":
+                    # Windows cannot open a directory for fsync; NTFS journals
+                    # the link operation itself.
+                    directory_fd = os.open(target.parent, os.O_RDONLY)
+                    try:
+                        os.fsync(directory_fd)
+                    finally:
+                        os.close(directory_fd)
             except FileExistsError:
                 existing = target.read_bytes()
                 if hashlib.sha256(existing).hexdigest() != digest:
@@ -66,6 +69,13 @@ class LocalFilesystemArtifactStore:
             raise ValueError(f"Artifact digest mismatch: {ref.artifact_id}")
         if len(data) != ref.byte_length:
             raise ValueError(f"Artifact length mismatch: {ref.artifact_id}")
+        return data
+
+    def get_by_digest(self, artifact_id: str, sha256: str) -> bytes:
+        """Read an artifact whose length is unknown, still verifying its digest."""
+        data = self._path_for(artifact_id).read_bytes()
+        if hashlib.sha256(data).hexdigest() != sha256:
+            raise ValueError(f"Artifact digest mismatch: {artifact_id}")
         return data
 
     def _path_for(self, artifact_id: str) -> Path:

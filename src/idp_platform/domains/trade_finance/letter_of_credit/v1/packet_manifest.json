@@ -1,0 +1,17 @@
+{
+  "packet_type_id": "letter_of_credit",
+  "version": "v1",
+  "required_document_types": [
+    "bill_of_lading",
+    "certificate_of_origin",
+    "commercial_invoice",
+    "insurance_document",
+    "packing_list"
+  ],
+  "comparison_rules": [
+    {"rule_id": "ports_match_credit", "version": "1", "depends_on": ["bill_of_lading", "commercial_invoice"]},
+    {"rule_id": "gross_weight_consistent", "version": "1", "depends_on": ["bill_of_lading", "packing_list"]},
+    {"rule_id": "beneficiary_name_variance", "version": "1", "depends_on": ["certificate_of_origin", "commercial_invoice"]},
+    {"rule_id": "insurance_coverage_matches_cif", "version": "1", "depends_on": ["insurance_document", "commercial_invoice"]}
+  ]
+}

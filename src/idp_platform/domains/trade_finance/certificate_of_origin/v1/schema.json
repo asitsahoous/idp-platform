@@ -1,0 +1,1 @@
+{"type_id":"certificate_of_origin","version":"v1","fields":[{"name":"certificate_number","type":"string"},{"name":"beneficiary_name","type":"string"},{"name":"country_of_origin","type":"string"},{"name":"origin_criterion_mark","type":"string"},{"name":"chamber_stamp_present","type":"boolean"}]}

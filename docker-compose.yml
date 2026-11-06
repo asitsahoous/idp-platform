@@ -1,0 +1,62 @@
+﻿# Local-only stack. No hosted-model calls: Ollama runs in-network and documents never leave it.
+# Secrets come from the environment (copy deploy/compose.env.example to .env); none are committed.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: idp
+      POSTGRES_PASSWORD: ${IDP_POSTGRES_PASSWORD:?set IDP_POSTGRES_PASSWORD}
+      POSTGRES_DB: idp
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U idp -d idp"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment: &runtime
+      IDP_ENV: ${IDP_ENV:-local}
+      IDP_DATABASE_URL: postgresql://idp:${IDP_POSTGRES_PASSWORD}@postgres:5432/idp
+      IDP_ARTIFACT_ROOT: /data/artifacts
+      IDP_MODEL_PROVIDER: ${IDP_MODEL_PROVIDER:-fixture}
+      IDP_OLLAMA_BASE_URL: http://ollama:11434
+      IDP_LOG_LEVEL: ${IDP_LOG_LEVEL:-INFO}
+      IDP_OIDC_ISSUER: ${IDP_OIDC_ISSUER:?set IDP_OIDC_ISSUER to your identity provider issuer}
+      IDP_OIDC_JWKS_URL: ${IDP_OIDC_JWKS_URL:?set IDP_OIDC_JWKS_URL to your identity provider JWKS endpoint}
+      IDP_OIDC_AUDIENCE: ${IDP_OIDC_AUDIENCE:-idp-platform}
+      LANGGRAPH_STRICT_MSGPACK: "true"
+    volumes: [artifacts:/data/artifacts]
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    build: .
+    command: ["idp", "worker"]
+    depends_on:
+      api: {condition: service_healthy}
+    environment: *runtime
+    volumes: [artifacts:/data/artifacts]
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes: [ollama:/root/.ollama]
+    expose: ["11434"]
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  artifacts:
+  ollama:

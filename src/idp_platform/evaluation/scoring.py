@@ -4,10 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from idp_platform.evaluation.cost import fully_loaded_cost_per_accepted_page
 
-def score_manifest(manifest: dict[str, Any], expected: dict[str, Any]) -> dict[str, Any]:
+
+def score_manifest(manifest: dict[str, Any], expected: dict[str, Any], cost_inputs: dict[str, Any] | None = None) -> dict[str, Any]:
     actual_fields = manifest["extraction"]
     exact = 0
+    omitted: list[str] = []
+    fabricated: list[str] = []
     grounded = 0
     complete = 0
     total = len(expected["fields"])
@@ -20,7 +24,14 @@ def score_manifest(manifest: dict[str, Any], expected: dict[str, Any]) -> dict[s
         if field_id == "goods_lines":
             expected_value = expected_field.get("rows")
         actual_value = actual.get("normalized_value")
-        exact_match = actual_value == expected_value
+        exact_match = (
+            actual_value == expected_value
+            and actual.get("null_reason") == expected_field.get("null_reason")
+        )
+        if expected_value is not None and actual_value is None:
+            omitted.append(field_id)
+        elif expected_value is None and actual_value is not None:
+            fabricated.append(field_id)
         if exact_match:
             exact += 1
         expected_evidence = set(expected_field.get("evidence_element_ids", []))
@@ -38,7 +49,7 @@ def score_manifest(manifest: dict[str, Any], expected: dict[str, Any]) -> dict[s
         per_field.append({
             "field_id": field_id,
             "exact_value_match": exact_match,
-            "grounded": grounded_match,
+            "evidence_element_id_agreement": grounded_match,
             "complete": complete_match,
         })
 
@@ -49,16 +60,36 @@ def score_manifest(manifest: dict[str, Any], expected: dict[str, Any]) -> dict[s
         manifest["acceptance_state"] == expected["document_outcome_after_first_pass"]["acceptance_state"]
         and sorted(manifest["exception_fields"]) == expected_exceptions
     )
+    cost = fully_loaded_cost_per_accepted_page(cost_inputs)
+    expected_exception_set = set(expected_exceptions)
+    actual_exception_set = set(manifest.get("exception_fields", []))
+    critical_escape = bool(expected_exception_set - actual_exception_set)
     return {
         "evaluation_version": "1",
         "fixture": expected["fixture_for"],
         "metrics": {
             "field_exact_match": {"correct": exact, "total": total, "rate": exact / total if total else None},
-            "evidence_grounding": {"grounded": grounded, "total": total, "rate": grounded / total if total else None},
+            "evidence_element_id_agreement": {
+                "matched": grounded,
+                "total": total,
+                "rate": grounded / total if total else None,
+            },
             "field_completeness": {"complete": complete, "total": total, "rate": complete / total if total else None},
+            "omission": {"fields": sorted(omitted), "count": len(omitted)},
+            "fabrication": {"fields": sorted(fabricated), "count": len(fabricated)},
             "downstream_decision_correct": decision_correct,
-            "fully_loaded_cost_per_accepted_page": None,
+            "exception_detection": {
+                "expected": len(expected_exception_set), "observed": len(actual_exception_set),
+                "missed": sorted(expected_exception_set - actual_exception_set),
+                "spurious": sorted(actual_exception_set - expected_exception_set),
+            },
+            "critical_escape": {"escaped": critical_escape, "fields": sorted(expected_exception_set - actual_exception_set)},
+            "fully_loaded_cost_per_accepted_page": cost,
         },
-        "cost_note": "Not measured for this fixture run; local compute and labor cost accounting is not wired yet.",
+        "grounding_note": (
+            "This fixture metric verifies expected element IDs against the supplied parse artifact. "
+            "It is not quote, geometry, page-coordinate, or source-hash grounding validation."
+        ),
+        "cost_note": "Cost is MEASURED only when every input (model, compute, review minutes, reviewer rate, overhead) is supplied; otherwise the value is null.",
         "per_field": per_field,
     }

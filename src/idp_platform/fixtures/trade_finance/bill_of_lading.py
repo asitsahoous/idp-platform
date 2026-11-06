@@ -6,6 +6,15 @@ import re
 from decimal import Decimal
 from typing import Any
 
+from idp_platform.elements.executors import (
+    ElementExecutionError,
+    TableColumn,
+    TableExecution,
+    detect_presence,
+    derive_decimal_sum,
+    extract_table,
+)
+
 
 def _by_id(parse_artifact: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {element["element_id"]: element for element in parse_artifact["elements"]}
@@ -31,50 +40,57 @@ def _text_field(element: dict[str, Any], value: Any, quote: str | None = None, n
     }
 
 
-def _table_rows(parse_artifact: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    rows: list[dict[str, Any]] = []
-    evidence: list[dict[str, Any]] = []
-    for element in parse_artifact["elements"]:
-        if element.get("kind") != "table":
-            continue
-        for row in element.get("rows", []):
-            cells = row.get("cells", [])
-            if not cells:
-                continue
-            row_type = cells[0].get("row_type")
-            if row_type == "header":
-                continue
-            if row_type == "total" or any(cell.get("text", "").strip().upper() == "TOTAL" for cell in cells):
-                evidence.extend(
-                    _region(element, cell.get("text", ""), cell_id=cell["cell_id"], row_type="total", bbox=cell.get("bbox"))
-                    for cell in cells
-                )
-                continue
-            if len(cells) < 6:
-                continue
-            line = {
-                "line_id": cells[0]["text"].strip(),
-                "description": cells[1]["text"].strip(),
-                "marks": cells[2]["text"].strip(),
-                "packages": int(cells[3]["text"].strip().replace(",", "")),
-                "gross_weight_kg": format(Decimal(cells[4]["text"].replace(",", "").strip()), ".2f"),
-                "measurement_cbm": format(Decimal(cells[5]["text"].replace(",", "").strip()), ".2f"),
-            }
-            rows.append(line)
-            evidence.extend(
-                _region(element, cell.get("text", ""), cell_id=cell["cell_id"], row_type="data", bbox=cell.get("bbox"))
-                for cell in cells
-            )
-    return rows, evidence
-
-
 class BillOfLadingFixtureHarness:
+    def __init__(
+        self, table_config: dict[str, Any], derived_config: dict[str, Any], presence_config: dict[str, Any],
+    ) -> None:
+        if set(table_config) != {"columns", "total_labels"}:
+            raise ValueError("Bill of Lading table cell has an unsupported executor config")
+        columns = table_config["columns"]
+        labels = table_config["total_labels"]
+        if not isinstance(columns, list) or not isinstance(labels, list):
+            raise ValueError("Bill of Lading table cell config must contain lists")
+        try:
+            self._columns = tuple(TableColumn(**column) for column in columns)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Bill of Lading table cell has invalid columns") from exc
+        if not labels or any(not isinstance(label, str) or not label.strip() for label in labels):
+            raise ValueError("Bill of Lading table cell has invalid total labels")
+        self._total_labels = tuple(labels)
+        if set(derived_config) != {"operation", "source_field", "source_key", "scale"}:
+            raise ValueError("Bill of Lading derived cell has an unsupported executor config")
+        if derived_config["operation"] != "decimal_sum" or derived_config["source_field"] != "goods_lines":
+            raise ValueError("Bill of Lading derived cell must declare goods-line decimal summation")
+        if not isinstance(derived_config["source_key"], str) or type(derived_config["scale"]) is not int:
+            raise ValueError("Bill of Lading derived cell has invalid source configuration")
+        self._derived_source_key = derived_config["source_key"]
+        self._derived_scale = derived_config["scale"]
+        if set(presence_config) != {"element_ids", "allowed_kinds", "illegible_token"}:
+            raise ValueError("Bill of Lading presence cell has an unsupported executor config")
+        element_ids = presence_config["element_ids"]
+        allowed_kinds = presence_config["allowed_kinds"]
+        if (
+            not isinstance(element_ids, list) or not element_ids
+            or any(not isinstance(item, str) or not item for item in element_ids)
+            or not isinstance(allowed_kinds, list) or not allowed_kinds
+            or any(not isinstance(item, str) or not item for item in allowed_kinds)
+            or not isinstance(presence_config["illegible_token"], str)
+            or not presence_config["illegible_token"].strip()
+        ):
+            raise ValueError("Bill of Lading presence cell has invalid configuration")
+        self._presence_element_ids = tuple(element_ids)
+        self._presence_kinds = tuple(allowed_kinds)
+        self._illegible_token = presence_config["illegible_token"].upper()
+
+    def _table(self, parse_artifact: dict[str, Any]) -> TableExecution:
+        return extract_table(parse_artifact, self._columns, total_labels=self._total_labels)
+
+    def _footer_weight(self, table: TableExecution) -> dict[str, Any] | None:
+        values = table.total_evidence_by_column.get(self._derived_source_key, ())
+        return values[-1] if values else None
+
     def initial_attempts(self, parse_artifact: dict[str, Any]) -> list[dict[str, Any]]:
-        _, table_evidence = _table_rows(parse_artifact)
-        footer = next((
-            item for item in table_evidence
-            if item.get("row_type") == "total" and item.get("cell_id", "").endswith("c5")
-        ), None)
+        footer = self._footer_weight(self._table(parse_artifact))
         if footer is None:
             return []
         return [{
@@ -101,9 +117,10 @@ class BillOfLadingFixtureHarness:
         ports = re.findall(r"\(([A-Z]{5})\)", e09["text"])
         title = elements["doc_e02"]["text"].upper()
         original_or_copy = "draft" if "DRAFT" in title else "copy" if "COPY" in title else "original"
-        goods_lines, row_evidence = _table_rows(parse_artifact)
-        total_evidence = [item for item in row_evidence if item.get("row_type") == "total"]
-        footer_weight = next((item for item in total_evidence if item.get("cell_id", "").endswith("c5")), None)
+        table = self._table(parse_artifact)
+        goods_lines = list(table.rows)
+        row_evidence = [*table.data_evidence, *table.total_evidence]
+        footer_weight = self._footer_weight(table)
         if footer_weight is None:
             gross_weight = None
             weight_evidence = []
@@ -113,7 +130,10 @@ class BillOfLadingFixtureHarness:
             weight_evidence = [footer_weight]
             null_reason = None
         issued_to_order = bool(re.search(r"\bto the order of\b", consignee_text, re.I))
-        legibility = "low" if "[ILLEGIBLE]" in e12["text"].upper() else "legible"
+        presence = detect_presence(
+            parse_artifact, self._presence_element_ids, allowed_kinds=self._presence_kinds,
+        )
+        legibility = "low" if self._illegible_token in e12["text"].upper() else "legible"
         return {
             "bl_number": _text_field(e03, bl_number),
             "booking_number": _text_field(e04, booking),
@@ -128,8 +148,15 @@ class BillOfLadingFixtureHarness:
             "original_or_copy": _text_field(e02, original_or_copy, e02["text"]),
             "goods_lines": {"normalized_value": goods_lines or None, "null_reason": None if goods_lines else "not_present", "evidence": row_evidence},
             "gross_weight_kg": {"normalized_value": gross_weight, "null_reason": null_reason, "evidence": weight_evidence},
-            "endorsement_present": _text_field(e12, True, e12.get("text", "")),
-            "endorsement_legibility": _text_field(e12, legibility, e12.get("text", "")),
+            "endorsement_present": {
+                "normalized_value": presence.state == "present", "null_reason": None,
+                "evidence": list(presence.evidence),
+            },
+            "endorsement_legibility": {
+                "normalized_value": legibility if presence.state == "present" else None,
+                "null_reason": None if presence.state == "present" else "not_applicable",
+                "evidence": list(presence.evidence),
+            },
         }
 
     def verify(self, parse_artifact: dict[str, Any], extraction: dict[str, Any]) -> dict[str, Any]:
@@ -140,11 +167,30 @@ class BillOfLadingFixtureHarness:
                 "retry_fields": ["gross_weight_kg"],
             }
         lines = extraction.get("goods_lines", {}).get("normalized_value") or []
-        expected = sum((Decimal(line["gross_weight_kg"]) for line in lines), Decimal("0"))
-        if field.get("normalized_value") != format(expected, ".2f"):
+        table = self._table(parse_artifact)
+        try:
+            expected = derive_decimal_sum(
+                lines, self._derived_source_key, table.evidence_by_column[self._derived_source_key],
+                scale=self._derived_scale,
+            )
+        except ElementExecutionError as exc:
+            return {"errors": [f"gross_weight_kg: {exc}"], "retry_fields": []}
+        if field.get("normalized_value") != expected.value:
             return {
                 "errors": ["gross_weight_kg: derived value does not equal the goods-line sum"],
                 "retry_fields": ["gross_weight_kg"],
+            }
+        footer = self._footer_weight(table)
+        if footer is None:
+            return {
+                "errors": ["gross_weight_kg: footer total is absent for the required cross-check"],
+                "retry_fields": [],
+            }
+        footer_value = format(Decimal(footer["quote"].replace(",", "")), ".2f")
+        if field.get("normalized_value") != footer_value:
+            return {
+                "errors": ["gross_weight_kg: derived value does not equal the footer total"],
+                "retry_fields": [],
             }
         return {"errors": [], "retry_fields": []}
 
@@ -152,13 +198,15 @@ class BillOfLadingFixtureHarness:
         if field_id != "gross_weight_kg":
             return extraction
         lines = extraction.get("goods_lines", {}).get("normalized_value") or []
-        value = format(sum((Decimal(line["gross_weight_kg"]) for line in lines), Decimal("0")), ".2f")
-        evidence: list[dict[str, Any]] = []
-        for item in extraction["goods_lines"]["evidence"]:
-            if item.get("cell_id", "").endswith("c5") and item.get("row_type") == "data":
-                evidence.append(item)
+        table = self._table(parse_artifact)
+        value = derive_decimal_sum(
+            lines, self._derived_source_key, table.evidence_by_column[self._derived_source_key],
+            scale=self._derived_scale,
+        )
         updated = {**extraction}
-        updated["gross_weight_kg"] = {"normalized_value": value, "null_reason": None, "evidence": evidence}
+        updated["gross_weight_kg"] = {
+            "normalized_value": value.value, "null_reason": None, "evidence": list(value.evidence),
+        }
         return updated
 
     def retry_attempt(self, extraction: dict[str, Any], field_id: str) -> dict[str, Any]:

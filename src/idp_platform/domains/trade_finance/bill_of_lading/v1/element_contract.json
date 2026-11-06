@@ -1,0 +1,20 @@
+{
+  "contract_version": "1",
+  "fields": [
+    {"field_id": "bl_number", "kind": "Text", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "booking_number", "kind": "Text", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "shipper_name", "kind": "Text", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "consignee_name", "kind": "Text", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "notify_party", "kind": "Text", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "issued_to_order", "kind": "Text", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "vessel_name", "kind": "Text", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "voyage_number", "kind": "Text", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "port_of_loading", "kind": "Text", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "port_of_discharge", "kind": "Text", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "original_or_copy", "kind": "Text", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "goods_lines", "kind": "Table", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "gross_weight_kg", "kind": "Derived", "evidence_required": true, "retry_eligible": true},
+    {"field_id": "endorsement_present", "kind": "Presence", "evidence_required": true, "retry_eligible": false},
+    {"field_id": "endorsement_legibility", "kind": "Presence", "evidence_required": true, "retry_eligible": false}
+  ]
+}

@@ -1,0 +1,1 @@
+{"cell_version":"v1","document_type_id":"packing_list","type_version":"v1","element_kind":"Derived","applicability":{"layout_families":["packing_list"],"source_families":[]},"guidance":["Sum evidenced line weights."],"approved_evidence_refs":[],"executor_config":{"operation":"decimal_sum","source_key":"gross_weight_kg","scale":2}}

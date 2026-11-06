@@ -1,0 +1,1 @@
+{"element_kind":"Text","version":"v1","allowed_model_profiles":["fixture-v1","local-ollama-structured-v1"],"output_contract":{"value":"string-or-null","evidence":"one-or-more-regions"}}

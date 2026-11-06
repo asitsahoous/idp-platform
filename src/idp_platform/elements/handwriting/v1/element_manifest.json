@@ -1,0 +1,1 @@
+{"element_kind":"Handwriting","version":"v1","allowed_model_profiles":["fixture-v1","local-ollama-vision-v1"],"output_contract":{"value":"line-transcription-or-null","evidence":"line-crops","per_line_confidence":"required"}}

@@ -1,0 +1,1 @@
+{"type_id":"commercial_invoice","version":"v1","fields":[{"name":"invoice_number","type":"string"},{"name":"beneficiary_name","type":"string"},{"name":"currency","type":"string"},{"name":"invoice_total","type":"decimal"},{"name":"port_of_loading","type":"string"},{"name":"port_of_discharge","type":"string"}]}

@@ -1,0 +1,1 @@
+{"element_kind":"Derived","version":"v1","allowed_model_profiles":["deterministic-only"],"output_contract":{"value":"reproducible-derived-value-or-null","evidence":"input-field-provenance","formula":"required"}}

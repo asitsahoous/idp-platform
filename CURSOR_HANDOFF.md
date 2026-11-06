@@ -1,98 +1,80 @@
-# Cursor Handoff
+# Cursor handoff — local governed IDP
 
 ## Start here
 
-The remote is `https://github.com/asitsahoous/idp-platform.git`. Do **not**
-start feature implementation from `main`: it intentionally contains the
-canonical plan/status protocol but not the unmerged feature chain.
-
-```sh
+```bash
 git fetch origin
-git switch --track origin/codex/m3-packet-foundation
-git switch -c codex/<next-module>
+git switch codex/evaluation-runner
+git pull --ff-only
+uv sync
+uv run python scripts/run_m0_acceptance.py
 ```
 
-Read, in order:
+Checkpoint base commit: `c028cb7`; this handoff-plan update follows it.
+Remote branch: `origin/codex/evaluation-runner`.
+The branch is a linear integration stack containing all M3, parser,
+evaluation, and M4 work. Do not start from `main`, which intentionally does
+not contain the integration stack.
 
-1. `STATUS.md`
-2. `docs/application-completion-plan.md`
-3. `docs/multi-editor-development.md`
-4. `BUILD_LOG.md`
+## What is complete
 
-## Goal
+- Trade Finance lanes: Commercial Invoice, Packing List, Insurance Document,
+  Certificate of Origin, and Letter-of-Credit packet comparisons.
+- Sandboxed local Docling parser path; fixtures remain deterministic baseline.
+- Immutable evaluation manifests, metrics, attempts, and local Ollama compare
+  command (`idp fixture-compare-local <manifest>`).
+- OIDC-shaped authentication, tenant/role enforcement, field review UI,
+  append-only corrections/adjudications, labels, and draft datasets.
 
-Complete a secure, observable, sector-neutral IDP platform. Trade Finance is
-the first proving workflow; a second Insurance fixture proves the shared
-extension path. Do not claim a production system or all-sector support until
-the stated gates pass.
+## Invariants — do not weaken
 
-## Current feature-chain tip
+- Tenant, reviewer, consent, and permissions derive only from validated JWT
+  claims; `X-Tenant-ID` and request bodies are not authorities.
+- All evidence, corrections, adjudications, candidates, labels, and datasets
+  are append-only. Runtime rules, prompts, routes, cells, skills, and models
+  have no direct mutation endpoint.
+- Unknown/ambiguous/failed/incomplete document stages never auto-accept.
+- Packet comparison findings create review candidates only; they do not reject
+  or accept a packet.
+- Ollama is loopback-only. Uncalibrated local output is `REVIEW_REQUIRED` and
+  has no decision authority.
+- Never edit golden evaluation fixtures to make a test pass.
 
-`origin/codex/m3-packet-foundation` at `b9a5471` is the latest pushed
-implementation tip. Its direct dependency chain includes:
+## Verification baseline
 
-- `87c9414` M0 worker crash recovery and strict checkpoint serialization
-- `d59fc99` M0 real-PostgreSQL acceptance suite and CI database job
-- `245ece5` declarative simple-field extraction
+Run the strict suite with `uv run python scripts/run_m0_acceptance.py`.
+The expected count is 30. Then run:
 
-- `3bd62fb` domain-configured retry budgets
-- `215b971` canonical parse-artifact validation
-- `4d6567d` registry-driven fixture CLI
-- `5d23afa` registered domain bindings and Insurance fixture
-- `1a0950e` operations probes and static CI
-- M0/M1 persistence, review, grounding, and attempt-ledger work
+```bash
+uv run python -m unittest -q \
+  tests.test_auth tests.test_evaluation_scoring tests.test_docling_sandbox_parser \
+  tests.test_packet_comparisons tests.test_free_text_handwriting_executors
+```
 
-## What is implemented
+The focused count is 23. The intentional worker pin-tamper scenario logs a
+controlled error but passes its assertion.
 
-- Lease-fenced PostgreSQL checkpoints, outbox, durable attempt ledger, and
-  checkpoint-aware recovery, now exercised through a real worker process
-  termination/recovery test and a strict MessagePack serde allow-list.
-- Pinned graph/type/policy/element contracts with version-skew quarantine.
-- Registered packs for Trade Finance Bill of Lading and Insurance Certificate
-  of Insurance.
-- Canonical saved-parse JSON validation, evidence grounding, declarative retry
-  budgets, and declarative simple Text/Presence extraction.
-- Static CI, status dashboard, and Git worktree protocol.
-- Nine real-PostgreSQL acceptance scenarios, including duplicate intake,
-  concurrent leases/review replay, stale fencing, attempt replay, worker
-  crash recovery, durable park/resume, and a partial Letter-of-Credit packet.
-- Packet runs, packet-document records, append-only packet events, and a
-  pinned declarative Letter-of-Credit manifest. Incomplete packets are
-  explicit and comparison rules remain deferred.
+## M5 continuation plan
 
-## What is not complete
+Read `docs/m5-playground-promotion-plan.md` fully before making any change. It
+defines the local operator/developer playground, page-evidence HITL workflow,
+append-only harness memory, promotion control plane, operations, and acceptance
+criteria.
 
-- M2 runtime proof for the second sector; generic Table/Derived extraction.
-- M3 classification/segmentation records, remaining Trade Finance document
-  types, and versioned packet comparison execution.
-- Authentication/authorization, real parser/OCR, calibrated routing, secure
-  review UI, learning promotion, monitoring, and deployment gates.
+Build in this order: playground → HITL annotation → pattern memory → promotion
+gates → shadow/canary/rollback → operations/Compose. Treat the plan's safety
+rules as non-negotiable.
 
-## Immediate next module
+Use a new `codex/` branch and worktree. Commit locally, review, then push only
+with user approval. Do not merge or delete branches automatically.
 
-Implement **M3 classification and segmentation records** as a single module.
-Preserve parent source hashes, original-page references, explicit unknown and
-ambiguous dispositions, and independent document status. Do not execute any
-Letter-of-Credit comparison until its pinned manifest's required documents are
-all present and completed. Update `STATUS.md`, `BUILD_LOG.md`, and the
-relevant plan checkpoint after the module passes.
+## Claude Code continuation prompt
 
-## Constraints
-
-- Core graph/state/routing/HITL/persistence: GPT-6.1 Sol, very high effort.
-- Functional adapters/API/provider work: GPT-6.1 Terra, high effort.
-- Boilerplate/fixtures/commit mechanics: GPT-6 Luna, low effort.
-- Use one owner for graph topology, state, worker, persistence, and ordered
-  migrations. Parallelize only non-overlapping work.
-- Do not execute Python from a domain pack. Do not fresh-invoke initial input
-  into a checkpointed thread. Do not place side effects in an interrupt node.
-- The current fixture is deterministic. Do not reuse its reservation-adoption
-  semantics for external model/provider calls without idempotency or explicit
-  unknown-result reconciliation.
-
-## Verification and integration
-
-Each module follows: implementation → independent verification → core review
-when applicable → focused commit/push → status/checkpoint update. Keep feature
-work on `codex/<milestone>-<scope>` branches; merge to `main` only once the
-milestone exit criteria in the completion plan are met.
+```text
+Read CURSOR_HANDOFF.md and docs/m5-playground-promotion-plan.md completely.
+Use codex/evaluation-runner as the base. Preserve all listed governance
+invariants. Start M5 in a new codex/ worktree and implement one module at a
+time. Do not make runtime rules, skills, cells, prompts, routes, or models
+mutable through HITL, labels, datasets, candidates, or pattern memory. Run the
+strict PostgreSQL suite and relevant focused tests before each local commit.
+```

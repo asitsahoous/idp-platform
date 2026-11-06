@@ -122,6 +122,54 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Kept M0 open: checkpointer-level fencing, lease heartbeat, checkpoint-aware crash recovery, and executable recovery acceptance checks remain required.
 - Confirmed local Git and authenticated GitHub access. No prior parallel Git branches or worktrees existed; parallel work so far was read-only audit only.
 
+## 2026-11-04 — M0 durability: fenced checkpoints and restart recovery
+
+- Added a run-bound `FencedPostgresSaver`. Every LangGraph checkpoint write now validates the execution lease token and generation in the same PostgreSQL transaction as the upstream checkpoint SQL. A stale worker cannot publish a later checkpoint after lease takeover.
+- Added heartbeat renewal for both the execution lease and claimed outbox event while the graph runs. Renewal cannot revive an expired lease; heartbeat loss leaves the outbox event available for recovery rather than recording a false terminal failure.
+- Changed recovery to inspect the durable LangGraph state. An existing incomplete thread continues with checkpoint recovery instead of replaying fresh extraction input; a persisted interrupt is reconciled as parked, and only a real interrupt receives `Command(resume=...)`.
+- The fenced saver depends on the inspected LangGraph/PostgresSaver API contract (LangGraph 1.2.20, checkpoint-postgres 3.2.0). Future dependency upgrades require revalidation of the `_cursor(pipeline=True)` write path.
+- Static compilation passed. Durable worker-termination, concurrency, and review-race acceptance tests remain open before M0 can be declared complete.
+
+## 2026-11-04 — M0 state-contract alignment
+
+- Created `codex/m0-state-contracts` from the durability branch, so changes to state mechanics build on the fenced checkpoint boundary rather than competing with it.
+- Reconciled durable graph values with the shared acceptance and governance vocabularies; graph state now distinguishes required bootstrap inputs from optional, checkpoint-derived channels.
+- Kept replacement semantics for collection-valued channels. The graph is sequential today, and an append reducer would duplicate stale attempts or rules after replay. Any future parallel branch must add a keyed, idempotent reducer together with its write identity.
+- Bumped the graph and state-schema pins. Existing runs continue to fail closed on version skew rather than resuming against changed state semantics.
+
+## 2026-11-04 — Bounded fixture adapter boundary
+
+- Merged the independent fixture-evidence hardening stream into the M1 fixture-safety branch.
+- Moved the executable Bill of Lading fixture harness out of the immutable domain type pack. Type-pack pins now describe declarative contract data, while executable development adapters live under `idp_platform.fixtures`.
+- Restricted worker execution to the exact checked-in synthetic parse artifact. Any other JSON parse artifact is rejected until a real parser/extractor adapter and strict evidence grounding contract are implemented.
+
+## 2026-11-04 — Evidence grounding contract
+
+- Added generic evidence checks for source element identity, matching page, declared coordinate system, page-bounded box, box overlap, and source quote presence. The fixture score's separate element-ID metric remains intentionally narrower than this runtime gate.
+- These checks establish the baseline contract for a future parser adapter; they do not yet validate OCR glyph geometry, layout transforms, or source-document rendering.
+
+## 2026-11-04 — Durable fixture attempt ledger
+
+- Added a fenced, idempotent ledger for logical graph operations. Each extraction or retry reserves a stable operation key, then persists the complete node update before the graph checkpoint advances.
+- A crash after ledger completion but before checkpoint recovery reuses the stored update rather than repeating fixture work. A later fencing generation may adopt an unfinished reservation only because the current fixture adapter is deterministic and local.
+- This is not an exactly-once guarantee for future external model calls. Provider-backed operations require idempotency support or an explicit unknown-result reconciliation state before reservation adoption is allowed.
+
+## 2026-11-04 — Application completion plan
+
+- Consolidated documentation discovery into `docs/application-completion-plan.md`. Completion is a production-capable sector-neutral runtime and governed Trade Finance proving path, with an extension contract rather than prebuilt schemas for every sector.
+- The enforced order is M0 acceptance/CI, reusable elements/parser, packet workflow, calibrated evaluation/model routing, secure review/learning ingestion, then promotion/operations/deployment.
+
+## 2026-11-04 — M0 operational hardening
+
+- Added bounded request correlation, a shallow liveness probe, a dependency-backed readiness probe, and a compatibility health alias for local supervision.
+- Added the first CI workflow. It enforces locked dependencies, static compilation, and whitespace checks; acceptance scenarios are added in the next M0 increment.
+
+## 2026-11-04 — M2 registered domain bindings
+
+- Replaced the worker's Bill-of-Lading-specific dispatch with an explicit typed domain-binding registry. Intake, execution-context pins, fixture admission, schema lookup, and harness selection now derive from the same registered binding.
+- Added an Insurance Certificate of Insurance synthetic pack and deterministic fixture adapter. It runs through the existing graph contract without a sector-specific graph branch.
+- Kept type packs declarative and adapters outside pack directories. Added registry, provider, contract, and adapter files to the graph build digest so resumed work fails closed after executable behavior changes.
+
 ## 2026-11-04 — Durable review parking and resume
 
 - Added the M1/M0 review-gate foundation required by the Implementation Blueprint §2.3: a stable review case is prepared idempotently before a pure LangGraph interrupt node. The worker releases its lease on park.
@@ -129,3 +177,184 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - M1 supports package-level accept-exceptions and reject-package decisions. Field-level corrections, rescan, reviewer claims, and adjudication remain M4 scope.
 - Added a local graph-build registry. New executions pin graph version, graph artifact digest, LangGraph version, and state-schema version. A worker quarantines an unavailable build as `BLOCKED_VERSION_SKEW` rather than running a parked thread against changed code.
 - Production worker invokes and direct fixture graph invokes now request synchronous LangGraph durability, so a completed graph step is checkpointed before the next step proceeds.
+
+## 2026-11-05 — M2 saved parse structural contract
+
+- Hardened the saved-JSON parser boundary to require artifact and source identifiers, a 64-character hexadecimal source digest, unique positive page numbers, finite positive page dimensions, image-pixel coordinates, and right-angle rotations.
+- Required unique element IDs, existing page references, finite page-bounded boxes, and recognized text, signature, and table shapes. Table rows and cells require text, identifiers and page-bounded boxes; duplicate JSON keys and cell IDs are rejected.
+- This validates the declared parse structure, not the authenticity of the original document digest, OCR geometry, rendering transforms, or a live parser. The uploaded JSON artifact's own identity remains separate from the source document identity declared inside it.
+
+## 2026-11-05 — M2 domain-configured field attempt budgets
+
+- Added a declarative `retry_policy.json` to each registered type pack, selected through `DomainBinding`. Limits count the initial extraction as attempt 1. Bill of Lading defaults to one total attempt and permits two for `gross_weight_kg`; Insurance defaults to one total attempt and permits no retries.
+- Added a typed retry-policy contract and a fail-closed loader for policy version, exact shape, positive integer limits and schema-field overrides. Existing type-snapshot hashing automatically pins the policy files. Intake and direct fixture execution pin the resolved policy in execution context; the worker compares the local policy with that pin before passing it as durable graph input.
+- Replaced the single global retry counter with complete replacement maps of per-field attempt counts. Routing chooses the first eligible field in sorted order, skips exhausted fields and advances to existing rules/rollup when no budget remains. Logical retry operation keys and trace numbering use the selected field's next attempt number; the existing durable attempt ledger continues to own replay reuse.
+- Kept the existing graph nodes and overwrite-only state semantics. The manifest now reports field attempt counts. Bumped graph/pipeline version to `m2.0` and state-schema version to `3`, passed the current state-schema pin into package submission, and included both intake paths in the executable graph digest. No database migration or runtime provider change is required.
+- Applied review corrections within this module: the worker now checks graph-build compatibility before interpreting type/policy pins, so unavailable old builds follow the existing `GraphVersionSkew` quarantine path. Both worker and CLI pass a shared computed `recursion_limit`: twelve base steps plus three for every permitted retry across schema fields. This covers the current longest review/manifest path and graph bookkeeping without depending on LangGraph's environment-dependent default or imposing an unrelated policy cap.
+- `uv sync --locked`, `uv run python -m compileall -q src` and `git diff --check` passed. No tests were added or run; fixture execution, database-backed recovery and multi-field runtime acceptance remain unverified in this module.
+
+## 2026-11-05 — M2 declarative element contracts
+
+- Added `element_contract.json` to the Bill of Lading and Insurance packs. Each schema field declares one of `Text`, `Table`, `Presence` or `Derived`, plus explicit `evidence_required` and `retry_eligible` booleans. Existing pack evidence requirements remain enabled; only the Bill of Lading gross-weight derivation is retry eligible.
+- Added typed element contracts and a fail-closed registry resolver for exact schema-field coverage, duplicate/unknown declarations, supported kinds, strict boolean flags and contract version/shape. `DomainBinding` exposes both the registered filename and the validated resolved contract.
+- API intake and the direct fixture CLI pin the resolved contract in execution context. The worker compares that pin with the local registered contract, passes it into required graph state, and the manifest emits it. Existing snapshot hashing includes the new declarative files.
+- The existing verification node now uses the pinned evidence requirement and records disallowed or unknown retry requests as evidence errors, excluding those requests before the existing retry selection. Extraction, retry implementation, budgets, graph nodes and persistence are unchanged.
+- Added both declarative contracts and the graph registry itself to the executable graph digest; existing digest inputs already include the domain registry and typed contract files. Bumped graph/pipeline version to `m2.1` and state-schema version to `4` so older parked states fail closed.
+- Sources: `docs/application-completion-plan.md` Phase 2; `PLAN.md` Phase 4; Bill of Lading `schema.json` and `SKILL.md` output contract; registered fixture adapters and retry policies. This module declares and enforces element metadata; reusable extraction harnesses, additional parser support and runtime acceptance checks remain later work.
+- Validation: `uv sync --locked`, `uv run python -m compileall -q src` and `git diff --check` passed. No tests, database changes or commits were made. Fixture execution and worker/checkpoint recovery remain unverified by this module.
+
+### M2.2 — Declarative fixture extraction
+
+- Replaced the insurance-specific fixture adapter with a shared deterministic fixture harness driven by validated element source mappings. Text mappings may use a regex with exactly one capture group; Presence mappings explicitly map source text to booleans. Unsupported mappings and unmapped values fail closed. Presence fields retain the fixture's pass/exception rule and evidence shape; retries remain disabled for this harness.
+- Kept the Bill of Lading adapter unchanged. Updated the provider factory and its callers to supply the registered binding, and pinned the insurance harness version to `declarative-fixture-v1`. Bumped the graph and pipeline version to `m2.2` and included the shared harness in the executable digest; the state schema remains version `4` because its shape did not change. The changed insurance contract changes its type snapshot digest.
+- Validation: `uv sync --locked`, `uv run python -m compileall -q src`, and `git diff --check` passed. A direct fixture check matched all three insurance expected values and evidence element IDs, preserved the coverage rule, and confirmed Bill of Lading still selects its specialized harness. This check did not exercise PostgreSQL-backed end-to-end execution.
+
+## 2026-11-05 — M0 real-PostgreSQL acceptance suite
+
+- Added a standard-library `unittest` acceptance suite and a local runner that creates one uniquely named `idp_acceptance_<uuid>` PostgreSQL database, applies all migrations, and retains it after the run for audit. The tests reject all database names that do not have this prefix, including the normal local `idp` database.
+- The suite exercises duplicate package intake and conflict detection; concurrent lease acquisition; stale-worker event rejection after a fenced lease takeover; durable attempt-result replay; concurrent review-decision replay with exactly one resume event; and successful/then-fenced LangGraph PostgreSQL checkpoint writes.
+- Added a PostgreSQL 17 GitHub Actions job. CI supplies a disposable service database only to the runner; the existing static job now compiles test and script sources too.
+- Local validation passed six tests against a retained isolated database. M0 remains open: an actual process-kill/restart worker test and full worker-level park/resume recovery test are still required before its milestone exit can be declared satisfied.
+
+## 2026-11-05 — M0 worker recovery and strict checkpoint serde
+
+- Added two worker-level acceptance cases to the existing isolated PostgreSQL suite. One ends a separate worker process immediately after its final durable graph checkpoint but before terminal package publication; after its one-second test lease expires, a fresh worker completes the existing thread. The other parks the canonical Bill of Lading thread for review, records a decision, and resumes that same `run_id` thread to completion.
+- Kept the production lease, outbox-claim, and heartbeat defaults unchanged. The `LocalWorker` constructor now accepts positive explicit durations solely so the crash-recovery test can use short local leases; normal runtime construction continues to use 600-second execution leases, 300-second outbox claims, and a 90-second heartbeat.
+- Pinned LangGraph checkpoint serialization to an explicit allow-list of the platform's three durable state enums. The acceptance suite and GitHub Actions now run with `LANGGRAPH_STRICT_MSGPACK=true`, proving the next LangGraph strict-default change will not make current threads unreadable.
+- This closes the worker-specific M0 acceptance gap identified by the prior suite. Backup/restore operational documentation and the remaining broader completion-plan phases are still separate work; no production-completeness claim is made here.
+
+## 2026-11-05 — M3 packet foundation
+
+- Added the first sector-neutral packet persistence boundary: packet runs, packet-document membership, append-only packet events, and an immutable packet manifest digest. A document retains its independent run and status; linking it to a packet does not replace its provenance or outcome.
+- Added a declarative Trade Finance Letter of Credit packet manifest. It names the five required documents (bill of lading, certificate of origin, commercial invoice, insurance document, and packing list) and four future cross-document comparison declarations, each with its dependencies and version. The runtime validates the manifest's exact shape and identity and pins its raw-byte digest.
+- Completeness evaluation explicitly reports missing document types and marks the packet `INCOMPLETE` until every attached required document is completed. It records comparison-rule IDs as deferred; this foundation cannot create a discrepancy, rejection, or compliance decision. Document status is derived from the linked package run, never supplied by a caller.
+- Validation: the strict MessagePack M0 suite plus an M3 real-PostgreSQL partial-packet scenario passed nine tests. Classification, segmentation, extracting the other four Trade Finance document types, and executing versioned set comparisons remain the next M3 increments.
+
+## 2026-11-05 — Phase 1 governance and local backup safeguards
+
+- Updated `docs/git-workflow.md` to make Git mutations approval-only: implementation and test requests do not authorize commits, pushes, merges, rebases, cherry-picks, branch/worktree changes, or remote changes. Work is left as a reviewable local diff unless the user explicitly approves a specific operation.
+- Updated `docs/model-reasoning-allocation.md`: GPT-6.1 Sol with very high effort handles architecture and core contract decisions; GPT-6.1 Terra with high effort implements established designs, including safety-sensitive implementation; GPT-6 Luna with low effort is reserved for bounded leaf changes. Cross-cutting or uncertain work escalates to Sol.
+- Added `docs/local-backup-restore.md` and `scripts/local_backup.py` for local PostgreSQL custom-format dumps and filesystem artifact copies, SHA-256 inventory verification, `pg_restore --list` validation, and restore into a fresh `idp_restore_` database plus a new artifact root outside the repository. The restore helper rejects unapproved target names, the configured source database, non-empty database/artifact targets, unsafe backup symlinks, and artifact roots inside the repository; it does not use `pg_restore --clean`.
+- Added `tests/test_local_backup.py`. The final focused suite passed 14 tests, covering checksum/inventory tampering and restore-target guards; compileall and `git diff --check` also passed. The phase-1 safeguards were committed locally as `c4bbdb0`; the commit was not pushed. No live user-data backup or restore was performed, and database recovery behavior has not been exercised against a real restore target. No fixtures or evaluation assets were changed.
+
+## 2026-11-05 — M3 immutable document stage records
+
+- Added migration 008 after the packet foundation. Logical packet documents may exist before extraction; their source artifact, original source page numbers, and registration provenance are immutable. Classification and segmentation results have separate explicit known/unknown/ambiguous/failed/incomplete dispositions, immutable snapshots, provider provenance, per-document idempotency, and append-only history enforced in PostgreSQL.
+- The boundary captures stage observations; it does not execute classification or segmentation. One logical document has one original page selection; known segmentation must resolve that exact selection. Existing attachments retain their source reference and provenance without inventing page references or successful stages. A future splitter must register each logical document and its original source pages.
+- Packet/document HTTP endpoints now expose intake, immutable stage history, one-time matching extraction links, events, and refreshed completeness. Document status comes from the latest stages and durable extraction completion event, including acceptance state. Rejected, missing-result, failed, unknown, ambiguous, incomplete, and still-processing results cannot become accepted documents or ready packets. Packet comparisons and packet acceptance remain deferred.
+- Verification: the strict MessagePack real-PostgreSQL suite passed 19 tests, including an existing-data 007→008 migration, concurrent stage replay, conflicting retries, source/page/type mismatches, direct SQL mutation rejection, uncertain-stage permutations, durable result refresh, rejected/absent completion results, and the FastAPI flow. The 14 local-backup tests, compileall, and diff whitespace check passed. No golden fixtures, eval assets, commits, pushes, merges, or deletions were performed.
+
+- Review corrections: document rollup now evaluates classification, segmentation, and package results in that order so a downstream failure cannot mask an upstream unresolved stage. Acceptance coverage exercises all 144 combinations of absent/known/unknown/ambiguous/failed/incomplete stages and pending/failed/version-blocked/completed packages. Original and resolved page inputs are strictly bounded to 1–2147483647 at both API and repository boundaries; invalid HTTP requests return 422 before writes, and the maximum valid page round-trips through PostgreSQL.
+- Migration review correction: migration 008 now invalidates persisted ready/review/completed states for packets with legacy attachments lacking stage evidence and appends `PACKET_READINESS_INVALIDATED` in the same transaction. The existing-data upgrade test seeds a ready packet containing all five completed required documents, inspects stored `INCOMPLETE` directly immediately after migration, and verifies existing events are unchanged and migration replay adds no duplicate event.
+
+## 2026-11-05 — M2.6 bounded Free Text and Handwriting
+
+- Added reusable, deterministic `FreeText` and `Handwriting` executors. Free Text accepts only declared `text_block` source IDs, retains configured ordering and one evidence record per span, and fails closed for missing, duplicate, wrong-kind, or over-bound inputs.
+- Added canonical `handwriting_region` validation: each region has unique, ordered, page-bounded lines with a parser text candidate and finite confidence. The executor emits the raw candidate only at or above the immutable cell threshold; otherwise it records a line-level abstention with its evidence. It does not repair handwriting or make authenticity, legal-validity, or document-decision claims.
+- Extended declarative contracts for `FreeText` plural source mappings and `Handwriting` singular source mappings without changing custom Bill of Lading mappings. The Certificate of Insurance lane now proves both through the existing registered worker/harness path, with strict type-cell configuration validation and no live model path.
+- Validation: `uv run python -m compileall -q src tests`, `git diff --check`, and 34 focused unit tests passed. The strict MessagePack real-PostgreSQL suite passed all 20 acceptance tests, including crash recovery and the Certificate of Insurance shared-worker path. The expected tampered-cell acceptance test logs its intentional `UnsupportedInput` failure and passes.
+
+## 2026-11-05 — M4 governed candidate foundation
+
+- Added migration 009 and immutable `DRAFT` learning-candidate snapshots. A candidate records its source evidence, proposal digest, provenance, and package audit event, but has no lifecycle transition or runtime serving path.
+- Candidate eligibility is evaluated from stored append-only evidence: only GOLD correction/adjudication events with explicit candidate-generation permission, matching element kind, and valid training consent qualify. Type×element candidates are bound to the evidence package's persisted document type; platform-element candidates require platform consent and cannot name a document type.
+- Added tenant-scoped draft create/list APIs. No API can modify active skills, cells, prompts, routes, models, or runtime decisions. Evaluation, approval, release, and rollback remain later governed milestones.
+- Validation: compile, whitespace diff check, and 22 strict real-PostgreSQL acceptance tests passed, including repository and HTTP tests for source-type binding, cross-type denial, replay, append-only storage, and tenant isolation.
+
+## 2026-11-05 — M3 Commercial Invoice lane
+
+- Added a versioned Trade Finance Commercial Invoice v1 pack using the shared deterministic declarative harness. The fixture extracts labeled invoice number, beneficiary, currency, canonical decimal total, and UN/LOCODE port fields with region evidence.
+- The pack has no invoice-specific runtime code and does not execute cross-document amount or port decisions; those remain the later Letter-of-Credit packet comparison module.
+- Validation: focused fixture test and 23 strict real-PostgreSQL acceptance tests passed, including worker/checkpoint execution of the registered invoice fixture.
+
+## 2026-11-05 — M3 Packing List lane
+
+- Added a versioned Packing List fixture lane with reusable Table and Derived executors. Gross weight is a canonical decimal derived only from goods-row evidence; the displayed total is retained separately and is not used as a source value.
+- Validation: focused fixture validation and 24 strict real-PostgreSQL acceptance tests passed, including worker/checkpoint execution. The worker test caught and corrected the required table-column schema metadata.
+
+## 2026-11-05 — M3 Insurance Document lane
+
+- Added a distinct `trade_finance/insurance_document/v1` fixture lane rather
+  than reusing the generic Certificate of Insurance element-fixture pack. The
+  registered deterministic harness extracts only labelled policy reference,
+  insurer, insured party, currency, stated sum insured, and stated percentage
+  basis, each with original region evidence.
+- The lane makes no claim about policy authenticity, legal validity, insured
+  party equivalence, or adequacy against the credit. Those are deliberately
+  deferred to the bounded, evidence-linked Letter-of-Credit packet comparison
+  after every required document has completed.
+- Validation: focused fixture test, compileall, whitespace diff check, and all
+  25 strict MessagePack real-PostgreSQL acceptance tests passed, including the
+  registered Insurance Document worker/checkpoint path.
+
+## 2026-11-05 — M3 Certificate of Origin lane
+
+- Added a versioned Trade Finance Certificate of Origin v1 fixture pack. It
+  pins platform Text, CheckboxMarks, and Presence mechanics to distinct
+  type-by-element cells and preserves the actual parser mark/stamp regions.
+- The lane extracts no legal conclusion. Ambiguous marks remain explicit, and
+  any beneficiary-name variance is deferred to the evidence-linked
+  Letter-of-Credit packet comparison and reviewer queue.
+- Validation: the focused cross-lane suite, compileall, whitespace diff check,
+  and all 26 strict MessagePack real-PostgreSQL acceptance tests passed,
+  including the registered Certificate of Origin worker/checkpoint path.
+
+## 2026-11-05 — M3 Letter-of-Credit packet comparisons
+
+- Added migration 010 for append-only packet comparison results and
+  evidence-linked review findings. A comparison verifies every completed
+  manifest against the persisted SHA-256 event pin, requires all five required
+  document types, and rejects missing, duplicate, malformed, or ungrounded
+  comparison inputs before persisting a conclusion.
+- The deterministic Trade Finance evaluator covers declared port, gross-weight,
+  beneficiary-name, and insurance-coverage comparisons. Variances make only an
+  `OPEN` review candidate and packet `REVIEW_REQUIRED`; no comparison can
+  accept or reject a presentation.
+- Validation: focused comparison tests, compileall, whitespace diff check, and
+  all 27 strict MessagePack real-PostgreSQL acceptance tests passed. The
+  packet acceptance builds all five completed staged documents, verifies a
+  beneficiary variance preserves both source-region records, and proves an
+  idempotent replay creates no second finding.
+
+## 2026-11-05 — Sandboxed Docling parser boundary
+
+- Added a local Docling dependency and an isolated subprocess parser for
+  sniffed PDF, PNG, JPEG, and TIFF inputs. The boundary verifies the source
+  digest, constrains source/output bytes, pages, CPU/address-space where the
+  platform allows it, and wall-clock time; it validates canonical output and
+  source provenance before the graph sees it.
+- Exact saved fixture hashes remain on the deterministic canonical-JSON path.
+  Other supported binary sources route through the sandbox and fail closed as
+  `UnsupportedInput` on parser errors, timeout, mismatched MIME, malformed
+  output, or provenance mismatch. The conservative Docling adapter emits a
+  text-only canonical representation; type-specific extraction still fails
+  closed when its declared evidence is absent.
+- Validation: 16 parser/element tests, compileall, whitespace diff check, and
+  27 strict MessagePack real-PostgreSQL acceptance tests passed.
+
+## 2026-11-06 — M5 playground, memory, promotion, canary, operations
+
+- M5.1 playground shell and read APIs (strict CSP, sessionStorage token, textContent rendering, digest-verified sandboxed artifact serving). M5.2 HITL reason codes and bounded image annotations (append-only, source-hash bound). M5.3 per-run context, tenant-scoped append-only pattern snapshots, inert DRAFT proposals gated on signed consent/permission claims.
+- M5.4 migration 016 and `release_repository`/`api/promotion`: immutable release pins; held-out dataset must not overlap training; evaluation outcome is judged server-side from stored evaluation runs (critical escape fails, unsealed suite or missing calibration is inconclusive); approval by a different admin binds a snapshot digest recomputed before every serving step; learning freeze blocks approval and serving; rollback and demotion are always allowed.
+- M5.5 migration 017: deterministic append-only shadow (never authoritative) and bounded canary (<=25%) decisions; tripwire events demote live releases irreversibly; a pin mismatch discovered while routing trips INVALID_PIN automatically.
+- M5.6 migration 018 and `observability`, `ops_repository`, `api/ops`: JSON logs with request/run correlation and hashed tenant, bounded-label metrics, hash-chained governance audit export (+ `idp audit-export --verify`), append-only retention policy records with report-only eligibility, read-only recovery report, Dockerfile/Compose/Prometheus files (not smoke-tested).
+- M0 restore drill: `scripts/local_backup.py` backup, verify and restore ran with PostgreSQL 17 tools into a disposable `idp_restore_` database and a new artifact directory; 34/34 public tables and the artifact SHA-256 matched.
+- M3: `runtime/packet_stages.py` deterministic marker classifier and splitter with fail-closed stage records; 5 unit tests.
+- M2 second sector: insurance and all four-plus trade-finance types complete through the worker end to end in the acceptance suite (playground runs use insurance; durability tests use trade finance).
+- Validation: 36 acceptance tests on a fresh database, 23 focused tests, 5 classifier tests.
+
+- Phase A: reuse-safe tests, Windows-safe backup tests, persisted canonical parse artifact, M2 second-sector gate test.
+
+- Phase B: calibration reports + route verification, stratified held-out gate, cost metric, omission/fabrication, scorecard proposal.
+
+- Phase C: sandboxed PDF page render endpoint + multi-page PDF review pane, queue reason chips (single aggregate query).
+
+- Phase D: sample-pack runner + report, intake media gate, documentary_credit classifier type, learning-loop E2E test.
+
+## 2026-11-06 — Post-push verification (codex/m5-playground → origin)
+
+- Pushed tip `c492163` (`docs/trade-finance-sample-report.json|.md` + STATUS Phase D update). Branch tracks `origin/codex/m5-playground`.
+- **Tests (runtime):** `uv run python scripts/run_m0_acceptance.py` → **44** tests OK (~85s), fresh `idp_acceptance_*` DB. Focused + OIDC/Compose + backup: `uv run python -m unittest -q tests.test_auth … tests.test_local_backup` → **55** OK, **5** skipped (Windows symlink/permission skips only).
+- **Drive zip sample-pack:** extracted to `%TEMP%\idp_tf_unpack` (436 files). Content-free metrics in-repo; `0` auto-accepted; archive is strategy/UI material, not lane-aligned trade-finance documents. See `docs/trade-finance-sample-report.md`.
+- **Still on you:** open and merge PR `main` ← `codex/m5-playground` (no open PR detected from this environment without GitHub auth). Compare: https://github.com/asitsahoous/idp-platform/compare/main...codex/m5-playground
+- **Optional / not rerun here:** `scripts/ui_smoke.py` against live uvicorn (headless browser); remains a manual gate if you want end-to-end UI proof beyond acceptance tests.

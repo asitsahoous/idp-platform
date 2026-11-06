@@ -5,12 +5,14 @@ description = "Local-first, sector-neutral intelligent document processing platf
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "docling>=2.148.0",
     "fastapi>=0.162.0",
     "jsonschema>=4.26.0",
     "langgraph>=1.2.20",
     "langgraph-checkpoint-postgres>=3.2.0",
     "psycopg[binary,pool]>=3.3.8",
     "pydantic-settings>=2.16.2",
+    "pyjwt[crypto]>=2.15.1",
     "python-multipart>=0.0.33",
     "uvicorn>=0.54.0",
 ]

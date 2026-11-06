@@ -1,0 +1,1 @@
+{"element_kind":"KeyValue","version":"v1","allowed_model_profiles":["fixture-v1","local-ollama-structured-v1"],"output_contract":{"value":"label-value-candidates","evidence":"label-and-value-regions"}}
