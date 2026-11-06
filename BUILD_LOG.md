@@ -346,3 +346,5 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Phase A: reuse-safe tests, Windows-safe backup tests, persisted canonical parse artifact, M2 second-sector gate test.
 
 - Phase B: calibration reports + route verification, stratified held-out gate, cost metric, omission/fabrication, scorecard proposal.
+
+- Phase C: sandboxed PDF page render endpoint + multi-page PDF review pane, queue reason chips (single aggregate query).

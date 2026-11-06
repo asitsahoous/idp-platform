@@ -64,6 +64,8 @@ class PromotionAcceptanceTests(_playground.PlaygroundAcceptanceTests):
                             r = client.post(f"/v1/playground/occurrences/{occ['occurrence_id']}/review", headers={**reviewer, "Idempotency-Key": uuid4().hex},
                                             json={"action": "CORRECT", "corrected_value": "x", "reason_code": "OCR_ERROR", "reason_confirmed": True})
                             self.assertEqual(r.status_code, 202, r.text)
+                    queue = {r["run_id"]: r for r in client.get("/v1/playground/runs", headers=reviewer).json()}
+                    self.assertTrue(all(sum(queue[str(run_id)]["reason_counts"].values()) >= 1 for run_id in runs))  # single aggregate query feeds queue chips
                     snaps = client.post("/v1/playground/patterns/aggregate", headers=reviewer).json()["snapshots"]
                     strong = max(snaps, key=lambda s: s["sample_count"])
                     proposal = post(f"/v1/playground/patterns/{strong['snapshot_id']}/proposals")

@@ -130,6 +130,49 @@ class PlaygroundUiAcceptanceTests(_playground.PlaygroundAcceptanceTests):
                 get_settings.cache_clear()
 
 
+    def test_pdf_pages_render_out_of_process_and_queue_rows_carry_reason_counts(self):
+        import io
+
+        import pypdfium2 as pdfium
+
+        document = pdfium.PdfDocument.new()
+        document.new_page(200, 100)
+        buffer = io.BytesIO()
+        document.save(buffer)
+        pdf = buffer.getvalue()
+        tenant, other = f"ui-e-{uuid4().hex[:8]}", f"ui-f-{uuid4().hex[:8]}"
+        with patch.dict(os.environ, self._environment()):
+            get_settings.cache_clear()
+            try:
+                with TestClient(app) as client:
+                    head = self._headers(tenant, roles=("reviewer",))
+                    submitted = client.post(
+                        "/v1/packages", headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
+                        files={"file": ("doc.pdf", pdf, "application/pdf")},
+                        data={"sector_id": "trade_finance", "document_type_id": "commercial_invoice", "type_version": "v1"})
+                    self.assertEqual(submitted.status_code, 202, submitted.text)
+                    run_id = submitted.json()["run_id"]
+                    url = f"/v1/playground/runs/{run_id}/pages/1/image"
+                    self.assertEqual(client.get(url).status_code, 401)
+                    self.assertEqual(client.get(url, headers=self._headers(other, roles=("reviewer",))).status_code, 404)
+                    page = client.get(url, headers=head)
+                    self.assertEqual(page.status_code, 200, page.text)
+                    self.assertTrue(page.content.startswith(b"\x89PNG\r\n\x1a\n"))
+                    self.assertEqual((page.headers["X-Page-Width"], page.headers["X-Page-Count"]), ("200.0", "1"))
+                    self.assertEqual(client.get(f"/v1/playground/runs/{run_id}/pages/2/image", headers=head).status_code, 422)
+                    self.assertEqual(client.get(f"/v1/playground/runs/{run_id}/pages/0/image", headers=head).status_code, 422)
+                    rows = client.get("/v1/playground/runs", headers=head).json()
+                    self.assertEqual(rows[0]["reason_counts"], {})
+                    # Image sources have no render endpoint; the UI shows them directly.
+                    image = client.post(
+                        "/v1/packages", headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
+                        files={"file": ("scan.png", b"\x89PNG\r\n\x1a\n" + b"0" * 32, "image/png")},
+                        data={"sector_id": "trade_finance", "document_type_id": "commercial_invoice", "type_version": "v1"})
+                    if image.status_code == 202:
+                        self.assertEqual(client.get(f"/v1/playground/runs/{image.json()['run_id']}/pages/1/image", headers=head).status_code, 409)
+            finally:
+                get_settings.cache_clear()
+
     def test_sandbox_parse_output_is_persisted_as_canonical_artifact_and_drives_stage_execution(self):
         import struct
         import zlib

@@ -37,3 +37,9 @@ Before treating local recovery as operationally proven, perform a user-approved 
 - Held-out gate is stratified by document type (per-type escape/decision metrics required; small strata INCONCLUSIVE; IDP_HELDOUT_MIN_PER_TYPE, default 3).
 - fully_loaded_cost_per_accepted_page computed only from explicit inputs; omission/fabrication reported separately.
 - docs/scorecard-proposal.md awaits user sign-off; no combined score.
+
+## Phase C checkpoint (partial UI)
+- PDF page rendering: DONE without new network deps or vendored JS. Pages render server-side in a sandboxed child (pypdfium2, a locked transitive dependency of Docling; not declared directly because uv lock could not run offline), served same-origin as PNG under the existing CSP; the review pane navigates and draws on any PDF page in PDF-point coordinates. Declare pypdfium2 directly when the lock can be refreshed online.
+- Evidence-less fields: already surfaced as explicit 'missing evidence' exceptions (run detail missing_evidence + seeding skipped list); unchanged.
+- Queue rows show reason-code chips from one correlated aggregate query in list_runs. No combined score added.
+- Not verified: browser rendering of the new PDF path (Phase E headless Edge covers JS parse only).

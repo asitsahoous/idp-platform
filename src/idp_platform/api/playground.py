@@ -254,6 +254,37 @@ def run_artifact(request: Request, run_id: UUID, artifact_id: str) -> Response:
     })
 
 
+@router.get("/v1/playground/runs/{run_id}/pages/{page}/image")
+def run_page_image(request: Request, run_id: UUID, page: int) -> Response:
+    """Render one page of a PDF source (out-of-process) so reviewers can draw on any page."""
+    from idp_platform.providers.pdf_page_renderer import render_pdf_page
+
+    principal = _principal(request, *_READ_ROLES)
+    state = request.app.state
+    run = state.playground.get_run(principal.tenant_id, run_id)
+    if run is None:
+        raise HTTPException(404, "Package not found")
+    source = run["source_artifact"]
+    if source.get("media_type") != "application/pdf":
+        raise HTTPException(409, "Page rendering is only available for PDF sources")
+    try:
+        data = state.artifacts.get_by_digest(source["artifact_id"], source["sha256"])
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Artifact content not found") from exc
+    except ValueError as exc:
+        raise HTTPException(409, "Artifact failed digest verification") from exc
+    try:
+        rendered = render_pdf_page(data, page)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return Response(rendered.png, media_type="image/png", headers={
+        "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+        "X-Page-Count": str(rendered.page_count), "X-Page-Width": repr(rendered.width_points),
+        "X-Page-Height": repr(rendered.height_points), "X-Source-SHA256": source["sha256"],
+        "Access-Control-Expose-Headers": "X-Page-Count, X-Page-Width, X-Page-Height",
+    })
+
+
 @router.get("/v1/playground/packets")
 def list_packets(request: Request) -> list[dict]:
     principal = _principal(request, *_READ_ROLES)

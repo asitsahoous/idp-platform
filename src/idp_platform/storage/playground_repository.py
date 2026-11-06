@@ -41,9 +41,14 @@ class PlaygroundRepository:
         limit = max(1, min(limit, 200))
         with self.pool.connection() as conn:
             return list(conn.execute(
-                "SELECT run_id,status,current_node,sector_id,document_type_id,type_version,"
-                "created_at,updated_at FROM package_runs WHERE tenant_id=%s "
-                "ORDER BY created_at DESC,run_id LIMIT %s",
+                # One statement: reason-code counts per run come from a correlated aggregate, not per-row queries.
+                "SELECT r.run_id,r.status,r.current_node,r.sector_id,r.document_type_id,r.type_version,"
+                "r.created_at,r.updated_at,"
+                "COALESCE((SELECT jsonb_object_agg(x.reason_code,x.n) FROM ("
+                "SELECT d.reason_code, count(*) AS n FROM field_review_decisions d "
+                "JOIN field_occurrences o ON o.occurrence_id=d.occurrence_id "
+                "WHERE o.run_id=r.run_id AND d.tenant_id=r.tenant_id GROUP BY d.reason_code) x),'{}'::jsonb) AS reason_counts "
+                "FROM package_runs r WHERE r.tenant_id=%s ORDER BY r.created_at DESC,r.run_id LIMIT %s",
                 (tenant_id, limit),
             ).fetchall())
 

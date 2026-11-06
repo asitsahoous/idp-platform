@@ -129,6 +129,7 @@ async function showRuns() {
       { label: "Run", render: (r) => short(r.run_id) },
       { label: "Status", render: (r) => chip(r.status, REVIEW_STATES.includes(r.status) ? "amber" : r.status === "FAILED" ? "red" : "neutral") },
       { label: "Node", key: "current_node" }, { label: "Document type", render: (r) => r.sector_id + "/" + r.document_type_id },
+      { label: "Reasons", render: (r) => { const entries = Object.entries(r.reason_counts || {}); return entries.length ? el("span", {}, entries.map(([code, n]) => [chip(code + " × " + n, "reason"), " "])) : "-"; } },
       { label: "Updated", key: "updated_at" },
     ], runs, (r) => showRun(r.run_id)) : el("p", {}, "No runs yet.")));
 }
@@ -325,6 +326,7 @@ function reviewPanel(runId, data) {
 
   const maxPage = Math.max(1, ...occurrences.flatMap((o) => [...(o.evidence_regions || []).map((r) => r.page || 1), ...o.annotations.map((a) => a.page)]));
   const isImage = !!(source && source.media_type.startsWith("image/"));
+  const isPdf = !!(source && source.media_type === "application/pdf");
   const selected = () => occurrences.find((o) => o.occurrence_id === ui.selected) || null;
 
   const canvas = el("canvas", { class: "overlay" });
@@ -335,7 +337,7 @@ function reviewPanel(runId, data) {
     const image = ctx.image;
     if (!image) return;
     canvas.width = image.clientWidth; canvas.height = image.clientHeight;
-    const scale = image.clientWidth / image.naturalWidth;
+    const scale = image.clientWidth / ctx.pageW;
     const g = canvas.getContext("2d");
     g.font = "bold 13px system-ui";
     const box = (b, color, width, label) => {
@@ -354,11 +356,11 @@ function reviewPanel(runId, data) {
   };
   const toNatural = (event) => {
     const rect = canvas.getBoundingClientRect(), image = ctx.image;
-    const k = image.naturalWidth / rect.width;
+    const k = ctx.pageW / rect.width;
     const clamp = (v, max) => Math.max(0, Math.min(max, v));
-    return [clamp((event.clientX - rect.left) * k, image.naturalWidth), clamp((event.clientY - rect.top) * k, image.naturalHeight)];
+    return [clamp((event.clientX - rect.left) * k, ctx.pageW), clamp((event.clientY - rect.top) * k, ctx.pageH)];
   };
-  canvas.addEventListener("mousedown", (e) => { if (ctx.drawEnabled && ui.page === 1) { ctx.start = toNatural(e); ctx.drawing = true; } });
+  canvas.addEventListener("mousedown", (e) => { if (ctx.drawEnabled && ctx.viewable) { ctx.start = toNatural(e); ctx.drawing = true; } });
   canvas.addEventListener("mousemove", (e) => {
     if (!ctx.drawing) return;
     const p = toNatural(e);
@@ -369,23 +371,44 @@ function reviewPanel(runId, data) {
 
   const renderPageNav = () => {
     pageLabel.textContent = "Page " + ui.page + " of " + maxPage;
-    const viewable = isImage && ui.page === 1;
+    const viewable = isImage ? ui.page === 1 : (isPdf && !ctx.pdfFailed);
+    ctx.viewable = viewable;
     canvas.classList.toggle("hidden", !viewable);
-    pageNote.textContent = viewable ? "" : (isImage ? "This source is a single image; only page 1 can be displayed." : "Page images are not rendered for this source type; evidence regions are listed on the field cards.");
+    pageNote.textContent = viewable ? "" : (isImage ? "This source is a single image; only page 1 can be displayed." : (isPdf ? "This PDF page could not be rendered; evidence regions are listed on the field cards." : "Page images are not rendered for this source type; evidence regions are listed on the field cards."));
     drawBtn.disabled = !viewable;
     if (!viewable) { ctx.drawEnabled = false; ctx.drawn = null; }
     redraw();
   };
+  // PDF pages are rendered server-side (sandboxed) and sized in PDF points, the unit of the parse boxes.
+  let pdfRequest = 0;
+  const loadPdfPage = () => {
+    const ticket = ++pdfRequest;
+    ctx.drawn = null;
+    api("/v1/playground/runs/" + runId + "/pages/" + ui.page + "/image").then(async (r) => {
+      if (!r.ok) throw new Error("render " + r.status);
+      const blob = await r.blob();
+      if (ticket !== pdfRequest) return;
+      const width = parseFloat(r.headers.get("X-Page-Width")), height = parseFloat(r.headers.get("X-Page-Height"));
+      if (!(width > 0 && height > 0)) throw new Error("render size");
+      const image = el("img", { alt: "Source page " + ui.page, src: URL.createObjectURL(blob) });
+      image.addEventListener("load", () => { ctx.image = image; ctx.pageW = width; ctx.pageH = height; ctx.pdfFailed = false; redraw(); });
+      stage.replaceChildren(image, canvas);
+      ctx.pdfFailed = false;
+      renderPageNav();
+    }).catch(() => { if (ticket === pdfRequest) { ctx.pdfFailed = true; ctx.image = null; stage.replaceChildren(canvas); renderPageNav(); } });
+  };
   const nav = el("div", { class: "pagenav" },
-    el("button", { type: "button", onclick: () => { ui.page = Math.max(1, ui.page - 1); renderPageNav(); } }, "Previous page"), pageLabel,
-    el("button", { type: "button", onclick: () => { ui.page = Math.min(maxPage, ui.page + 1); renderPageNav(); } }, "Next page"));
+    el("button", { type: "button", onclick: () => { ui.page = Math.max(1, ui.page - 1); renderPageNav(); if (isPdf) loadPdfPage(); } }, "Previous page"), pageLabel,
+    el("button", { type: "button", onclick: () => { ui.page = Math.min(maxPage, ui.page + 1); renderPageNav(); if (isPdf) loadPdfPage(); } }, "Next page"));
 
   if (isImage) {
     api(artifactUrl(runId, source.artifact_id)).then((r) => r.blob()).then((blob) => {
       const image = el("img", { alt: "Source page", src: URL.createObjectURL(blob) });
-      image.addEventListener("load", () => { ctx.image = image; redraw(); });
+      image.addEventListener("load", () => { ctx.image = image; ctx.pageW = image.naturalWidth; ctx.pageH = image.naturalHeight; redraw(); });
       stage.append(image, canvas);
     }).catch(fail);
+  } else if (isPdf) {
+    loadPdfPage();
   }
 
   // Decision form -----------------------------------------------------------
@@ -482,7 +505,9 @@ function reviewPanel(runId, data) {
     value.value = o ? textOf(o.original_value) : "";
     action.value = "ACCEPT";
     const firstPage = o && (o.evidence_regions || []).find((reg) => reg.page);
+    const previousPage = ui.page;
     if (firstPage) ui.page = firstPage.page;
+    if (isPdf && ui.page !== previousPage) loadPdfPage();
     renderCards(); renderDetail(); renderPageNav(); syncForm();
     refreshSuggestion().catch(fail);
   }
@@ -501,7 +526,7 @@ function reviewPanel(runId, data) {
       action: action.value, corrected_value: corrected,
       reason_code: plainAccept ? "CORRECT_AS_EXTRACTED" : reason.value, reason_confirmed: plainAccept ? true : confirm.checked,
       reason_suggestion: plainAccept ? null : suggested, note: note.value || null,
-      annotation: ctx.drawn && ctx.image ? { page: ui.page, page_width: ctx.image.naturalWidth, page_height: ctx.image.naturalHeight, bbox: ctx.drawn, kind: "ADD" } : null,
+      annotation: ctx.drawn && ctx.image ? { page: ui.page, page_width: Math.round(ctx.pageW), page_height: Math.round(ctx.pageH), bbox: ctx.drawn, kind: "ADD" } : null,
     };
     try {
       const response = await api("/v1/playground/occurrences/" + occurrence.occurrence_id + "/review", {
