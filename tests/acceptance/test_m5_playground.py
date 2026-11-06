@@ -42,10 +42,10 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
             "IDP_OIDC_HS256_TEST_KEY": KEY, "IDP_ARTIFACT_ROOT": self.artifacts.name,
         }
 
-    def _headers(self, tenant, roles=("operator", "reviewer")):
+    def _headers(self, tenant, roles=("operator", "reviewer"), consent=(), permissions=()):
         token = mint_local_test_token(
             key=KEY, issuer="https://local-idp.test", audience="idp-platform",
-            subject=f"{tenant}-user", tenant_id=tenant, roles=roles,
+            subject=f"{tenant}-user", tenant_id=tenant, roles=roles, consent=consent, permissions=permissions,
         )
         return {"Authorization": f"Bearer {token}"}
 
@@ -224,6 +224,89 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
                     for statement in ("UPDATE field_evidence_annotations SET page=2", "DELETE FROM field_evidence_annotations"):
                         with self.assertRaisesRegex(Exception, "append-only"):
                             connection.execute(statement)
+                        connection.rollback()
+            finally:
+                get_settings.cache_clear()
+
+    def test_pattern_memory_is_tenant_scoped_append_only_and_only_proposes_inert_drafts(self):
+        tenant, other = f"mem-a-{uuid4().hex[:8]}", f"mem-b-{uuid4().hex[:8]}"
+        with patch.dict(os.environ, self._environment()):
+            get_settings.cache_clear()
+            try:
+                with TestClient(app) as client:
+                    head = self._headers(tenant, roles=("reviewer",))
+                    runs = [self._completed_run(client, tenant) for _ in range(3)]
+                    for run_id in runs:
+                        client.post(f"/v1/playground/runs/{run_id}/occurrences", headers=head)
+
+                    def review_all(run_id, action="CORRECT"):
+                        for occ in client.get(f"/v1/playground/runs/{run_id}", headers=head).json()["field_occurrences"]:
+                            body = {"action": action, "reason_code": "OCR_ERROR", "reason_confirmed": True}
+                            if action == "CORRECT":
+                                body["corrected_value"] = "x"
+                            r = client.post(f"/v1/playground/occurrences/{occ['occurrence_id']}/review", json=body,
+                                            headers={**head, "Idempotency-Key": uuid4().hex})
+                            self.assertEqual(r.status_code, 202, r.text)
+
+                    # Short-term context is per run and influences nothing else.
+                    fresh = client.get(f"/v1/playground/runs/{runs[0]}/review-context", headers=head).json()
+                    self.assertEqual((fresh["scope"], fresh["influences_future_runs"]), ("this_run_only", False))
+                    self.assertEqual(len(fresh["fields_unreviewed"]), fresh["fields_total"])
+                    review_all(runs[0])
+                    reviewed = client.get(f"/v1/playground/runs/{runs[0]}/review-context", headers=head).json()
+                    self.assertEqual(reviewed["fields_unreviewed"], [])
+                    untouched = client.get(f"/v1/playground/runs/{runs[1]}/review-context", headers=head).json()
+                    self.assertEqual(len(untouched["fields_unreviewed"]), untouched["fields_total"])
+
+                    # One run alone is below the proposal threshold.
+                    first = client.post("/v1/playground/patterns/aggregate", headers=head).json()["snapshots"]
+                    self.assertTrue(first and all(s["created"] for s in first))
+                    again = client.post("/v1/playground/patterns/aggregate", headers=head).json()["snapshots"]
+                    self.assertFalse(any(s["created"] for s in again))
+                    admin = self._headers(tenant, roles=("admin",), consent=("TENANT_TRAINING_ALLOWED",), permissions=("candidate_generation",))
+                    weak = min(first, key=lambda s: s["sample_count"])
+                    self.assertLess(weak["sample_count"], 5)
+                    self.assertEqual(client.post(f"/v1/playground/patterns/{weak['snapshot_id']}/proposals",
+                                                 headers={**admin, "Idempotency-Key": uuid4().hex}).status_code, 422)
+
+                    review_all(runs[1]); review_all(runs[2])
+                    second = client.post("/v1/playground/patterns/aggregate", headers=head).json()["snapshots"]
+                    self.assertTrue(any(s["created"] for s in second))
+                    stored = client.get("/v1/playground/patterns", headers=head).json()
+                    self.assertGreater(len(stored), len(first))  # history is appended, never rewritten
+                    for old in first:  # earlier snapshots are intact
+                        kept = next(s for s in stored if s["snapshot_id"] == old["snapshot_id"])
+                        self.assertEqual(kept["sample_count"], old["sample_count"])
+                    strong = max(second, key=lambda s: s["sample_count"])
+                    self.assertGreaterEqual(strong["sample_count"], 5)
+                    self.assertEqual(strong["action_counts"], {"CORRECT": strong["sample_count"]})
+
+                    url = f"/v1/playground/patterns/{strong['snapshot_id']}/proposals"
+                    key = uuid4().hex
+                    self.assertEqual(client.post(url, headers={**head, "Idempotency-Key": key}).status_code, 403)
+                    no_consent = self._headers(tenant, roles=("admin",), permissions=("candidate_generation",))
+                    self.assertEqual(client.post(url, headers={**no_consent, "Idempotency-Key": key}).status_code, 403)
+                    made = client.post(url, headers={**admin, "Idempotency-Key": key})
+                    self.assertEqual(made.status_code, 202, made.text)
+                    self.assertEqual((made.json()["status"], made.json()["runtime_mutation"]), ("DRAFT", "none"))
+                    replay = client.post(url, headers={**admin, "Idempotency-Key": key})
+                    self.assertEqual((replay.status_code, replay.json()["created"]), (200, False))
+                    self.assertEqual(client.post(url, headers={**admin, "Idempotency-Key": uuid4().hex}).status_code, 409)
+                    proposals = client.get("/v1/playground/pattern-proposals", headers=head).json()
+                    self.assertEqual(len(proposals), 1)
+                    self.assertEqual(proposals[0]["proposal"]["runtime_targets"], [])
+                    self.assertEqual(proposals[0]["proposal"]["kind"], "REVIEW_RECOMMENDATION")
+
+                    # Another tenant sees none of it and cannot propose from it.
+                    foreign = self._headers(other, roles=("admin",), consent=("TENANT_TRAINING_ALLOWED",), permissions=("candidate_generation",))
+                    self.assertEqual(client.get("/v1/playground/patterns", headers=foreign).json(), [])
+                    self.assertEqual(client.get("/v1/playground/pattern-proposals", headers=foreign).json(), [])
+                    self.assertEqual(client.post(url, headers={**foreign, "Idempotency-Key": uuid4().hex}).status_code, 404)
+
+                with psycopg.connect(self.database_url) as connection:
+                    for table in ("pattern_memory_snapshots", "pattern_proposals"):
+                        with self.assertRaisesRegex(Exception, "append-only"):
+                            connection.execute(f"DELETE FROM {table}")
                         connection.rollback()
             finally:
                 get_settings.cache_clear()

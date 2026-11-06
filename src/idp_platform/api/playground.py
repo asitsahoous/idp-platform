@@ -275,6 +275,74 @@ def review_occurrence(
     })
 
 
+@router.get("/v1/playground/runs/{run_id}/review-context")
+def review_context(request: Request, run_id: UUID) -> dict:
+    """Short-term, per-run context. It describes this document only and feeds nothing forward."""
+    principal = _principal(request, *_READ_ROLES)
+    state = request.app.state
+    if state.playground.get_run(principal.tenant_id, run_id) is None:
+        raise HTTPException(404, "Package not found")
+    occurrences = state.field_reviews.list_occurrences(principal.tenant_id, run_id)
+    latest = {o["field_id"]: (o["decisions"][-1] if o["decisions"] else None) for o in occurrences}
+    return _jsonable({
+        "run_id": run_id, "scope": "this_run_only", "influences_future_runs": False,
+        "fields_total": len(occurrences),
+        "fields_unreviewed": sorted(f for f, d in latest.items() if d is None),
+        "latest_outcomes": {f: {"action": d["action"], "reason_code": d["reason_code"]} for f, d in latest.items() if d},
+    })
+
+
+_PROPOSAL_CONSENT = {"TENANT_TRAINING_ALLOWED", "PLATFORM_ELEMENT_TRAINING_ALLOWED"}
+
+
+@router.post("/v1/playground/patterns/aggregate", status_code=202)
+def aggregate_patterns(request: Request) -> dict:
+    """Append tenant-scoped pattern snapshots; unchanged evidence creates nothing."""
+    principal = _principal(request, *_REVIEW_ROLES)
+    return {"snapshots": request.app.state.patterns.aggregate(principal.tenant_id, principal.subject),
+            "runtime_mutation": "none"}
+
+
+@router.get("/v1/playground/patterns")
+def list_patterns(request: Request) -> list[dict]:
+    principal = _principal(request, *_REVIEW_ROLES)
+    return _jsonable(request.app.state.patterns.list_snapshots(principal.tenant_id))
+
+
+@router.post("/v1/playground/patterns/{snapshot_id}/proposals", status_code=202)
+def propose_from_pattern(
+    request: Request, snapshot_id: UUID, idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> JSONResponse:
+    """Create an inert, reviewable draft. It cannot edit any prompt, skill, cell, rule, route, or model."""
+    from idp_platform.storage.pattern_repository import ProposalIneligible
+
+    principal = _principal(request, "admin")
+    if not idempotency_key.strip() or len(idempotency_key) > 200:
+        raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
+    consent = sorted(principal.consent & _PROPOSAL_CONSENT)
+    if len(consent) != 1 or "candidate_generation" not in principal.permissions:
+        raise HTTPException(403, "Proposals need training consent and candidate_generation permission in the token")
+    try:
+        result = request.app.state.patterns.propose(
+            principal.tenant_id, snapshot_id, idempotency_key=idempotency_key.strip(),
+            proposed_by=principal.subject, consent_state=consent[0])
+    except PackageNotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ProposalIneligible as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except IdempotencyConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return JSONResponse(status_code=202 if result.created else 200, content={
+        "proposal_id": str(result.proposal_id), "created": result.created, "status": "DRAFT",
+        "learning_action": "draft_only", "runtime_mutation": "none"})
+
+
+@router.get("/v1/playground/pattern-proposals")
+def list_pattern_proposals(request: Request) -> list[dict]:
+    principal = _principal(request, *_REVIEW_ROLES)
+    return _jsonable(request.app.state.patterns.list_proposals(principal.tenant_id))
+
+
 @router.get("/v1/playground/promotion")
 def promotion_status(request: Request) -> dict:
     _principal(request, *_READ_ROLES)

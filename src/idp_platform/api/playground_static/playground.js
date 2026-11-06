@@ -56,7 +56,7 @@ function fail(error) {
 
 function stopPolling() { if (timer) { clearInterval(timer); timer = null; } }
 
-const TABS = { Runs: showRuns, Packets: showPackets, Evaluations: showEvaluations, Candidates: showCandidates, Promotion: showPromotion };
+const TABS = { Runs: showRuns, Packets: showPackets, Evaluations: showEvaluations, Candidates: showCandidates, Patterns: showPatterns, Promotion: showPromotion };
 
 function renderTabs(active) {
   tabs.replaceChildren(...Object.keys(TABS).map((name) =>
@@ -344,6 +344,26 @@ async function showCandidates() {
     { label: "Candidate", render: (r) => short(r.candidate_id) }, { label: "Kind", key: "candidate_kind" },
     { label: "Element", key: "element_kind" }, { label: "Status", key: "status" }, { label: "Created", key: "created_at" },
   ], rows) : el("p", {}, "No candidates.")));
+}
+
+async function showPatterns() {
+  const [snapshots, proposals] = await Promise.all([json("/v1/playground/patterns"), json("/v1/playground/pattern-proposals")]);
+  const aggregate = el("button", { onclick: async () => {
+    try { await api("/v1/playground/patterns/aggregate", { method: "POST" }); await open("Patterns"); } catch (e) { fail(e); }
+  } }, "Aggregate review decisions");
+  const propose = async (snapshot) => {
+    try {
+      await api("/v1/playground/patterns/" + snapshot.snapshot_id + "/proposals", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } });
+      await open("Patterns");
+    } catch (e) { fail(e); }
+  };
+  view.replaceChildren(
+    section("Pattern memory (tenant-scoped, append-only)", aggregate, snapshots.length ? table([
+      { label: "Document type", key: "document_type_id" }, { label: "Element", key: "element_type" },
+      { label: "Layout", key: "layout_family" }, { label: "Samples", key: "sample_count" },
+      { label: "Actions", render: (s) => JSON.stringify(s.action_counts) }, { label: "Reasons", render: (s) => JSON.stringify(s.reason_counts) },
+    ], snapshots, propose) : el("p", {}, "No patterns yet."), el("p", {}, "Click a row (admin with training consent) to draft a review proposal. Proposals never change the runtime.")),
+    section("Draft proposals", proposals.length ? el("pre", {}, pretty(proposals)) : el("p", {}, "None.")));
 }
 
 async function showPromotion() {
