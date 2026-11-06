@@ -15,6 +15,8 @@ from idp_platform.domains.registry import (
     resolve_type_snapshot,
 )
 from idp_platform.evaluation.scoring import score_manifest
+from idp_platform.evaluation.runner import compare_fixture_and_local
+from idp_platform.providers.model_gateway import OllamaModelGateway
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
 from idp_platform.storage.database import apply_migrations
 from idp_platform.runtime.checkpointer import open_checkpointer
@@ -34,6 +36,9 @@ def main() -> None:
     evaluate = commands.add_parser("fixture-score", help="score a fixture manifest against its independent expected output")
     evaluate.add_argument("manifest", type=Path)
     evaluate.add_argument("--output", type=Path, help="write the evaluation report as JSON")
+    compare = commands.add_parser("fixture-compare-local", help="compare a fixture baseline with local Ollama; local output remains evaluation-only")
+    compare.add_argument("manifest", type=Path)
+    compare.add_argument("--output", type=Path)
     worker = commands.add_parser("worker", help="consume queued package executions")
     worker.add_argument("--once", action="store_true", help="process at most one queued package")
     worker.add_argument("--poll-interval", type=float, default=1.0)
@@ -50,6 +55,8 @@ def main() -> None:
         _run_fixture(settings, args.sector_id, args.document_type_id, args.type_version)
     elif args.command == "fixture-score":
         _score_fixture(args.manifest, args.output)
+    elif args.command == "fixture-compare-local":
+        _compare_fixture_local(settings, args.manifest, args.output)
     elif args.command == "worker":
         from idp_platform.runtime.worker import LocalWorker
 
@@ -154,6 +161,26 @@ def _score_fixture(manifest_path: Path, output_path: Path | None = None) -> None
     report = score_manifest(manifest, expected)
     report["manifest_sha256"] = hashlib.sha256(manifest_bytes).hexdigest()
     report["expected_fixture_sha256"] = hashlib.sha256(expected_bytes).hexdigest()
+    rendered = json.dumps(report, indent=2, ensure_ascii=False)
+    if output_path:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(rendered + "\n", encoding="utf-8")
+    print(rendered)
+
+
+def _compare_fixture_local(settings, manifest_path: Path, output_path: Path | None = None) -> None:
+    if not manifest_path.exists():
+        manifest_path = settings.artifact_root / manifest_path
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    snapshot = manifest["type_snapshot"]
+    binding = resolve_domain_binding(snapshot["sector_id"], snapshot["document_type_id"], snapshot["version"])
+    expected = json.loads((domain_pack_path(binding.sector_id, binding.document_type_id, binding.version) / binding.expected_filename).read_text())
+    report = compare_fixture_and_local(
+        suite_id=f"held-out:{binding.sector_id}:{binding.document_type_id}:{binding.version}",
+        fixture_manifest=manifest, expected=expected,
+        configuration={"provider": "ollama", "model": settings.ollama_model, "base_url": settings.ollama_base_url},
+        gateway=OllamaModelGateway(model=settings.ollama_model, base_url=settings.ollama_base_url),
+    )
     rendered = json.dumps(report, indent=2, ensure_ascii=False)
     if output_path:
         output_path.parent.mkdir(parents=True, exist_ok=True)
