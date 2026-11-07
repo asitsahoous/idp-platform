@@ -5,6 +5,7 @@ Domain-specific fields and rules belong in versioned type snapshots, not here.
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 from idp_platform.contracts.domain import ElementContract, RetryPolicy
 
@@ -93,6 +94,7 @@ class ExecutionContext:
     prompt_builder_version: str
     retry_policy: RetryPolicy
     element_contract: ElementContract
+    routing_profile: dict[str, Any] | None = None
     element_skill_snapshots: tuple[ElementSkillSnapshotRef, ...] = ()
     element_cell_snapshots: tuple[ElementCellSnapshotRef, ...] = ()
 

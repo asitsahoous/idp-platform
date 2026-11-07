@@ -226,6 +226,22 @@ def package_recursion_limit(schema: dict[str, Any], retry_policy: RetryPolicy) -
     return 12 + 3 * max_retries
 
 
+def _merge_routing_decisions(
+    existing: list[dict[str, Any]], incoming: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Merge routing decisions deterministically by (field_id, attempt) without dropping prior attempts."""
+    merged: list[dict[str, Any]] = []
+    seen: dict[tuple[Any, Any], int] = {}
+    for item in (*existing, *incoming):
+        key = (item.get("field_id"), item.get("attempt"))
+        if key in seen:
+            merged[seen[key]] = dict(item)
+        else:
+            seen[key] = len(merged)
+            merged.append(dict(item))
+    return merged
+
+
 def build_package_graph(
     domain_harness: DomainHarness,
     checkpointer: Any = None,
@@ -239,11 +255,29 @@ def build_package_graph(
     LangGraph resume can safely re-enter it on the same checkpoint thread.
     """
 
+    def _sync_harness(state: PipelineState, extra_errors: list[str] | None = None) -> None:
+        if hasattr(domain_harness, "restore_state"):
+            errors = list(state.get("evidence_errors", []))
+            if extra_errors:
+                errors.extend(extra_errors)
+            domain_harness.restore_state(
+                parse_artifact=state.get("parse_artifact"),
+                routing_decisions=state.get("routing_decisions"),
+                attempt_counts=state.get("attempt_counts"),
+                evidence_errors=errors,
+            )
+
     def extract(state: PipelineState) -> dict[str, Any]:
         if state["execution_context"].get("retry_policy") != state["retry_policy"]:
             raise ValueError("Graph retry policy does not match the pinned execution context")
         if state["execution_context"].get("element_contract") != state["element_contract"]:
             raise ValueError("Graph element contract does not match the pinned execution context")
+        pinned_routing = state["execution_context"].get("routing_profile")
+        if pinned_routing is not None and hasattr(domain_harness, "routing_profile"):
+            from dataclasses import asdict
+
+            if pinned_routing != asdict(domain_harness.routing_profile):
+                raise ValueError("Graph routing profile does not match the pinned execution context")
         def compute() -> dict[str, Any]:
             extraction = domain_harness.extract(state["parse_artifact"])
             attempts = domain_harness.initial_attempts(state["parse_artifact"])
@@ -274,6 +308,7 @@ def build_package_graph(
 
     def verify(state: PipelineState) -> dict[str, Any]:
         generic_errors = _verify_evidence(state)
+        _sync_harness(state, generic_errors)
         if hasattr(domain_harness, "record_evidence_errors"):
             domain_harness.record_evidence_errors(generic_errors)
         domain_result = domain_harness.verify(
@@ -299,12 +334,14 @@ def build_package_graph(
                 and not (hasattr(domain_harness, "is_field_exhausted") and domain_harness.is_field_exhausted(field_id))
             ):
                 retry_fields.append(field_id)
+        all_errors = [*generic_errors, *domain_result["errors"]]
         return {
-            "evidence_errors": [*generic_errors, *domain_result["errors"]],
+            "evidence_errors": all_errors,
             "retry_fields": retry_fields,
         }
 
     def retry(state: PipelineState) -> dict[str, Any]:
+        _sync_harness(state)
         field_id = _next_retry_field(state)
         if field_id is None:
             raise ValueError("Retry was reached without an eligible field attempt")
@@ -319,7 +356,9 @@ def build_package_graph(
                 "attempt": attempt_number,
             }
             decisions = (
-                domain_harness.routing_decisions()
+                _merge_routing_decisions(
+                    state.get("routing_decisions", []), domain_harness.routing_decisions()
+                )
                 if hasattr(domain_harness, "routing_decisions")
                 else state.get("routing_decisions", [])
             )
@@ -338,6 +377,7 @@ def build_package_graph(
         )
 
     def rules(state: PipelineState) -> dict[str, Any]:
+        _sync_harness(state)
         return {
             "rules": domain_harness.apply_rules(
                 state["extraction"], state["attempts"]

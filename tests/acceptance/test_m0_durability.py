@@ -40,6 +40,7 @@ from idp_platform.domains.registry import (
     resolve_element_snapshot_refs,
     resolve_packet_manifest,
     resolve_retry_policy,
+    resolve_routing_profile,
     resolve_type_snapshot,
 )
 from idp_platform.runtime.checkpointer import LeaseLost, open_checkpointer
@@ -166,6 +167,7 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         binding = resolve_domain_binding(sector_id, document_type_id, type_version)
         snapshot = resolve_type_snapshot(sector_id, document_type_id, type_version)
         retry_policy = resolve_retry_policy(binding)
+        routing_profile = resolve_routing_profile(binding)
         element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
         pack = domain_pack_path(sector_id, document_type_id, type_version)
         artifact = LocalFilesystemArtifactStore(self.settings.artifact_root).put(
@@ -187,6 +189,7 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
                 prompt_builder_version=binding.prompt_builder_version,
                 retry_policy=retry_policy,
                 element_contract=binding.element_contract,
+                routing_profile=asdict(routing_profile),
                 element_skill_snapshots=element_skill_snapshots,
                 element_cell_snapshots=element_cell_snapshots,
             )

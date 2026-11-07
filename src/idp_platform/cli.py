@@ -12,7 +12,7 @@ import uvicorn
 from idp_platform.config import get_settings
 from idp_platform.domains.registry import (
     domain_pack_path, resolve_domain_binding, resolve_element_snapshot_refs, resolve_retry_policy,
-    resolve_type_snapshot,
+    resolve_routing_profile, resolve_type_snapshot,
 )
 from idp_platform.evaluation.scoring import score_manifest
 from idp_platform.evaluation.runner import compare_fixture_and_local
@@ -124,6 +124,7 @@ def _ops_command(settings, args) -> None:
 def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: str) -> None:
     binding = resolve_domain_binding(sector_id, document_type_id, type_version)
     retry_policy = resolve_retry_policy(binding)
+    routing_profile = resolve_routing_profile(binding)
     element_contract = binding.element_contract
     element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
     pack = domain_pack_path(sector_id, document_type_id, type_version)
@@ -164,6 +165,7 @@ def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: 
                     "prompt_builder_version": binding.prompt_builder_version,
                     "retry_policy": retry_policy,
                     "element_contract": element_contract,
+                    "routing_profile": asdict(routing_profile),
                     "element_skill_snapshots": [asdict(snapshot) for snapshot in element_skill_snapshots],
                     "element_cell_snapshots": [asdict(snapshot) for snapshot in element_cell_snapshots],
                 },

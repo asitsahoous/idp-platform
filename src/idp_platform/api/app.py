@@ -45,6 +45,7 @@ from idp_platform.domains.registry import (
     resolve_element_snapshot_refs,
     resolve_packet_manifest,
     resolve_retry_policy,
+    resolve_routing_profile,
     resolve_type_snapshot,
 )
 from idp_platform.runtime.graph_registry import current_graph_build
@@ -318,6 +319,7 @@ def submit_package(
         snapshot = resolve_type_snapshot(sector_id, document_type_id, type_version)
         binding = resolve_domain_binding(sector_id, document_type_id, type_version)
         retry_policy = resolve_retry_policy(binding)
+        routing_profile = resolve_routing_profile(binding)
         element_contract = binding.element_contract
         element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
     except (UnknownTypeSnapshot, UnknownElementSnapshot) as exc:
@@ -369,6 +371,7 @@ def submit_package(
             prompt_builder_version=binding.prompt_builder_version,
             retry_policy=retry_policy,
             element_contract=element_contract,
+            routing_profile=asdict(routing_profile),
             element_skill_snapshots=element_skill_snapshots,
             element_cell_snapshots=element_cell_snapshots,
         )),

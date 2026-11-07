@@ -45,8 +45,10 @@ def current_graph_build() -> GraphBuild:
         source_root / "providers" / "domain_harness.py",
         source_root / "providers" / "parser_gateway.py",
         source_root / "fixtures" / "trade_finance" / "bill_of_lading.py",
+        source_root / "fixtures" / "trade_finance" / "packing_list.py",
         source_root / "fixtures" / "declarative.py",
         source_root / "elements" / "executors.py",
+        source_root / "evaluation" / "calibration.py",
         source_root / "evaluation" / "routing.py",
     )
     graph_source = b"".join(

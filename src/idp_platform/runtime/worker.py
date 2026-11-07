@@ -20,9 +20,11 @@ from idp_platform.domains.registry import (
     resolve_domain_binding,
     resolve_element_snapshot_refs,
     resolve_retry_policy,
+    resolve_routing_profile,
     resolve_type_snapshot,
 )
 from idp_platform.providers.domain_harness import create_domain_harness
+from idp_platform.providers.model_gateway import ModelGateway, OllamaModelGateway
 from idp_platform.providers.parser_gateway import DoclingSandboxParser, SavedParseArtifactParser
 from idp_platform.runtime.checkpointer import LeaseLost, open_checkpointer
 from idp_platform.runtime.graph_registry import GraphVersionSkew, require_compatible_graph
@@ -293,11 +295,19 @@ class LocalWorker:
         require_compatible_graph(context)
         binding = resolve_domain_binding(row["sector_id"], row["document_type_id"], row["type_version"])
         retry_policy = resolve_retry_policy(binding)
+        routing_profile = resolve_routing_profile(binding)
         element_contract = binding.element_contract
         element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
         snapshot = resolve_type_snapshot(row["sector_id"], row["document_type_id"], row["type_version"])
         if snapshot.digest != row["type_digest"]:
             raise UnsupportedInput("Pinned type snapshot digest does not match the local pack")
+        pinned_routing = context.get("routing_profile")
+        expected_routing = asdict(routing_profile)
+        # Tuple fields in asdict(RoutingProfile) may round-trip through JSONB as lists.
+        normalized_expected_routing = json.loads(json.dumps(expected_routing))
+        normalized_pinned_routing = (
+            json.loads(json.dumps(pinned_routing)) if pinned_routing is not None else None
+        )
         if (context.get("graph_version") != row["graph_version"]
                 or context.get("type_snapshot", {}).get("digest") != row["type_digest"]
                 or context.get("rules_version") != binding.rules_version
@@ -305,6 +315,7 @@ class LocalWorker:
                 or context.get("prompt_builder_version") != binding.prompt_builder_version
                 or context.get("retry_policy") != retry_policy
                 or context.get("element_contract") != element_contract
+                or normalized_pinned_routing != normalized_expected_routing
                 or context.get("element_skill_snapshots") != [asdict(item) for item in element_skill_snapshots]
                 or context.get("element_cell_snapshots") != [asdict(item) for item in element_cell_snapshots]):
             raise UnsupportedInput("Pinned execution context does not match package version fields")
@@ -312,12 +323,19 @@ class LocalWorker:
         raw = LocalFilesystemArtifactStore(self.settings.artifact_root).get(ref)
         pack = domain_pack_path(row["sector_id"], row["document_type_id"], row["type_version"])
         fixture_digest = hashlib.sha256((pack / binding.fixture_filename).read_bytes()).hexdigest()
+        is_saved_parse_json = (
+            ref.media_type in {"application/json", "application/vnd.idp.parse+json"}
+            or ref.sha256 == fixture_digest
+        )
         try:
-            parse_artifact = (SavedParseArtifactParser().parse(ref, raw)
-                              if ref.sha256 == fixture_digest else DoclingSandboxParser().parse(ref, raw))
+            parse_artifact = (
+                SavedParseArtifactParser().parse(ref, raw)
+                if is_saved_parse_json
+                else DoclingSandboxParser().parse(ref, raw)
+            )
         except ValueError as exc:
             raise UnsupportedInput(str(exc)) from exc
-        if ref.sha256 != fixture_digest:
+        if not is_saved_parse_json:
             # Sandbox output becomes a first-class, digest-verified canonical parse artifact so later
             # stages (classifier/splitter, review overlays) read the same bytes the graph saw.
             parse_bytes = json.dumps(parse_artifact, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -375,6 +393,15 @@ class LocalWorker:
                 result,
             )
 
+        model_gateway: ModelGateway | None = (
+            OllamaModelGateway(
+                model=self.settings.ollama_model,
+                base_url=self.settings.ollama_base_url,
+            )
+            if self.settings.model_provider == "ollama"
+            else None
+        )
+
         with open_checkpointer(
             self.settings.database_url,
             run_id=run_id,
@@ -382,7 +409,13 @@ class LocalWorker:
             generation=lease["generation"],
         ) as checkpointer:
             graph = build_package_graph(
-                create_domain_harness(binding),
+                create_domain_harness(
+                    binding,
+                    routing_profile=routing_profile,
+                    retry_policy=retry_policy,
+                    element_contract=element_contract,
+                    model_gateway=model_gateway,
+                ),
                 checkpointer,
                 prepare_review_case=prepare_review_case,
                 execute_attempt=execute_attempt,

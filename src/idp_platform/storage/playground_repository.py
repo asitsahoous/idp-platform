@@ -25,6 +25,12 @@ def summarize_pins(context: dict[str, Any]) -> dict[str, Any]:
     pins["type_snapshot"] = {
         key: snapshot.get(key) for key in ("sector_id", "document_type_id", "version", "digest")
     }
+    routing = context.get("routing_profile")
+    if isinstance(routing, dict):
+        pins["routing_profile"] = {
+            key: routing.get(key)
+            for key in ("profile_version", "baseline_tier", "max_document_budget_units")
+        }
     for key in ("element_skill_snapshots", "element_cell_snapshots"):
         pins[key] = [
             {name: value for name, value in item.items() if isinstance(value, (str, int))}
