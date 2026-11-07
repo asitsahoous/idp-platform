@@ -57,7 +57,7 @@ _SHELL = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Iron Mountain IDP Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/playground/assets/playground.css"></head>
-<body><header><h1>Iron Mountain IDP Studio</h1>
+<body><header><h1>Iron Mountain IDP Studio</h1><p class="sub">Local-first processing · governed continual learning</p>
 <form id="token-form"><label>Bearer token <input id="token" type="password" autocomplete="off" required></label>
 <button type="submit">Use token</button><span id="who"></span></form></header>
 <nav id="tabs"></nav><main id="view"><p>Enter a bearer token to begin.</p></main>

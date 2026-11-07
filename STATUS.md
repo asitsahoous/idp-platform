@@ -21,7 +21,8 @@
 - Merged to `main`: routing_profile JSON-canonical pin fix ([#3](https://github.com/asitsahoous/idp-platform/pull/3)); **44/44 acceptance OK** on branch CI.
 - Continual learning: migration `020` adds `DOCUMENT_TYPE` learning candidates; migration `021` + `ImprovementLedger` (audit export includes ledger rows).
 - Playground / Studio shell: **Iron Mountain IDP Studio** title, **Process** tab, advanced upload disclosure, routing decisions on run detail, package-level **resume** control, **Ledger** tab (admin).
-- Still open: full automatic intake (no fixture selects), three-pane run workspace, Ollama tier tags, Compose smoke, real-document corpus.
+- **Automatic intake:** `POST /v1/intake` classifies parse artifacts (and PDF/images via Docling when available) and routes without form fields; playground default upload uses it (fixture override in advanced drawer).
+- Still open: packet split timeline in UI, three-pane run workspace, Ollama tier tags, Compose smoke, real-document corpus.
 
 ## M5 / playground acceptance — 2026-11-07 (merged via PR #3)
 

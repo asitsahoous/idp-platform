@@ -121,10 +121,12 @@ function uploadCard(contract) {
     if (e.dataTransfer.files.length) { file.files = e.dataTransfer.files; show(); }
   });
   file.addEventListener("change", show);
+  const fixtureOverride = el("input", { type: "checkbox", id: "fixture-override", name: "fixture_override" });
   const form = el("form", { id: "upload", onsubmit: submitUpload },
-    el("details", {}, el("summary", {}, "Fixture routing (advanced)"),
+    el("details", {}, el("summary", {}, "Fixture routing (developer override)"),
+      el("label", {}, fixtureOverride, " Force sector / document type / version (skips automatic classify)"),
       el("label", {}, "Sector ", sector), el("label", {}, "Document type ", type), el("label", {}, "Version ", version)),
-    drop, el("label", {}, "File ", file), el("button", { type: "submit" }, "Submit package"));
+    drop, el("label", {}, "File ", file), el("button", { type: "submit" }, "Submit"));
   return section("Upload document or packet", form, status,
     el("p", { class: "hint" }, "Accepted: " + contract.accepted_media_types.join(", ") + ". Maximum " + limitMb + " MB. "
       + contract.tier + " Local-first processing; data stays on this machine."));
@@ -192,9 +194,22 @@ async function showRuns() {
 
 async function submitUpload(event) {
   event.preventDefault();
-  const form = new FormData(event.target);
+  const formEl = event.target;
+  const fileInput = formEl.querySelector('input[type="file"]');
+  if (!fileInput || !fileInput.files.length) return;
+  const body = new FormData();
+  body.append("file", fileInput.files[0]);
+  const useFixture = formEl.querySelector("#fixture-override")?.checked;
+  if (useFixture) {
+    body.append("sector_id", formEl.querySelector('select')?.value || "trade_finance");
+    const selects = formEl.querySelectorAll("select");
+    if (selects[1]) body.append("document_type_id", selects[1].value);
+    if (selects[2]) body.append("type_version", selects[2].value);
+  }
   try {
-    const response = await api("/v1/packages", { method: "POST", body: form, headers: { "Idempotency-Key": crypto.randomUUID() } });
+    const response = await api(useFixture ? "/v1/packages" : "/v1/intake", {
+      method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
     const result = await response.json();
     await showRun(result.run_id);
   } catch (error) { fail(error); }

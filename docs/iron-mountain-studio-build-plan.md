@@ -247,14 +247,10 @@ operations with idempotency keys, reason requirements, and audit events.
 
 ## Delivery sequence
 
-### Blocker 0 — restore durable execution
+### Blocker 0 — restore durable execution (closed on `main`)
 
-Fix the current `routing_profile` regression before new UX work. Latest strict
-acceptance on 2026-11-07: 44 tests executed; 12 failed and one errored. The
-worker raises `Graph routing profile does not match the pinned execution
-context`; the playground displays the same issue as `routing_profile:
-unpinnable`. Add a regression test that proves a registered fixture package
-pins and rehydrates an identical profile through worker execution.
+Routing profile JSON-canonical pin check merged 2026-11-07 ([#3](https://github.com/asitsahoous/idp-platform/pull/3));
+strict acceptance is **45/45 OK** including automatic intake coverage.
 
 ### Module 1 — automatic intake/classify/split (Sol/xhigh)
 

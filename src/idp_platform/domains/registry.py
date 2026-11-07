@@ -384,6 +384,20 @@ def resolve_domain_binding(sector_id: str, document_type_id: str, version: str) 
         ) from exc
 
 
+def resolve_executable_binding(document_type_id: str, version: str = "v1") -> DomainBinding:
+    """Locate the unique executable binding for a modeled document type."""
+    matches = [
+        binding
+        for (sector, doc_type, ver), binding in _BINDINGS.items()
+        if doc_type == document_type_id and ver == version
+    ]
+    if len(matches) != 1:
+        raise UnknownTypeSnapshot(
+            f"No unique executable binding for document type {document_type_id}/{version}"
+        )
+    return matches[0]
+
+
 def resolve_retry_policy(binding: DomainBinding) -> RetryPolicy:
     """Load the registered pack's declarative attempt limits or fail closed."""
     pack = domain_pack_path(binding.sector_id, binding.document_type_id, binding.version)
