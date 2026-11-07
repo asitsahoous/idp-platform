@@ -2,7 +2,7 @@
 
 ## Current integration — build complete (2026-11-07)
 
-- **Branch:** `main` @ `6d66f0d` (merge PR [#8](https://github.com/asitsahoous/idp-platform/pull/8))
+- **Branch:** `main` @ `90cfb7d` (merge PR [#9](https://github.com/asitsahoous/idp-platform/pull/9); gates in `docs/BUILD_COMPLETE.md`)
 - **GitHub CI:** green (`static` + `m0-acceptance`, 46 acceptance tests)
 - **Verify locally:** `uv run python scripts/verify_build_complete.py --full` (see `docs/BUILD_COMPLETE.md`)
 - **Align clone:** `./scripts/align-local-with-github.sh`

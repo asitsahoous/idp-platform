@@ -1,6 +1,6 @@
 # IDP completion checkpoint — 2026-11-07
 
-Integration branch: `main` @ `6d66f0d` (PRs #3–#8 merged; see `docs/BUILD_COMPLETE.md`).
+Integration branch: `main` @ `90cfb7d` (PRs #3–#9 merged; see `docs/BUILD_COMPLETE.md`).
 
 ## Verified gates
 
