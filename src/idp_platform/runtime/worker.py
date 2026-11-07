@@ -29,6 +29,7 @@ from idp_platform.providers.parser_gateway import DoclingSandboxParser, SavedPar
 from idp_platform.runtime.checkpointer import LeaseLost, open_checkpointer
 from idp_platform.runtime.graph_registry import GraphVersionSkew, require_compatible_graph
 from idp_platform.runtime.pipeline import build_package_graph, package_recursion_limit
+from idp_platform.runtime.segment_fanout import queue_segment_fanout, segments_eligible_for_fanout
 from idp_platform.runtime.worker_intake_stages import record_worker_intake_stages
 from idp_platform.storage.artifact_store import ArtifactRef, LocalFilesystemArtifactStore
 from idp_platform.storage.database import create_pool
@@ -189,6 +190,34 @@ class LocalWorker:
                         run_id, lease["fencing_token"], lease["generation"]
                     )
                     return True
+                if result.get("__intake_fanout__"):
+                    manifest = {
+                        "acceptance_state": "SEGMENT_FAN_OUT",
+                        "child_run_ids": result["child_run_ids"],
+                        "proposed_segments": result.get("proposed_segments", []),
+                    }
+                    manifest_bytes = json.dumps(manifest, indent=2, ensure_ascii=False).encode("utf-8")
+                    manifest_ref = LocalFilesystemArtifactStore(self.settings.artifact_root).put(
+                        f"runs/{run_id}/manifest.json", manifest_bytes, "application/json"
+                    )
+                    if repository.complete_execution(
+                        run_id,
+                        lease["fencing_token"],
+                        lease["generation"],
+                        {
+                            "acceptance_state": manifest["acceptance_state"],
+                            "manifest_artifact_id": manifest_ref.artifact_id,
+                            "manifest_sha256": manifest_ref.sha256,
+                            "child_run_ids": result["child_run_ids"],
+                        },
+                    ):
+                        repository.mark_outbox_published(event["event_id"], claim_token)
+                        repository.release_execution_lease(
+                            run_id, lease["fencing_token"], lease["generation"]
+                        )
+                        return True
+                    repository.release_outbox_claim(event["event_id"], claim_token)
+                    return False
                 if "__interrupt__" in result:
                     if not repository.mark_execution_parked(
                         run_id, lease["fencing_token"], lease["generation"]
@@ -362,6 +391,32 @@ class LocalWorker:
                 parse_artifact=parse_artifact,
                 pinned_document_type_id=row["document_type_id"],
             )
+            fanout_children: list[dict[str, Any]] = []
+            if segments_eligible_for_fanout(intake_outcome.proposed_segments):
+                fanout_children = queue_segment_fanout(
+                    repository,
+                    LocalFilesystemArtifactStore(self.settings.artifact_root),
+                    tenant_id=row["tenant_id"],
+                    parent_run_id=run_id,
+                    parse_artifact=parse_artifact,
+                    outcome=intake_outcome,
+                )
+            if fanout_children:
+                repository.append_fenced_event(
+                    run_id,
+                    lease["fencing_token"],
+                    lease["generation"],
+                    "INTAKE_SEGMENT_FANOUT",
+                    {
+                        "proposed_segments": [dict(item) for item in intake_outcome.proposed_segments],
+                        "child_runs": fanout_children,
+                    },
+                )
+                return {
+                    "__intake_fanout__": True,
+                    "child_run_ids": [item["child_run_id"] for item in fanout_children],
+                    "proposed_segments": [dict(item) for item in intake_outcome.proposed_segments],
+                }
             if not intake_outcome.segmentation_confirmed or not intake_outcome.pinned_type_matches:
                 repository.append_fenced_event(
                     run_id,

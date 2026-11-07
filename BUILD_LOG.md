@@ -435,3 +435,9 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Playground stage bar falls back to worker execution events when no packet stage records exist.
 - Acceptance: `test_worker_intake_classify_split_parks_mixed_parse_artifact`.
 
+## 2026-11-07 — Mixed parse segment fan-out
+
+- `segment_fanout.queue_segment_fanout` submits child package runs with page-sliced parse artifacts.
+- Parent run completes with `acceptance_state: SEGMENT_FAN_OUT` and `child_run_ids`.
+- Acceptance: `test_worker_fanout_routes_mixed_parse_segments_separately`.
+
