@@ -54,10 +54,10 @@ const tile = (label, value, note) => el("div", { class: "tile" }, el("div", { cl
 const TABS = {
   Process: showRuns,
   Packets: showPackets,
-  Evaluations: showEvaluations,
-  Candidates: showCandidates,
-  Patterns: showPatterns,
-  Promotion: showPromotion,
+  Review: showReviewQueue,
+  Evaluate: showEvaluations,
+  Govern: showGovern,
+  Developer: showDeveloper,
   Ledger: showLedger,
 };
 
@@ -130,6 +130,64 @@ function uploadCard(contract) {
   return section("Upload document or packet", form, status,
     el("p", { class: "hint" }, "Accepted: " + contract.accepted_media_types.join(", ") + ". Maximum " + limitMb + " MB. "
       + contract.tier + " Local-first processing; data stays on this machine."));
+}
+
+async function showReviewQueue() {
+  renderTabs("Review");
+  const runs = await json("/v1/playground/runs");
+  const needs = runs.filter((r) => REVIEW_STATES.includes(r.status));
+  view.replaceChildren(
+    section("Needs attention", needs.length ? table([
+      { label: "Run", render: (r) => short(r.run_id) },
+      { label: "Status", render: (r) => chip(r.status, "amber") },
+      { label: "Type", render: (r) => r.sector_id + "/" + r.document_type_id },
+      { label: "Open", render: (r) => el("button", { onclick: () => showRun(r.run_id) }, "Open") },
+    ], needs) : el("p", {}, "No runs waiting for review.")),
+  );
+}
+
+async function showGovern() {
+  await showPromotion();
+}
+
+async function showDeveloper() {
+  renderTabs("Developer");
+  const patterns = {
+    upload: { method: "POST", path: "/v1/intake", headers: ["Authorization: Bearer …", "Idempotency-Key: …"], body: "multipart file" },
+    poll: { method: "GET", path: "/v1/runs/{run_id}" },
+    events: { method: "GET", path: "/v1/runs/{run_id}/events" },
+    evidence: { method: "GET", path: "/v1/playground/runs/{run_id}" },
+    review: { method: "POST", path: "/v1/packages/{run_id}/review-decision", note: "human or authorized agent only" },
+  };
+  view.replaceChildren(
+    section("Agent-safe local patterns", el("p", { class: "hint" }, "Read-only polling plus explicit review mutations. No runtime configuration endpoints."),
+      el("pre", {}, pretty(patterns))),
+    section("Immutable learning", el("p", {}, "Candidates and patterns are DRAFT-only until held-out evaluation and approval."),
+      el("button", { onclick: () => open("Govern") }, "Open govern tab")),
+  );
+}
+
+function lanePane(data) {
+  const stages = el("ul", { class: "timeline" }, (data.stage_records || []).map((row) =>
+    el("li", {}, el("strong", {}, row.stage), " · ", chip(row.disposition || "recorded"),
+      row.document_type_id ? " · " + row.document_type_id : "",
+      row.reason_code ? " (" + row.reason_code + ")" : "")));
+  const packetList = data.packets.length ? el("ul", { class: "timeline" },
+    data.packets.map((p) => el("li", {}, short(p.packet_id), " ", p.document_type_id, " ", chip(p.status)))) : el("p", { class: "hint" }, "Not linked to a packet.");
+  return el("div", {}, el("h3", {}, "Timeline"), stageBar(data.stages), el("h4", {}, "Stage records"), stages, el("h4", {}, "Packets"), packetList);
+}
+
+function resultsPane(data) {
+  const manifest = data.manifest;
+  const summary = manifest && !manifest.error
+    ? el("p", {}, "Acceptance ", chip(manifest.acceptance_state || "unknown"), "; exceptions: ", (manifest.exception_fields || []).join(", ") || "none")
+    : el("p", {}, "No verified manifest yet.");
+  const fields = manifest && manifest.extraction
+    ? el("div", { class: "cards" }, Object.entries(manifest.extraction).map(([fid, val]) =>
+      el("div", { class: "card" }, el("strong", {}, fid), el("pre", {}, pretty(val)))))
+    : null;
+  return el("div", {}, summary, fields, el("details", {}, el("summary", {}, "Raw manifest JSON"),
+    el("pre", {}, manifest ? pretty(manifest) : "—")));
 }
 
 async function showLedger() {
@@ -260,12 +318,14 @@ async function showRun(runId) {
         el("button", { onclick: () => open("Process") }, "Back to process"),
         section("Run " + data.run.run_id, el("p", {}, "Status: ", chip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
         packageResumePanel(runId, data.run.status),
-        section("Immutable pins", pinsTable(data.pins)),
-        routingSection(data.routing_decisions),
-        section("Artifacts", artifactList(runId, data.artifacts)),
-        section("Extracted fields and evidence", evidence(data.manifest)),
-        section("Human review (append-only)", reviewPanel(runId, data)),
-        section("Packets", packetLinks(runId, data)),
+      section("Immutable pins", pinsTable(data.pins)),
+      routingSection(data.routing_decisions),
+      section("Run workspace", el("div", { class: "studio-three" },
+        el("div", { class: "pane" }, lanePane(data)),
+        el("div", { class: "pane" }, reviewPanel(runId, data)),
+        el("div", { class: "pane" }, resultsPane(data)))),
+      section("Artifacts", artifactList(runId, data.artifacts)),
+      section("Packets", packetLinks(runId, data)),
         section("Events", table([
           { label: "#", key: "event_id" }, { label: "Type", key: "event_type" }, { label: "At", key: "occurred_at" },
           { label: "Payload", render: (e) => JSON.stringify(e.payload) },
@@ -689,6 +749,7 @@ function scoreTiles(metrics) {
 }
 
 async function showEvaluations() {
+  renderTabs("Evaluate");
   const rows = await json("/v1/playground/evaluations");
   view.replaceChildren(section("Evaluations (admin)", el("p", { class: "hint" }, "Each metric is shown separately. No combined score is computed; omission and fabrication are never merged."),
     ...(rows.length ? rows.map((r) => el("div", { class: "scorecard" },
@@ -700,8 +761,10 @@ async function showEvaluations() {
 const NOT_REPORTED = chip("not reported", "neutral");
 
 async function showCandidates() {
+  renderTabs("Govern");
   const rows = await json("/v1/learning-candidates");
-  view.replaceChildren(section("Learning candidates (draft only, read-only gate view)", rows.length ? table([
+  view.replaceChildren(el("button", { onclick: () => open("Govern") }, "Back to govern"),
+    section("Learning candidates (draft only, read-only gate view)", rows.length ? table([
     { label: "Candidate", render: (r) => short(r.candidate_id) }, { label: "Kind", key: "candidate_kind" },
     { label: "Element", key: "element_kind" }, { label: "Status", render: (r) => chip(r.status, "amber") },
     { label: "ECE", render: () => NOT_REPORTED.cloneNode(true) }, { label: "Cost", render: () => NOT_REPORTED.cloneNode(true) },
@@ -712,16 +775,17 @@ async function showCandidates() {
 async function showPatterns() {
   const [snapshots, proposals] = await Promise.all([json("/v1/playground/patterns"), json("/v1/playground/pattern-proposals")]);
   const aggregate = el("button", { onclick: async () => {
-    try { await api("/v1/playground/patterns/aggregate", { method: "POST" }); await open("Patterns"); } catch (e) { fail(e); }
+    try { await api("/v1/playground/patterns/aggregate", { method: "POST" }); await showPatterns(); } catch (e) { fail(e); }
   } }, "Aggregate review decisions");
   const propose = async (snapshot) => {
     try {
       await api("/v1/playground/patterns/" + snapshot.snapshot_id + "/proposals", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } });
-      await open("Patterns");
+      await showPatterns();
     } catch (e) { fail(e); }
   };
   const counts = (obj) => Object.entries(obj || {}).map(([k, v]) => [chip(k + " × " + v, "reason"), " "]);
-  view.replaceChildren(
+  renderTabs("Govern");
+  view.replaceChildren(el("button", { onclick: () => open("Govern") }, "Back to govern"),
     section("Pattern memory (tenant-scoped, append-only)", aggregate, snapshots.length ? table([
       { label: "Document type", key: "document_type_id" }, { label: "Element", key: "element_type" },
       { label: "Layout", key: "layout_family" }, { label: "Samples", key: "sample_count" },
@@ -734,7 +798,7 @@ async function showRelease(releaseId) {
   const [detail, monitoring] = await Promise.all([json("/v1/releases/" + releaseId), json("/v1/releases/" + releaseId + "/monitoring")]);
   const latest = detail.evaluations[detail.evaluations.length - 1];
   view.replaceChildren(
-    el("button", { onclick: () => open("Promotion") }, "Back to promotion"),
+    el("button", { onclick: () => open("Govern") }, "Back to govern"),
     section("Release " + short(releaseId) + " (read-only)", el("p", {}, "State: ", chip(detail.state, detail.state === "DEMOTED" ? "red" : "amber"),
       " · learning frozen: ", String(detail.learning_frozen)), el("p", { class: "hint" }, "Promotion, approval and rollback are administrator API operations and are deliberately not offered here.")),
     section("Gates", el("div", { class: "tiles" },
@@ -749,13 +813,18 @@ async function showRelease(releaseId) {
 }
 
 async function showPromotion() {
+  renderTabs("Govern");
   const [status, releases] = await Promise.all([json("/v1/playground/promotion"), json("/v1/releases").catch(() => null)]);
+  const shortcuts = el("p", {}, el("button", { onclick: () => showCandidates() }, "Candidates"),
+    " ", el("button", { onclick: () => showPatterns() }, "Patterns"));
   if (releases === null) {
-    view.replaceChildren(section("Promotion status", el("p", {}, "Freeze: " + (status.learning_frozen ? "frozen" : "not frozen") + ". The release list needs a reviewer or administrator token.")));
+    view.replaceChildren(section("Govern", shortcuts,
+      el("p", {}, "Freeze: " + (status.learning_frozen ? "frozen" : "not frozen") + ". The release list needs a reviewer or administrator token.")));
     return;
   }
   view.replaceChildren(
-    section("Promotion status", el("div", { class: "tiles" }, tile("Learning freeze", status.learning_frozen ? "frozen" : "not frozen"),
+    section("Govern", shortcuts,
+      el("div", { class: "tiles" }, tile("Learning freeze", status.learning_frozen ? "frozen" : "not frozen"),
       Object.entries(status.releases_by_state).map(([state, n]) => tile(state, n)))),
     section("Releases (read-only)", releases.length ? table([
       { label: "Release", render: (r) => short(r.release_id) }, { label: "Candidate", render: (r) => r.candidate_kind + " " + short(r.candidate_id) },

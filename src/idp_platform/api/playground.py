@@ -121,6 +121,7 @@ def run_detail(request: Request, run_id: UUID) -> JSONResponse:
         "routing_decisions": routing,
         "field_occurrences": occurrences,
         "missing_evidence": missing_evidence,
+        "stage_records": stage_records,
         "stages": _stage_bar(stage_records, manifest_ref, extraction, occurrences),
         "packets": state.playground.packet_links(principal.tenant_id, run_id),
     }))
@@ -133,10 +134,14 @@ def _stage_bar(stage_records: list[dict], manifest_ref: Any, extraction: Any, oc
         return rows[-1] if rows else None
 
     classification = latest("CLASSIFICATION")
+    segmentation = latest("SEGMENTATION")
     decided = sum(1 for o in occurrences if o["decisions"])
     return [
+        {"stage": "intake", "state": "recorded", "detail": "source bound"},
         {"stage": "classify", "state": classification["disposition"] if classification else "not executed",
-         "detail": classification["reason_code"] if classification else None},
+         "detail": classification["document_type_id"] or classification["reason_code"] if classification else None},
+        {"stage": "split", "state": segmentation["disposition"] if segmentation else "not executed",
+         "detail": segmentation["reason_code"] if segmentation else None},
         {"stage": "parse", "state": "recorded" if manifest_ref else "not executed", "detail": None},
         {"stage": "extract", "state": "recorded" if extraction is not None else "not executed", "detail": None},
         {"stage": "review", "state": ("in progress" if decided < len(occurrences) else "complete") if occurrences else "not executed",

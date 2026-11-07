@@ -22,7 +22,8 @@
 - Continual learning: migration `020` adds `DOCUMENT_TYPE` learning candidates; migration `021` + `ImprovementLedger` (audit export includes ledger rows).
 - Playground / Studio shell: **Iron Mountain IDP Studio** title, **Process** tab, advanced upload disclosure, routing decisions on run detail, package-level **resume** control, **Ledger** tab (admin).
 - **Automatic intake:** `POST /v1/intake` classifies parse artifacts (and PDF/images via Docling when available) and routes without form fields; playground default upload uses it (fixture override in advanced drawer).
-- Still open: packet split timeline in UI, three-pane run workspace, Ollama tier tags, Compose smoke, real-document corpus.
+- Studio UI: Iron Mountain nav (Process · Packets · Review · Evaluate · Govern · Developer · Ledger), three-pane run workspace, intake/split timeline on run detail, Developer API patterns.
+- Still open: worker-side full packet classify/split for binary uploads, Ollama tier tags, Compose smoke, real-document corpus.
 
 ## M5 / playground acceptance — 2026-11-07 (merged via PR #3)
 
