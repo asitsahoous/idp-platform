@@ -54,10 +54,10 @@ def _jsonable(value):
 
 
 _SHELL = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>IDP Playground</title>
+<html lang="en"><head><meta charset="utf-8"><title>Iron Mountain IDP Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/playground/assets/playground.css"></head>
-<body><header><h1>IDP Playground</h1>
+<body><header><h1>Iron Mountain IDP Studio</h1>
 <form id="token-form"><label>Bearer token <input id="token" type="password" autocomplete="off" required></label>
 <button type="submit">Use token</button><span id="who"></span></form></header>
 <nav id="tabs"></nav><main id="view"><p>Enter a bearer token to begin.</p></main>
@@ -109,12 +109,16 @@ def run_detail(request: Request, run_id: UUID) -> JSONResponse:
     stage_records = state.playground.document_stage_summary(principal.tenant_id, run_id)
     extraction = (manifest or {}).get("extraction") if isinstance(manifest, dict) and not manifest.get("error") else None
     missing_evidence = sorted(f for f, r in (extraction or {}).items() if not (r or {}).get("evidence"))
+    routing = []
+    if isinstance(manifest, dict) and not manifest.get("error"):
+        routing = manifest.get("routing_decisions") or []
     return JSONResponse(_jsonable({
         "run": run,
         "pins": summarize_pins(context),
         "events": state.repository.list_events(principal.tenant_id, run_id) or [],
         "artifacts": artifacts,
         "manifest": manifest,
+        "routing_decisions": routing,
         "field_occurrences": occurrences,
         "missing_evidence": missing_evidence,
         "stages": _stage_bar(stage_records, manifest_ref, extraction, occurrences),
@@ -482,6 +486,12 @@ def propose_from_pattern(
 def list_pattern_proposals(request: Request) -> list[dict]:
     principal = _principal(request, *_REVIEW_ROLES)
     return _jsonable(request.app.state.patterns.list_proposals(principal.tenant_id))
+
+
+@router.get("/v1/playground/improvement-ledger")
+def improvement_ledger(request: Request, limit: int = 50) -> list[dict]:
+    principal = _principal(request, "admin")
+    return _jsonable(request.app.state.ledger.list_entries(principal.tenant_id, limit))
 
 
 @router.get("/v1/playground/promotion")

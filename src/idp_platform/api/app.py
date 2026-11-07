@@ -119,6 +119,11 @@ class LearningCandidateInput(BaseModel):
             raise ValueError("ELEMENT_SKILL candidates must not name a document type")
         if self.candidate_kind is CandidateKind.TYPE_ELEMENT_CELL and self.document_type_id is None:
             raise ValueError("TYPE_ELEMENT_CELL candidates require a document type")
+        if self.candidate_kind is CandidateKind.DOCUMENT_TYPE:
+            if self.document_type_id is None:
+                raise ValueError("DOCUMENT_TYPE candidates require a proposed document_type_id")
+            if self.element_kind != "taxonomy":
+                raise ValueError("DOCUMENT_TYPE candidates must use element_kind=taxonomy")
         return self
 
 
@@ -180,13 +185,16 @@ async def lifespan(app: FastAPI):
     pool = create_pool(settings.database_url)
     app.state.settings = settings
     app.state.pool = pool
-    app.state.repository = ExecutionRepository(pool)
+    from idp_platform.storage.improvement_ledger import ImprovementLedger
+
+    app.state.ledger = ImprovementLedger(pool)
+    app.state.repository = ExecutionRepository(pool, ledger=app.state.ledger)
     app.state.packet_repository = PacketRepository(pool)
     app.state.field_reviews = FieldReviewRepository(pool)
     app.state.datasets = DatasetRepository(pool)
     app.state.playground = PlaygroundRepository(pool)
     app.state.patterns = PatternMemoryRepository(pool)
-    app.state.releases = ReleaseRepository(pool)
+    app.state.releases = ReleaseRepository(pool, ledger=app.state.ledger)
     app.state.ops = OpsRepository(pool)
     app.state.artifacts = LocalFilesystemArtifactStore(settings.artifact_root)
     try:

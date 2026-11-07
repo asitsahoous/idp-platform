@@ -16,7 +16,14 @@
   JSONB round-trip). Local `scripts/run_m0_acceptance.py` → **44/44 OK**.
   Studio expansion can proceed after merge and green GitHub CI.
 
-## M5 / playground acceptance — 2026-11-07 (branch `cursor/fix-routing-profile-pin-ebaf`)
+## IDP completion progress — 2026-11-07 (`cursor/idp-completion-ebaf`)
+
+- Merged to `main`: routing_profile JSON-canonical pin fix ([#3](https://github.com/asitsahoous/idp-platform/pull/3)); **44/44 acceptance OK** on branch CI.
+- Continual learning: migration `020` adds `DOCUMENT_TYPE` learning candidates; migration `021` + `ImprovementLedger` (audit export includes ledger rows).
+- Playground / Studio shell: **Iron Mountain IDP Studio** title, **Process** tab, advanced upload disclosure, routing decisions on run detail, package-level **resume** control, **Ledger** tab (admin).
+- Still open: full automatic intake (no fixture selects), three-pane run workspace, Ollama tier tags, Compose smoke, real-document corpus.
+
+## M5 / playground acceptance — 2026-11-07 (merged via PR #3)
 
 - Fixes graph/worker alignment on pinned `routing_profile` dicts after
   PostgreSQL JSONB serialization (empty `field_consequence_class` list vs tuple).

@@ -6,10 +6,14 @@ therefore exposed only to administrators by the API layer.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
 from uuid import UUID
 
 from psycopg_pool import ConnectionPool
+
+from idp_platform.evaluation.routing import canonical_routing_profile_dict
 
 # Pins shown to operators. The full execution context can be large, so only the
 # identity of each pinned component is returned, never the component bodies.
@@ -27,9 +31,11 @@ def summarize_pins(context: dict[str, Any]) -> dict[str, Any]:
     }
     routing = context.get("routing_profile")
     if isinstance(routing, dict):
+        canonical = canonical_routing_profile_dict(routing)
+        body = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
         pins["routing_profile"] = {
-            key: routing.get(key)
-            for key in ("profile_version", "baseline_tier", "max_document_budget_units")
+            **{key: routing.get(key) for key in ("profile_version", "baseline_tier", "max_document_budget_units")},
+            "digest": hashlib.sha256(body.encode()).hexdigest(),
         }
     for key in ("element_skill_snapshots", "element_cell_snapshots"):
         pins[key] = [

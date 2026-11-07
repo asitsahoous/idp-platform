@@ -51,7 +51,15 @@ function fail(error) { view.prepend(el("p", { class: "error", role: "alert" }, e
 function stopPolling() { if (timer) { clearInterval(timer); timer = null; } }
 const tile = (label, value, note) => el("div", { class: "tile" }, el("div", { class: "tile-value" }, value), el("div", { class: "tile-label" }, label), note ? el("small", {}, note) : null);
 
-const TABS = { Runs: showRuns, Packets: showPackets, Evaluations: showEvaluations, Candidates: showCandidates, Patterns: showPatterns, Promotion: showPromotion };
+const TABS = {
+  Process: showRuns,
+  Packets: showPackets,
+  Evaluations: showEvaluations,
+  Candidates: showCandidates,
+  Patterns: showPatterns,
+  Promotion: showPromotion,
+  Ledger: showLedger,
+};
 
 function renderTabs(active) {
   tabs.replaceChildren(...Object.keys(TABS).map((name) =>
@@ -114,10 +122,58 @@ function uploadCard(contract) {
   });
   file.addEventListener("change", show);
   const form = el("form", { id: "upload", onsubmit: submitUpload },
-    el("label", {}, "Sector ", sector), el("label", {}, "Document type ", type), el("label", {}, "Version ", version),
+    el("details", {}, el("summary", {}, "Fixture routing (advanced)"),
+      el("label", {}, "Sector ", sector), el("label", {}, "Document type ", type), el("label", {}, "Version ", version)),
     drop, el("label", {}, "File ", file), el("button", { type: "submit" }, "Submit package"));
-  return section("Upload", form, status,
-    el("p", { class: "hint" }, "Accepted: " + contract.accepted_media_types.join(", ") + ". Maximum " + limitMb + " MB. " + contract.tier));
+  return section("Upload document or packet", form, status,
+    el("p", { class: "hint" }, "Accepted: " + contract.accepted_media_types.join(", ") + ". Maximum " + limitMb + " MB. "
+      + contract.tier + " Local-first processing; data stays on this machine."));
+}
+
+async function showLedger() {
+  renderTabs("Ledger");
+  const rows = await json("/v1/playground/improvement-ledger");
+  view.replaceChildren(section("Improvement ledger (append-only)", rows.length ? table([
+    { label: "When", key: "created_at" },
+    { label: "Kind", key: "entry_kind" },
+    { label: "Aggregate", render: (r) => r.aggregate_type + " " + short(r.aggregate_id) },
+    { label: "Summary", render: (r) => JSON.stringify(r.summary) },
+  ], rows) : el("p", {}, "No ledger entries yet.")));
+}
+
+function routingSection(decisions) {
+  if (!decisions || !decisions.length) return section("Model routing", el("p", { class: "hint" }, "No per-element routing decisions on this manifest."));
+  return section("Model routing", table([
+    { label: "Field", key: "field_id" },
+    { label: "Profile", key: "model_profile" },
+    { label: "Tier", render: (r) => String(r.tier ?? "") },
+    { label: "Attempt", render: (r) => String(r.attempt ?? "") },
+    { label: "Reason", key: "reason_code" },
+  ], decisions));
+}
+
+function packageResumePanel(runId, status) {
+  if (!["PARKED", "WAITING_REVIEW"].includes(status)) return null;
+  const note = el("p", { class: "hint" });
+  return section("Package review gate",
+    el("p", {}, "Package-level review is required before the graph can resume."),
+    el("button", { onclick: async () => {
+      try {
+        const decisionId = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now());
+        await api("/v1/packages/" + runId + "/review-decision", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            decision_id: decisionId,
+            action: "ACCEPT_EXCEPTIONS",
+            decided_at: new Date().toISOString(),
+            rationale_code: "playground_resume",
+          }),
+        });
+        note.textContent = "Resume queued; worker will continue the same checkpoint thread.";
+        await showRun(runId);
+      } catch (e) { fail(e); }
+    } }, "Accept exceptions and queue resume"), note);
 }
 
 async function showRuns() {
@@ -181,21 +237,26 @@ const reviewUi = {}; // per-run UI state that survives redraws: selected field, 
 
 async function showRun(runId) {
   stopPolling();
-  renderTabs("Runs");
+  renderTabs("Process");
   const draw = async () => {
     const data = await json("/v1/playground/runs/" + runId);
     view.replaceChildren(
-      el("button", { onclick: () => open("Runs") }, "Back to runs"),
-      section("Run " + data.run.run_id, el("p", {}, "Status: ", chip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
-      section("Immutable pins", pinsTable(data.pins)),
-      section("Artifacts", artifactList(runId, data.artifacts)),
-      section("Extracted fields and evidence", evidence(data.manifest)),
-      section("Human review (append-only)", reviewPanel(runId, data)),
-      section("Packets", packetLinks(runId, data)),
-      section("Events", table([
-        { label: "#", key: "event_id" }, { label: "Type", key: "event_type" }, { label: "At", key: "occurred_at" },
-        { label: "Payload", render: (e) => JSON.stringify(e.payload) },
-      ], data.events)));
+      ...[
+        el("button", { onclick: () => open("Process") }, "Back to process"),
+        section("Run " + data.run.run_id, el("p", {}, "Status: ", chip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
+        packageResumePanel(runId, data.run.status),
+        section("Immutable pins", pinsTable(data.pins)),
+        routingSection(data.routing_decisions),
+        section("Artifacts", artifactList(runId, data.artifacts)),
+        section("Extracted fields and evidence", evidence(data.manifest)),
+        section("Human review (append-only)", reviewPanel(runId, data)),
+        section("Packets", packetLinks(runId, data)),
+        section("Events", table([
+          { label: "#", key: "event_id" }, { label: "Type", key: "event_type" }, { label: "At", key: "occurred_at" },
+          { label: "Payload", render: (e) => JSON.stringify(e.payload) },
+        ], data.events)),
+      ].filter(Boolean),
+    );
     return data.run.status;
   };
   try {
@@ -692,7 +753,7 @@ document.getElementById("token-form").addEventListener("submit", async (event) =
   sessionStorage.setItem("idp-token", document.getElementById("token").value.trim());
   document.getElementById("token").value = "";
   who.textContent = "Token stored for this tab only.";
-  await open("Runs");
+  await open("Process");
 });
 
-if (token()) { who.textContent = "Token stored for this tab only."; open("Runs"); }
+if (token()) { who.textContent = "Token stored for this tab only."; open("Process"); }
