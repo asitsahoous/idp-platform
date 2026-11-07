@@ -6,7 +6,7 @@ Integration branch: `main` (`d8ade1a` and later).
 
 | Gate | Evidence |
 |------|----------|
-| Strict acceptance | `uv run python scripts/run_m0_acceptance.py` → **45** tests OK |
+| Strict acceptance | `uv run python scripts/run_m0_acceptance.py` → **46** tests OK |
 | GitHub CI | `main` green after PR #3 routing fix and PR #4 completion merge |
 | M5 playground + learning | Improvements ledger, `DOCUMENT_TYPE` SQL, playground HITL/routing/resume |
 | Iron Mountain Studio shell | `/playground` branding, nav IA, three-pane run workspace, `POST /v1/intake` |

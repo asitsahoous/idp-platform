@@ -13,7 +13,7 @@
   their assets, screenshots, code, or mutable production-configuration model.
 - **Release-health (2026-11-07):** `routing_profile` pin check in the
   graph `extract` node now uses JSON-canonical comparison (`[]` vs `()` after
-  JSONB round-trip). Local `scripts/run_m0_acceptance.py` → **45/45 OK**.
+  JSONB round-trip). Local `scripts/run_m0_acceptance.py` → **46/46 OK**.
   Studio expansion can proceed after merge and green GitHub CI.
 
 ## IDP completion progress — 2026-11-07 (`cursor/idp-completion-ebaf`)
