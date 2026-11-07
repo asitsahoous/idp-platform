@@ -453,6 +453,12 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - `scripts/verify_trade_finance_corpus.py` validates manifest samples + mixed split (CI static).
 - `scripts/compose_up_smoke.sh` brings up Compose and probes `/readyz` when Docker is present.
 
+## 2026-11-07 — Code review hardening (fan-out + verify scripts)
+
+- Fan-out worker resumes from existing `INTAKE_SEGMENT_FANOUT` without duplicating events.
+- `latest_event_payload` on execution repository; segment slices carry `parent_source_sha256` + body-bound `source_sha256`.
+- `verify_build_complete.py --full` validates DB env before static gates; corpus checks manifest `source_sha256` pins.
+
 ## 2026-11-07 — Build complete verification entrypoint
 
 - `docs/BUILD_COMPLETE.md` records integration SHA, merge list, and gate commands.

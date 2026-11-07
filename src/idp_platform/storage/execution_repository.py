@@ -621,6 +621,19 @@ class ExecutionRepository:
                 "SELECT 1 FROM execution_events WHERE run_id=%s AND event_type=%s LIMIT 1", (run_id, event_type)
             ).fetchone() is not None
 
+    def latest_event_payload(self, run_id: UUID, event_type: str) -> dict[str, Any] | None:
+        """Most recent payload for an event type on a run (append-only log order)."""
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                "SELECT payload FROM execution_events WHERE run_id=%s AND event_type=%s "
+                "ORDER BY event_id DESC LIMIT 1",
+                (run_id, event_type),
+            ).fetchone()
+        if row is None:
+            return None
+        payload = row["payload"]
+        return dict(payload) if isinstance(payload, dict) else None
+
     def append_fenced_event(
         self, run_id: UUID, token: UUID, generation: int, event_type: str,
         payload: dict[str, Any], status: str | None = None, current_node: str | None = None,

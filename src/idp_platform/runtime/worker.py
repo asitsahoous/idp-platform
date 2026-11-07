@@ -398,6 +398,15 @@ class LocalWorker:
                 pinned_document_type_id=row["document_type_id"],
             )
             fanout_children: list[dict[str, Any]] = []
+            if repository.event_exists(run_id, "INTAKE_SEGMENT_FANOUT"):
+                recorded = repository.latest_event_payload(run_id, "INTAKE_SEGMENT_FANOUT")
+                if recorded and recorded.get("child_runs"):
+                    return {
+                        "__intake_fanout__": True,
+                        "child_run_ids": [item["child_run_id"] for item in recorded["child_runs"]],
+                        "proposed_segments": recorded.get("proposed_segments", []),
+                        "packet_id": recorded.get("packet_id"),
+                    }
             if segments_eligible_for_fanout(intake_outcome.proposed_segments):
                 fanout_children = queue_segment_fanout(
                     repository,
