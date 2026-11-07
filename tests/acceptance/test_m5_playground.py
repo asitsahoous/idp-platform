@@ -135,6 +135,34 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
                 get_settings.cache_clear()
 
 
+    def test_playground_registry_and_quick_run_and_dev_token(self):
+        tenant = f"reg-{uuid4().hex[:8]}"
+        with patch.dict(os.environ, self._environment()):
+            get_settings.cache_clear()
+            try:
+                with TestClient(app) as client:
+                    caps = client.get("/v1/playground/capabilities")
+                    self.assertEqual(caps.status_code, 200)
+                    self.assertTrue(caps.json()["dev_token_enabled"])
+                    token_resp = client.post("/v1/playground/dev-token", headers={"X-Studio-Tenant": tenant})
+                    self.assertEqual(token_resp.status_code, 200, token_resp.text)
+                    bearer = token_resp.json()["token"]
+                    headers = {**self._headers(tenant), "Authorization": f"Bearer {bearer}"}
+                    registry = client.get("/v1/playground/registry", headers=headers)
+                    self.assertEqual(registry.status_code, 200)
+                    self.assertGreaterEqual(registry.json()["type_count"], 60)
+                    detail = client.get("/v1/playground/registry/commercial_invoice", headers=headers)
+                    self.assertEqual(detail.status_code, 200)
+                    quick = client.post(
+                        "/v1/playground/quick-run",
+                        headers={**headers, "Idempotency-Key": uuid4().hex, "Content-Type": "application/json"},
+                        json={"sample_id": "mixed_lc"},
+                    )
+                    self.assertEqual(quick.status_code, 202, quick.text)
+                    self.assertIn("run_id", quick.json())
+            finally:
+                get_settings.cache_clear()
+
     def test_automatic_intake_classifies_and_queues_without_type_form(self):
         binding = resolve_domain_binding("insurance", "certificate_of_insurance", "v1")
         fixture = (domain_pack_path("insurance", "certificate_of_insurance", "v1") / binding.fixture_filename).read_bytes()

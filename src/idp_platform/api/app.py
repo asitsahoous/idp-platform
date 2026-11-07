@@ -222,11 +222,16 @@ async def request_correlation(request: Request, call_next):
     supplied = request.headers.get("X-Request-ID", "").strip()
     request_id = supplied if 1 <= len(supplied) <= 128 else str(uuid4())
     request.state.request_id = request_id
-    if request.url.path.startswith(("/v1/", "/review/")):
-        try:
-            request.state.principal = principal_from_request(request)
-        except HTTPException as exc:
-            return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    path = request.url.path
+    if path.startswith(("/v1/", "/review/")):
+        public_playground = path == "/v1/playground/capabilities" or (
+            path == "/v1/playground/dev-token" and request.method == "POST"
+        )
+        if not public_playground:
+            try:
+                request.state.principal = principal_from_request(request)
+            except HTTPException as exc:
+                return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
     return response

@@ -453,6 +453,11 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - `scripts/verify_trade_finance_corpus.py` validates manifest samples + mixed split (CI static).
 - `scripts/compose_up_smoke.sh` brings up Compose and probes `/readyz` when Docker is present.
 
+## 2026-11-07 — Studio Registry explorer + quick-run + dev token
+
+- Registry tab: full taxonomy (69 types), harness skill summaries, allowed model profiles by element, tier catalog.
+- Quick test samples on Process; `POST /v1/playground/quick-run`; `POST /v1/playground/dev-token` in test mode; run workspace Timeline/Config/API views.
+
 ## 2026-11-07 — Iron Mountain Studio UX + taxonomy gate
 
 - Process home: Recent runs / Needs attention columns; intake fan-out banner; detected-document segment cards on run workspace.
