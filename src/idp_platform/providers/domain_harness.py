@@ -56,6 +56,86 @@ def _extract_confidence(payload: Mapping[str, Any]) -> float | None:
     return None
 
 
+def _source_elements_for_field(
+    parse_artifact: Mapping[str, Any],
+    field_decl: Mapping[str, Any],
+    extraction: Mapping[str, Any],
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Gather source element IDs and payload snippets for a field's ModelRequest."""
+    elements = {
+        item["element_id"]: item
+        for item in parse_artifact.get("elements", [])
+        if isinstance(item, dict) and "element_id" in item
+    }
+    wanted_ids: list[str] = []
+    if isinstance(field_decl.get("source_element_id"), str):
+        wanted_ids.append(field_decl["source_element_id"])
+    elif isinstance(field_decl.get("source_element_ids"), list):
+        wanted_ids.extend(
+            eid for eid in field_decl["source_element_ids"] if isinstance(eid, str)
+        )
+    if not wanted_ids:
+        prior_ev = (extraction.get(field_decl.get("field_id", ""), {}) or {}).get("evidence", [])
+        for region in prior_ev:
+            if isinstance(region, dict):
+                eid = region.get("element_id")
+                if isinstance(eid, str) and eid not in wanted_ids:
+                    wanted_ids.append(eid)
+    if not wanted_ids:
+        kind = field_decl.get("kind")
+        if kind == "Table":
+            wanted_ids.extend(
+                eid for eid, el in elements.items() if el.get("kind") == "table"
+            )
+        elif kind == "Presence":
+            wanted_ids.extend(
+                eid
+                for eid, el in elements.items()
+                if el.get("kind") in {"signature_region", "stamp_region", "mark_region"}
+            )
+        elif kind == "CheckboxMarks":
+            wanted_ids.extend(
+                eid for eid, el in elements.items() if el.get("kind") == "mark_region"
+            )
+        elif kind == "Handwriting":
+            wanted_ids.extend(
+                eid for eid, el in elements.items() if el.get("kind") == "handwriting_region"
+            )
+        else:
+            wanted_ids.extend(elements.keys())
+
+    snippets: list[dict[str, Any]] = []
+    texts: list[str] = []
+    for eid in wanted_ids:
+        el = elements.get(eid)
+        if el is None:
+            continue
+        snippet: dict[str, Any] = {
+            "element_id": eid,
+            "page": el.get("page"),
+            "bbox": el.get("bbox"),
+            "kind": el.get("kind"),
+        }
+        if isinstance(el.get("text"), str):
+            snippet["text"] = el["text"]
+            texts.append(el["text"])
+        if isinstance(el.get("rows"), list):
+            snippet["rows"] = el["rows"]
+            for row in el["rows"]:
+                for cell in row.get("cells", []):
+                    if isinstance(cell.get("text"), str) and cell["text"]:
+                        texts.append(cell["text"])
+        if isinstance(el.get("lines"), list):
+            snippet["lines"] = el["lines"]
+            for line in el["lines"]:
+                if isinstance(line.get("text"), str) and line["text"]:
+                    texts.append(line["text"])
+        if "mark_state" in el:
+            snippet["mark_state"] = el["mark_state"]
+        snippets.append(snippet)
+    return texts, snippets
+
+
 class RoutedDomainHarness:
     """Document-type allocator and per-element complexity router behind the trust gate."""
 
@@ -136,19 +216,89 @@ class RoutedDomainHarness:
     def is_field_exhausted(self, field_id: str) -> bool:
         return field_id in self._exhausted_fields
 
+    def restore_state(
+        self,
+        *,
+        parse_artifact: dict[str, Any] | None = None,
+        routing_decisions: list[dict[str, Any]] | None = None,
+        attempt_counts: Mapping[str, int] | None = None,
+        evidence_errors: list[str] | None = None,
+    ) -> None:
+        """Rehydrate routing state from durable PipelineState across worker restarts or node transitions."""
+        if self._allocation is None and parse_artifact is not None:
+            self._allocation = self.allocate(parse_artifact)
+        if routing_decisions is not None:
+            existing_keys = {
+                (d.get("field_id"), d.get("attempt")) for d in self._routing_decisions
+            }
+            for item in routing_decisions:
+                key = (item.get("field_id"), item.get("attempt"))
+                if key not in existing_keys:
+                    self._routing_decisions.append(dict(item))
+                    existing_keys.add(key)
+            if self._routing_decisions:
+                last_after = self._routing_decisions[-1].get("remaining_cost_units_after")
+                if isinstance(last_after, int):
+                    self._remaining_cost_units = last_after
+            for item in self._routing_decisions:
+                fid = item.get("field_id")
+                if not isinstance(fid, str):
+                    continue
+                att = item.get("attempt")
+                if isinstance(att, int):
+                    self._attempt_counts[fid] = max(self._attempt_counts.get(fid, 0), att)
+                conf = item.get("confidence")
+                if isinstance(conf, (int, float)) and not isinstance(conf, bool):
+                    self._field_confidences[fid] = float(conf)
+                if item.get("model_profile") == "REVIEW_REQUIRED" or (
+                    item.get("provider_reference") == "ollama:unconfigured"
+                ):
+                    self._exhausted_fields.add(fid)
+        if attempt_counts is not None:
+            for fid, count in attempt_counts.items():
+                if isinstance(fid, str) and isinstance(count, int):
+                    self._attempt_counts[fid] = max(self._attempt_counts.get(fid, 0), count)
+        if evidence_errors:
+            self.record_evidence_errors(list(evidence_errors))
+
     def record_evidence_errors(self, errors: list[str]) -> None:
         for error in errors:
             if ":" not in error:
+                continue
+            if " is below consequence threshold " in error:
                 continue
             field_id = error.split(":", 1)[0].strip()
             bucket = self._field_errors.setdefault(field_id, [])
             if error not in bucket:
                 bucket.append(error)
 
+    def _safe_delegate_extract(self, parse_artifact: dict[str, Any]) -> dict[str, Any]:
+        try:
+            return dict(self.delegate.extract(parse_artifact))
+        except Exception:
+            return {
+                field["field_id"]: {
+                    "normalized_value": None,
+                    "null_reason": "missing_source_element",
+                    "evidence": [],
+                }
+                for field in self.element_contract["fields"]
+            }
+
+    def _safe_delegate_retry(
+        self, parse_artifact: dict[str, Any], extraction: dict[str, Any], field_id: str
+    ) -> dict[str, Any]:
+        try:
+            return dict(self.delegate.retry(parse_artifact, extraction, field_id))
+        except Exception:
+            return dict(extraction)
+
     def _evaluate_selection(
         self,
         *,
         allocation: DocumentRoutingAllocation,
+        parse_artifact: dict[str, Any],
+        field_decl: Mapping[str, Any],
         field_id: str,
         element_kind: str,
         attempt_number: int,
@@ -177,6 +327,7 @@ class RoutedDomainHarness:
                 confidence=None,
             )
         elif self.model_gateway is not None:
+            texts, snippets = _source_elements_for_field(parse_artifact, field_decl, extraction)
             request = ModelRequest(
                 request_id=f"{allocation.document_id}:{field_id}:{attempt_number}",
                 idempotency_key=f"{allocation.document_id}:{field_id}:{attempt_number}:{selection.model_profile}",
@@ -187,6 +338,8 @@ class RoutedDomainHarness:
                     "field_id": field_id,
                     "element_kind": element_kind,
                     "attempt": attempt_number,
+                    "source_text": "\n".join(texts),
+                    "source_elements": snippets,
                     "evidence_errors": list(evidence_errors),
                 },
                 output_schema={"type": "object"},
@@ -208,6 +361,12 @@ class RoutedDomainHarness:
                         None if response.output["normalized_value"] is not None else prior.get("null_reason"),
                     ),
                     "evidence": response.output.get("evidence", prior.get("evidence", [])),
+                }
+            elif field_id not in extraction:
+                extraction[field_id] = {
+                    "normalized_value": None,
+                    "null_reason": "missing_source_element",
+                    "evidence": [],
                 }
             report = (
                 self.calibration_reports.get(selection.model_profile)
@@ -270,7 +429,7 @@ class RoutedDomainHarness:
         self._attempt_counts = {}
         self._exhausted_fields = set()
 
-        extraction = dict(self.delegate.extract(parse_artifact))
+        extraction = self._safe_delegate_extract(parse_artifact)
         for field in self.element_contract["fields"]:
             field_id = field["field_id"]
             kind = field["kind"]
@@ -296,6 +455,8 @@ class RoutedDomainHarness:
             )
             decision = self._evaluate_selection(
                 allocation=allocation,
+                parse_artifact=parse_artifact,
+                field_decl=field,
                 field_id=field_id,
                 element_kind=kind,
                 attempt_number=1,
@@ -330,7 +491,10 @@ class RoutedDomainHarness:
         return extraction
 
     def initial_attempts(self, parse_artifact: dict[str, Any]) -> list[dict[str, Any]]:
-        base_attempts = [dict(item) for item in self.delegate.initial_attempts(parse_artifact)]
+        try:
+            base_attempts = [dict(item) for item in self.delegate.initial_attempts(parse_artifact)]
+        except Exception:
+            base_attempts = []
         decisions_by_field = {
             item["field_id"]: item for item in self._routing_decisions if item["attempt"] == 1
         }
@@ -357,13 +521,15 @@ class RoutedDomainHarness:
         return enriched
 
     def verify(self, parse_artifact: dict[str, Any], extraction: dict[str, Any]) -> dict[str, Any]:
+        if self._allocation is None:
+            self._allocation = self.allocate(parse_artifact)
+        allocation = self._allocation
         base = self.delegate.verify(parse_artifact, extraction)
         errors = list(base["errors"])
         retry_fields = [
             field_id for field_id in base["retry_fields"] if field_id not in self._exhausted_fields
         ]
         self.record_evidence_errors(errors)
-        allocation = self._allocation or self.allocate(parse_artifact)
         declarations = {field["field_id"]: field for field in self.element_contract["fields"]}
         for field_id, declaration in declarations.items():
             conf = self._field_confidences.get(field_id)
@@ -381,7 +547,9 @@ class RoutedDomainHarness:
         return {"errors": errors, "retry_fields": retry_fields}
 
     def retry(self, parse_artifact: dict[str, Any], extraction: dict[str, Any], field_id: str) -> dict[str, Any]:
-        allocation = self._allocation or self.allocate(parse_artifact)
+        if self._allocation is None:
+            self._allocation = self.allocate(parse_artifact)
+        allocation = self._allocation
         declarations = {field["field_id"]: field for field in self.element_contract["fields"]}
         declaration = declarations[field_id]
         allowed = self.field_allowed_profiles[field_id]
@@ -418,9 +586,11 @@ class RoutedDomainHarness:
                 remaining_attempts=remaining_attempts,
             ),
         )
-        updated = dict(self.delegate.retry(parse_artifact, extraction, field_id))
+        updated = self._safe_delegate_retry(parse_artifact, extraction, field_id)
         self._evaluate_selection(
             allocation=allocation,
+            parse_artifact=parse_artifact,
+            field_decl=declaration,
             field_id=field_id,
             element_kind=declaration["kind"],
             attempt_number=attempt_number,
@@ -484,7 +654,7 @@ class RoutedDomainHarness:
             ) and field_id not in existing_exceptions:
                 rules.append(
                     {
-                        "rule_id": "calibration_trust_gate",
+                        "rule_id": f"calibration_trust_gate:{field_id}",
                         "field_id": field_id,
                         "result": "exception",
                         "reason": decision["reason_code"],

@@ -76,7 +76,10 @@ def _run_graph_for_binding(
     parse_artifact: dict | None = None,
     retry_policy: dict | None = None,
     element_contract: dict | None = None,
+    routing_profile_dict: dict | None = None,
 ) -> dict:
+    from dataclasses import asdict
+
     pack = domain_pack_path(binding.sector_id, binding.document_type_id, binding.version)
     artifact = parse_artifact or json.loads((pack / binding.fixture_filename).read_text(encoding="utf-8"))
     schema = json.loads((pack / "schema.json").read_text(encoding="utf-8"))
@@ -85,6 +88,11 @@ def _run_graph_for_binding(
     snapshot = resolve_type_snapshot(binding.sector_id, binding.document_type_id, binding.version)
     active_harness = harness or create_domain_harness(
         binding, retry_policy=policy, element_contract=contract
+    )
+    pinned_routing = (
+        routing_profile_dict
+        if routing_profile_dict is not None
+        else asdict(active_harness.routing_profile)
     )
     graph = build_package_graph(active_harness)
     return graph.invoke(
@@ -99,6 +107,7 @@ def _run_graph_for_binding(
             "execution_context": {
                 "retry_policy": policy,
                 "element_contract": contract,
+                "routing_profile": pinned_routing,
             },
             "parse_artifact": artifact,
             "source_artifact_id": "runs/run-routing-test/parse.json",
@@ -251,6 +260,30 @@ class ComplexityRoutingTests(unittest.TestCase):
             ),
             "calibration_profile_mismatch",
         )
+        # Fail-closed when model_profile is requested but report has no model_profile field.
+        unscoped_report = build_calibration_report(
+            _cal_samples(),
+            model_reference="ollama:qwen-vision",
+        )
+        self.assertEqual(
+            verify_calibration(
+                unscoped_report,
+                model_reference="ollama:qwen-vision",
+                model_profile="local-ollama-vision-v1",
+            ),
+            "calibration_profile_mismatch",
+        )
+        self.assertEqual(
+            route_with_calibration(
+                provider="ollama",
+                model="ollama:qwen-vision",
+                calibration_digest=unscoped_report["report_sha256"],
+                confidence=0.99,
+                calibration_report=unscoped_report,
+                model_profile="local-ollama-vision-v1",
+            ),
+            "REVIEW_REQUIRED",
+        )
         # Cheaper Tier 1 cannot borrow Tier 2's report or skip calibration.
         self.assertEqual(
             route_with_calibration(
@@ -322,7 +355,20 @@ class ComplexityRoutingTests(unittest.TestCase):
         uncalibrated_result = _run_graph_for_binding(invoice_binding, harness=uncalibrated_harness)
         self.assertEqual(len(gateway.requests), 6)
         self.assertTrue(all(req.model_profile == "local-ollama-structured-v1" for req in gateway.requests))
+        self.assertTrue(all(bool(req.input.get("source_text")) for req in gateway.requests))
+        self.assertTrue(all(bool(req.input.get("source_elements")) for req in gateway.requests))
         self.assertEqual(uncalibrated_result["acceptance_state"], AcceptanceState.PENDING_REVIEW)
+        self.assertEqual(
+            sorted(r["rule_id"] for r in uncalibrated_result["rules"] if r["rule_id"].startswith("calibration_trust_gate:")),
+            [
+                "calibration_trust_gate:beneficiary_name",
+                "calibration_trust_gate:currency",
+                "calibration_trust_gate:invoice_number",
+                "calibration_trust_gate:invoice_total",
+                "calibration_trust_gate:port_of_discharge",
+                "calibration_trust_gate:port_of_loading",
+            ],
+        )
         self.assertEqual(
             sorted(uncalibrated_result["exception_fields"]),
             [
@@ -447,6 +493,59 @@ class ComplexityRoutingTests(unittest.TestCase):
         self.assertEqual(len(gateway_capped.requests), 0)
         self.assertEqual(capped_result["acceptance_state"], AcceptanceState.PENDING_REVIEW)
         self.assertIn("invoice_number", capped_result["exception_fields"])
+
+    def test_scan_quality_bump_inside_route_when_baseline_is_tier_0(self) -> None:
+        selection = route(
+            _unit(),
+            ComplexitySignals(scan_quality_score=0.50, has_native_text_layer=False),
+            _prior(0, 10),
+            _budget(10, 2),
+        )
+        self.assertEqual(selection.model_profile, "local-ollama-structured-v1")
+        self.assertEqual(selection.tier, 1)
+        self.assertEqual(selection.reason_code, "scan_quality_bump")
+
+    def test_missing_elements_and_ambiguous_checkbox_route_to_review_without_crashing(self) -> None:
+        from pathlib import Path
+
+        samples_dir = Path(__file__).resolve().parents[1] / "samples" / "trade_finance"
+        manifest = json.loads((samples_dir / "manifest.json").read_text(encoding="utf-8"))
+        for entry in manifest["samples"]:
+            binding = resolve_domain_binding(entry["sector_id"], entry["document_type_id"], "v1")
+            artifact = json.loads((samples_dir / entry["file"]).read_text(encoding="utf-8"))
+            result = _run_graph_for_binding(binding, parse_artifact=artifact)
+            if entry["flaw"] == "missing_field":
+                self.assertEqual(result["acceptance_state"], AcceptanceState.PENDING_REVIEW)
+                self.assertTrue(result["exception_fields"])
+            elif entry["flaw"] == "ambiguous_mark":
+                self.assertEqual(result["acceptance_state"], AcceptanceState.PENDING_REVIEW)
+                self.assertIn("origin_criterion_mark", result["exception_fields"])
+            else:
+                self.assertEqual(result["acceptance_state"], AcceptanceState.AUTO_ACCEPTED, entry["file"])
+
+    def test_fresh_harness_on_retry_rehydrates_and_merges_routing_decisions(self) -> None:
+        bl_binding = resolve_domain_binding("trade_finance", "bill_of_lading", "v1")
+        pack = domain_pack_path(bl_binding.sector_id, bl_binding.document_type_id, bl_binding.version)
+        artifact = json.loads((pack / bl_binding.fixture_filename).read_text(encoding="utf-8"))
+        h1 = create_domain_harness(bl_binding, routing_profile=_prior(1, 20))
+        ext = h1.extract(artifact)
+        initial_decisions = h1.routing_decisions()
+        self.assertGreater(len(initial_decisions), 0)
+
+        # Simulate a new worker process creating a fresh harness instance before retry.
+        h2 = create_domain_harness(bl_binding, routing_profile=_prior(1, 20))
+        h2.restore_state(
+            parse_artifact=artifact,
+            routing_decisions=initial_decisions,
+            attempt_counts={"gross_weight_kg": 1},
+            evidence_errors=["gross_weight_kg: footer total is not derived"],
+        )
+        repaired = h2.retry(artifact, ext, "gross_weight_kg")
+        self.assertEqual(repaired["gross_weight_kg"]["normalized_value"], "9903.00")
+        merged = h2.routing_decisions()
+        self.assertEqual(len(merged), len(initial_decisions) + 1)
+        gw_decisions = [d for d in merged if d["field_id"] == "gross_weight_kg"]
+        self.assertEqual([d["attempt"] for d in gw_decisions], [1, 2])
 
 
 if __name__ == "__main__":

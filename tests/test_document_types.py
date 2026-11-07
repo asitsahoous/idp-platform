@@ -167,6 +167,8 @@ class ScaffoldTests(unittest.TestCase):
             for cell in ("text", "table", "presence"):
                 rec = json.loads((pack / "cells" / f"{cell}.json").read_text())
                 self.assertEqual(rec["document_type_id"], "warehouse_receipt")
+                self.assertIsInstance(rec["guidance"], list)
+                self.assertTrue(all(isinstance(g, str) and g.strip() for g in rec["guidance"]))
             self.assertTrue((pack / "SKILL.md").is_file())
 
 

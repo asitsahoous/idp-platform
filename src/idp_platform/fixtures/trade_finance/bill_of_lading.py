@@ -17,7 +17,7 @@ from idp_platform.elements.executors import (
 
 
 def _by_id(parse_artifact: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    return {element["element_id"]: element for element in parse_artifact["elements"]}
+    return {element["element_id"]: element for element in parse_artifact.get("elements", [])}
 
 
 def _region(element: dict[str, Any], quote: str | None = None, **extra: Any) -> dict[str, Any]:
@@ -32,12 +32,30 @@ def _region(element: dict[str, Any], quote: str | None = None, **extra: Any) -> 
     return region
 
 
-def _text_field(element: dict[str, Any], value: Any, quote: str | None = None, null_reason: str | None = None) -> dict[str, Any]:
+def _text_field(
+    element: dict[str, Any] | None,
+    value: Any,
+    quote: str | None = None,
+    null_reason: str | None = None,
+) -> dict[str, Any]:
+    if element is None:
+        return {
+            "normalized_value": None,
+            "null_reason": null_reason or "missing_source_element",
+            "evidence": [],
+        }
     return {
         "normalized_value": value,
         "null_reason": null_reason or ("not_present" if value is None else None),
         "evidence": [_region(element, quote or element.get("text", ""))],
     }
+
+
+def _regex_group(pattern: str, element: dict[str, Any] | None) -> str | None:
+    if element is None:
+        return None
+    match = re.search(pattern, element.get("text", ""))
+    return match.group(1).strip() if match and match.group(1) is not None else None
 
 
 class BillOfLadingFixtureHarness:
@@ -90,7 +108,10 @@ class BillOfLadingFixtureHarness:
         return values[-1] if values else None
 
     def initial_attempts(self, parse_artifact: dict[str, Any]) -> list[dict[str, Any]]:
-        footer = self._footer_weight(self._table(parse_artifact))
+        try:
+            footer = self._footer_weight(self._table(parse_artifact))
+        except ElementExecutionError:
+            return []
         if footer is None:
             return []
         return [{
@@ -105,48 +126,82 @@ class BillOfLadingFixtureHarness:
 
     def extract(self, parse_artifact: dict[str, Any]) -> dict[str, Any]:
         elements = _by_id(parse_artifact)
-        e03, e04, e05, e06, e07 = (elements[key] for key in ("doc_e03", "doc_e04", "doc_e05", "doc_e06", "doc_e07"))
-        e08, e09, e02, e12 = (elements[key] for key in ("doc_e08", "doc_e09", "doc_e02", "doc_e12"))
-        bl_number = re.search(r"B/L No:\s*(.+)$", e03["text"]).group(1).strip()
-        booking = re.search(r"Booking No:\s*(.+)$", e04["text"]).group(1).strip()
-        shipper = re.search(r"Shipper:\s*([^,]+)", e05["text"]).group(1).strip()
-        consignee_text = e06["text"].split(":", 1)[1].strip()
-        notify = re.search(r"Notify Party:\s*([^,]+)", e07["text"]).group(1).strip()
-        vessel = re.search(r"Vessel:\s*(.*?)\s+Voyage:", e08["text"]).group(1).strip()
-        voyage = re.search(r"Voyage:\s*(.+)$", e08["text"]).group(1).strip()
-        ports = re.findall(r"\(([A-Z]{5})\)", e09["text"])
-        title = elements["doc_e02"]["text"].upper()
-        original_or_copy = "draft" if "DRAFT" in title else "copy" if "COPY" in title else "original"
-        table = self._table(parse_artifact)
-        goods_lines = list(table.rows)
-        row_evidence = [*table.data_evidence, *table.total_evidence]
-        footer_weight = self._footer_weight(table)
+        e02 = elements.get("doc_e02")
+        e03 = elements.get("doc_e03")
+        e04 = elements.get("doc_e04")
+        e05 = elements.get("doc_e05")
+        e06 = elements.get("doc_e06")
+        e07 = elements.get("doc_e07")
+        e08 = elements.get("doc_e08")
+        e09 = elements.get("doc_e09")
+        e12 = elements.get("doc_e12")
+
+        bl_number = _regex_group(r"B/L No:\s*(.+)$", e03)
+        booking = _regex_group(r"Booking No:\s*(.+)$", e04)
+        shipper = _regex_group(r"Shipper:\s*([^,]+)", e05)
+        consignee_text = (
+            e06["text"].split(":", 1)[1].strip()
+            if e06 is not None and ":" in e06.get("text", "")
+            else (e06.get("text", "").strip() if e06 is not None else None)
+        )
+        notify = _regex_group(r"Notify Party:\s*([^,]+)", e07)
+        vessel = _regex_group(r"Vessel:\s*(.*?)\s+Voyage:", e08)
+        voyage = _regex_group(r"Voyage:\s*(.+)$", e08)
+        ports = re.findall(r"\(([A-Z]{5})\)", e09.get("text", "")) if e09 is not None else []
+        if e02 is not None:
+            title = e02.get("text", "").upper()
+            original_or_copy = "draft" if "DRAFT" in title else "copy" if "COPY" in title else "original"
+        else:
+            original_or_copy = None
+
+        try:
+            table = self._table(parse_artifact)
+            goods_lines = list(table.rows)
+            row_evidence = [*table.data_evidence, *table.total_evidence]
+            footer_weight = self._footer_weight(table)
+        except ElementExecutionError:
+            goods_lines = []
+            row_evidence = []
+            footer_weight = None
+
         if footer_weight is None:
             gross_weight = None
             weight_evidence = []
-            null_reason = "not_present"
+            null_reason = "not_present" if goods_lines else "missing_source_element"
         else:
             gross_weight = format(Decimal(footer_weight["quote"].replace(",", "")), ".2f")
             weight_evidence = [footer_weight]
             null_reason = None
-        issued_to_order = bool(re.search(r"\bto the order of\b", consignee_text, re.I))
+        issued_to_order = (
+            bool(re.search(r"\bto the order of\b", consignee_text, re.I))
+            if consignee_text is not None
+            else None
+        )
         presence = detect_presence(
             parse_artifact, self._presence_element_ids, allowed_kinds=self._presence_kinds,
         )
-        legibility = "low" if self._illegible_token in e12["text"].upper() else "legible"
+        legibility = (
+            ("low" if self._illegible_token in e12.get("text", "").upper() else "legible")
+            if e12 is not None
+            else None
+        )
         return {
             "bl_number": _text_field(e03, bl_number),
             "booking_number": _text_field(e04, booking),
             "shipper_name": _text_field(e05, shipper),
-            "consignee_name": _text_field(e06, None, consignee_text, "not_present"),
+            "consignee_name": _text_field(e06, None, consignee_text, "not_present" if e06 is not None else "missing_source_element"),
             "notify_party": _text_field(e07, notify),
             "issued_to_order": _text_field(e06, issued_to_order, consignee_text),
-            "vessel_name": _text_field(e08, vessel, f"Vessel: {vessel}"),
-            "voyage_number": _text_field(e08, voyage, f"Voyage: {voyage}"),
-            "port_of_loading": _text_field(e09, ports[0] if len(ports) > 0 else None, e09["text"]),
-            "port_of_discharge": _text_field(e09, ports[1] if len(ports) > 1 else None, e09["text"]),
-            "original_or_copy": _text_field(e02, original_or_copy, e02["text"]),
-            "goods_lines": {"normalized_value": goods_lines or None, "null_reason": None if goods_lines else "not_present", "evidence": row_evidence},
+            "vessel_name": _text_field(e08, vessel, f"Vessel: {vessel}" if vessel else None),
+            "voyage_number": _text_field(e08, voyage, f"Voyage: {voyage}" if voyage else None),
+            "port_of_loading": _text_field(e09, ports[0] if len(ports) > 0 else None, e09.get("text") if e09 else None),
+            "port_of_discharge": _text_field(e09, ports[1] if len(ports) > 1 else None, e09.get("text") if e09 else None),
+            "original_or_copy": _text_field(e02, original_or_copy, e02.get("text") if e02 else None),
+            "goods_lines": {
+                "normalized_value": goods_lines or None,
+                "null_reason": None if goods_lines else "missing_source_element",
+                "evidence": row_evidence,
+            },
             "gross_weight_kg": {"normalized_value": gross_weight, "null_reason": null_reason, "evidence": weight_evidence},
             "endorsement_present": {
                 "normalized_value": presence.state == "present", "null_reason": None,
@@ -160,15 +215,15 @@ class BillOfLadingFixtureHarness:
         }
 
     def verify(self, parse_artifact: dict[str, Any], extraction: dict[str, Any]) -> dict[str, Any]:
-        field = extraction["gross_weight_kg"]
+        field = extraction.get("gross_weight_kg", {})
         if any(item.get("row_type") == "total" for item in field.get("evidence", [])):
             return {
                 "errors": ["gross_weight_kg: evidence points at the footer total; derive from goods lines"],
                 "retry_fields": ["gross_weight_kg"],
             }
         lines = extraction.get("goods_lines", {}).get("normalized_value") or []
-        table = self._table(parse_artifact)
         try:
+            table = self._table(parse_artifact)
             expected = derive_decimal_sum(
                 lines, self._derived_source_key, table.evidence_by_column[self._derived_source_key],
                 scale=self._derived_scale,
@@ -198,11 +253,14 @@ class BillOfLadingFixtureHarness:
         if field_id != "gross_weight_kg":
             return extraction
         lines = extraction.get("goods_lines", {}).get("normalized_value") or []
-        table = self._table(parse_artifact)
-        value = derive_decimal_sum(
-            lines, self._derived_source_key, table.evidence_by_column[self._derived_source_key],
-            scale=self._derived_scale,
-        )
+        try:
+            table = self._table(parse_artifact)
+            value = derive_decimal_sum(
+                lines, self._derived_source_key, table.evidence_by_column[self._derived_source_key],
+                scale=self._derived_scale,
+            )
+        except ElementExecutionError:
+            return extraction
         updated = {**extraction}
         updated["gross_weight_kg"] = {
             "normalized_value": value.value, "null_reason": None, "evidence": list(value.evidence),
@@ -223,21 +281,34 @@ class BillOfLadingFixtureHarness:
 
     def apply_rules(self, extraction: dict[str, Any], attempts: list[dict[str, Any]]) -> list[dict[str, Any]]:
         rules: list[dict[str, Any]] = []
-        if extraction["issued_to_order"]["normalized_value"]:
-            legibility = extraction["endorsement_legibility"]["normalized_value"]
-            if not extraction["endorsement_present"]["normalized_value"] or legibility in {"low", "illegible"}:
+        if extraction.get("issued_to_order", {}).get("normalized_value"):
+            legibility = extraction.get("endorsement_legibility", {}).get("normalized_value")
+            if not extraction.get("endorsement_present", {}).get("normalized_value") or legibility in {"low", "illegible"}:
                 rules.append({
                     "rule_id": "endorsement_presence",
                     "field_id": "endorsement_legibility",
                     "result": "exception",
-                    "evidence": extraction["endorsement_legibility"]["evidence"],
+                    "evidence": extraction.get("endorsement_legibility", {}).get("evidence", []),
+                })
+        for field_id, field_data in sorted(extraction.items()):
+            if field_data.get("normalized_value") is None and field_data.get("null_reason") == "missing_source_element":
+                rules.append({
+                    "rule_id": f"missing_source_element:{field_id}",
+                    "field_id": field_id,
+                    "result": "exception",
+                    "reason": "missing_source_element",
+                    "evidence": field_data.get("evidence", []),
                 })
         weight_attempts = [item for item in attempts if item.get("field_id") == "gross_weight_kg"]
         rules.append({
             "rule_id": "goods_table_cross_check",
             "field_id": "gross_weight_kg",
-            "result": "pass_after_retry" if len(weight_attempts) > 1 else "pass",
-            "derived_value": extraction["gross_weight_kg"]["normalized_value"],
-            "evidence": extraction["gross_weight_kg"]["evidence"],
+            "result": (
+                "exception"
+                if extraction.get("gross_weight_kg", {}).get("normalized_value") is None
+                else ("pass_after_retry" if len(weight_attempts) > 1 else "pass")
+            ),
+            "derived_value": extraction.get("gross_weight_kg", {}).get("normalized_value"),
+            "evidence": extraction.get("gross_weight_kg", {}).get("evidence", []),
         })
         return rules

@@ -77,9 +77,7 @@ def verify_calibration(
         return "calibration_digest_mismatch"
     if report.get("model_reference") != model_reference:
         return "calibration_model_mismatch"
-    if model_profile is not None and "model_profile" in report and report.get("model_profile") != model_profile:
-        return "calibration_profile_mismatch"
-    if "model_profile" in report and model_profile is not None and report.get("model_profile") != model_profile:
+    if model_profile is not None and report.get("model_profile") != model_profile:
         return "calibration_profile_mismatch"
     if report.get("status") != "VALID":
         return f"calibration_{str(report.get('status')).lower()}"

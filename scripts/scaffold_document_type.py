@@ -44,8 +44,10 @@ def _cell_stub(type_id: str, version: str, element_kind: str, salient: list[str]
         "type_version": version,
         "element_kind": element_kind,
         "applicability": {"status": "draft", "note": "Scaffolded for onboarding; confirm before use."},
-        "guidance": f"Describe how a {element_kind} element behaves for {type_id}. "
-                    f"Observed salient terms: {', '.join(salient) or 'n/a'}.",
+        "guidance": [
+            f"Describe how a {element_kind} element behaves for {type_id}. "
+            f"Observed salient terms: {', '.join(salient) or 'n/a'}."
+        ],
         "approved_evidence_refs": [],
         "executor_config": {},
     }

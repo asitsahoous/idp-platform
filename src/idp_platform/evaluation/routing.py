@@ -224,9 +224,17 @@ def route(
         target_tier, reason_code = 0, "default_tier_0"
     else:
         target_tier = type_prior.baseline_tier
+        reason_code = "baseline_tier_selected"
+        if (
+            (signals.scan_quality_score is not None and signals.scan_quality_score < 0.70)
+            or signals.has_native_text_layer is False
+        ) and target_tier < 1:
+            target_tier = 1
+            reason_code = "scan_quality_bump"
         max_allowed = max(_profile_tier(profile) for profile in allowed)
-        reason_code = "allow_list_intersection" if target_tier > max_allowed else "baseline_tier_selected"
-        target_tier = min(target_tier, max_allowed)
+        if target_tier > max_allowed:
+            reason_code = "allow_list_intersection"
+            target_tier = max_allowed
     profile = _select_allowed_profile(allowed, target_tier)
     tier = _profile_tier(profile)
     cost = _TIER_COST_UNITS[tier]
