@@ -46,7 +46,7 @@ Cloud Agent dev (Linux VM): `.cursor/cloud-install.sh` then
 ## Verification baseline
 
 Run the strict suite with `uv run python scripts/run_m0_acceptance.py`.
-The expected count is 30. Then run:
+The expected count is **46** (PostgreSQL acceptance under `tests/acceptance/`). Then run:
 
 ```bash
 uv run python -m unittest -q \
@@ -59,10 +59,10 @@ controlled error but passes its assertion.
 
 ## Current release-health baseline
 
-On 2026-11-07, the strict PostgreSQL acceptance suite is **44/44 OK** after
-`canonical_routing_profile_dict` alignment in graph `extract` and the worker
-pin gate (see `docs/2026-11-07-routing-profile-fix-checkpoint.md`). Merge
-`cursor/fix-routing-profile-pin-ebaf` to `main` before new Studio work.
+On 2026-11-07, the strict PostgreSQL acceptance suite is **46/46 OK** on
+`main` (routing fix, Studio/intake, segment fan-out, LC packet attach). See
+`docs/2026-11-07-idp-completion-checkpoint.md`. Corpus verification runs in
+CI via `scripts/verify_trade_finance_corpus.py`.
 Playground pins may still show `routing_profile` without a digest in the
 summary table even when the pin is valid—see `summarize_pins`.
 

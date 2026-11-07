@@ -12,6 +12,8 @@ the repo (the Coforge TF zip in Google Drive, ~666 MB), which must not be commit
   `bill_of_lading`, `packing_list`.
 - `manifest.json` — the seed, count, and each sample's `document_type_id`, `source_sha256`,
   and any deliberate `flaw` (e.g. a dropped field or ambiguous mark that drives a review path).
+- `tf_mixed_invoice_packing.json` — two-page LC-style mix (invoice + packing list) for
+  worker segment fan-out proving; checked by `scripts/verify_trade_finance_corpus.py`.
 
 Samples are **commodity-themed and cross-referenced** (invoice ↔ B/L ↔ packing list share one
 commodity, parties, and reference numbers), mirroring the real Coforge TF corpus — with
