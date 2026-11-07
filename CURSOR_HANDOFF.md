@@ -2,19 +2,22 @@
 
 ## Start here
 
+Use **`origin/main`** as the single integration branch. Historical `codex/*`
+branches are milestone snapshots only; their code is already on `main`.
+
 ```bash
 git fetch origin
-git switch codex/evaluation-runner
-git pull --ff-only
+git switch main
+git pull --ff-only origin main
 uv sync
 uv run python scripts/run_m0_acceptance.py
 ```
 
-Checkpoint commit: `c924358`; the visual-reference inventory update follows it.
-Remote branch: `origin/codex/evaluation-runner`.
-The branch is a linear integration stack containing all M3, parser,
-evaluation, and M4 work. Do not start from `main`, which intentionally does
-not contain the integration stack.
+Optional: run `./scripts/align-local-with-github.sh` after clone or when
+Codex/Cursor paths may have diverged (see `docs/local-repo-reconciliation.md`).
+
+Cloud Agent dev (Linux VM): `.cursor/cloud-install.sh` then
+`.cursor/cloud-start.sh` (also wired in Cursor environment settings).
 
 ## What is complete
 
@@ -95,7 +98,7 @@ and visual composition.
 
 ```text
 Read CURSOR_HANDOFF.md and docs/m5-playground-promotion-plan.md completely.
-Use codex/evaluation-runner as the base. Preserve all listed governance
+Use origin/main as the base (not historical codex/* branches). Preserve all listed governance
 invariants. Start M5 in a new codex/ worktree and implement one module at a
 time. Do not make runtime rules, skills, cells, prompts, routes, or models
 mutable through HITL, labels, datasets, candidates, or pattern memory. Run the
