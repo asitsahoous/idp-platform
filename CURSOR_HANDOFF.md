@@ -50,7 +50,7 @@ Cloud Agent dev (Linux VM): `.cursor/cloud-install.sh` then
 ## Verification baseline
 
 Run the strict suite with `uv run python scripts/run_m0_acceptance.py`.
-The expected count is **46** (PostgreSQL acceptance under `tests/acceptance/`). Then run:
+The expected count is **48** (PostgreSQL acceptance under `tests/acceptance/`). Then run:
 
 ```bash
 uv run python -m unittest -q \
@@ -63,12 +63,10 @@ controlled error but passes its assertion.
 
 ## Current release-health baseline
 
-On 2026-11-07, the strict PostgreSQL acceptance suite is **46/46 OK** on
-`main` (routing fix, Studio/intake, segment fan-out, LC packet attach). See
-`docs/2026-11-07-idp-completion-checkpoint.md`. Corpus verification runs in
-CI via `scripts/verify_trade_finance_corpus.py`.
-Playground pins may still show `routing_profile` without a digest in the
-summary table even when the pin is valid—see `summarize_pins`.
+On 2026-11-07, the strict PostgreSQL acceptance suite is **48/48 OK** on
+`main` (routing fix, Studio/intake, registry, segment fan-out, LC packet attach). See
+`docs/2026-11-07-implementation-closure.md` and `docs/2026-11-07-idp-completion-checkpoint.md`.
+CI `static` runs corpus + taxonomy verifiers; acceptance is `m0-acceptance`.
 
 ## Iron Mountain Studio continuation plan
 
@@ -115,7 +113,7 @@ and visual composition.
 Read CURSOR_HANDOFF.md and docs/iron-mountain-studio-build-plan.md completely.
 Use origin/main as the base (not historical codex/* branches). Preserve all listed governance
 invariants. Start a new codex/ worktree and implement one module at a time.
-Fix the routing_profile worker regression before new UI work. Normal upload is
+Normal upload is
 automatic intake—not a sector/type selector. Do not make runtime rules, skills,
 cells, prompts, routes, or models mutable through HITL, labels, datasets,
 candidates, pattern memory, or Studio settings. Run strict PostgreSQL and

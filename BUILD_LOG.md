@@ -453,6 +453,11 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - `scripts/verify_trade_finance_corpus.py` validates manifest samples + mixed split (CI static).
 - `scripts/compose_up_smoke.sh` brings up Compose and probes `/readyz` when Docker is present.
 
+## 2026-11-07 — Implementation closure (docs + CI taxonomy)
+
+- `docs/2026-11-07-implementation-closure.md` reconciles IDP/M5/Studio plans with `main`.
+- Docs/handoff: acceptance count **48**; PRs through #15; `verify_taxonomy_markers.py` in GitHub `static` CI.
+
 ## 2026-11-07 — Studio Registry explorer + quick-run + dev token
 
 - Registry tab: full taxonomy (69 types), harness skill summaries, allowed model profiles by element, tier catalog.

@@ -12,7 +12,7 @@ The completion roadmap for Iron Mountain Studio + M5 + governed learning is **cl
 | Static compile + compose file | `uv run python scripts/validate_compose_stack.py` | `static` job |
 | Trade Finance corpus | `uv run python scripts/verify_trade_finance_corpus.py` | `static` job |
 | Taxonomy markers (69 types) | `uv run python scripts/verify_taxonomy_markers.py` | `static` job |
-| Strict acceptance (46 tests) | `uv run python scripts/run_m0_acceptance.py` | `m0-acceptance` job |
+| Strict acceptance (48 tests) | `uv run python scripts/run_m0_acceptance.py` | `m0-acceptance` job |
 
 One-shot local check (static only):
 
@@ -44,4 +44,6 @@ Success prints: `BUILD_COMPLETE: all requested gates passed`
 
 ## Merge record (2026-11-07)
 
-PRs merged to `main`: [#3](https://github.com/asitsahoous/idp-platform/pull/3) routing · [#4](https://github.com/asitsahoous/idp-platform/pull/4) Studio/learning · [#5](https://github.com/asitsahoous/idp-platform/pull/5) Ollama/compose validate · [#6](https://github.com/asitsahoous/idp-platform/pull/6) segment fan-out · [#7](https://github.com/asitsahoous/idp-platform/pull/7) LC packet · [#8](https://github.com/asitsahoous/idp-platform/pull/8) corpus CI
+PRs merged to `main`: [#3](https://github.com/asitsahoous/idp-platform/pull/3) routing · … · [#13](https://github.com/asitsahoous/idp-platform/pull/13) Studio UX · [#14](https://github.com/asitsahoous/idp-platform/pull/14) Registry/quick-run/dev token · [#15](https://github.com/asitsahoous/idp-platform/pull/15) STATUS sync
+
+See also [`docs/2026-11-07-implementation-closure.md`](2026-11-07-implementation-closure.md).

@@ -117,7 +117,7 @@ References: Implementation Blueprint §§4, 9–12; diagrams fig6-learning-loops
 
 Acceptance review: candidate promotion is evidence-backed and reversible; incompatible parked work is quarantined rather than resumed against changed code.
 
-Implementation status: **delivered on `main` (2026-11-07).** Strict acceptance (46 tests), governed learning (`DOCUMENT_TYPE`, improvement ledger), playground/HITL, release promotion, ops surfaces, automatic intake, worker classify/split, segment fan-out, and LC packet attach. Operator follow-ups only: `local-corpus/` PDFs and `scripts/compose_up_smoke.sh` on a Docker host (`docs/BUILD_COMPLETE.md`).
+Implementation status: **delivered on `main` (2026-11-07).** Strict acceptance (**48** tests), governed learning (`DOCUMENT_TYPE`, improvement ledger), playground/HITL, release promotion, ops surfaces, automatic intake, worker classify/split, segment fan-out, LC packet attach, and Studio Registry/quick-run (#14). Operator follow-ups only: `local-corpus/` PDFs, `scripts/compose_up_smoke.sh` on a Docker host, optional `scripts/ui_smoke.py` (`docs/BUILD_COMPLETE.md`, `docs/2026-11-07-implementation-closure.md`).
 
 ## Initial technical direction
 

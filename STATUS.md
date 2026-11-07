@@ -3,7 +3,8 @@
 ## Current integration — build complete (2026-11-07)
 
 - **Branch:** `main` through PR [#14](https://github.com/asitsahoous/idp-platform/pull/14) (Registry explorer, quick-run, dev token mint); [#13](https://github.com/asitsahoous/idp-platform/pull/13) Studio home/segments/taxonomy gate
-- **GitHub CI:** green on `main` (`static` + `m0-acceptance`, **48** acceptance tests with registry/quick-run)
+- **GitHub CI:** green on `main` (`static` + taxonomy/corpus + `m0-acceptance`, **48** acceptance tests)
+- **Closure doc:** [`docs/2026-11-07-implementation-closure.md`](docs/2026-11-07-implementation-closure.md)
 - **Verify locally:** `uv run python scripts/verify_build_complete.py --full` (see `docs/BUILD_COMPLETE.md`)
 - **Align clone:** `./scripts/align-local-with-github.sh`
 
@@ -22,7 +23,7 @@ Historical milestone notes below are not the current baseline.
   their assets, screenshots, code, or mutable production-configuration model.
 - **Release-health (2026-11-07):** `routing_profile` pin check in the
   graph `extract` node now uses JSON-canonical comparison (`[]` vs `()` after
-  JSONB round-trip). Local `scripts/run_m0_acceptance.py` → **46/46 OK**.
+  JSONB round-trip). Local `scripts/run_m0_acceptance.py` → **48/48 OK**.
   Studio expansion can proceed after merge and green GitHub CI.
 
 ## IDP completion progress — 2026-11-07 (`cursor/idp-completion-ebaf`)
