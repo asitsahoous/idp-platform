@@ -11,10 +11,18 @@
   Playground. The plan adopts upload-first flow, composable stages,
   source/result/API views, and task-oriented configuration—but does not copy
   their assets, screenshots, code, or mutable production-configuration model.
-- The immediate blocker is the routing-profile pin/rehydration regression:
-  strict acceptance on 2026-11-07 runs 44 tests with 12 failures and one error;
-  worker packages fail at extraction and the current playground surfaces the
-  profile as unpinnable. This must be fixed before the Studio expansion.
+- **Release-health (2026-11-07):** `routing_profile` pin check in the
+  graph `extract` node now uses JSON-canonical comparison (`[]` vs `()` after
+  JSONB round-trip). Local `scripts/run_m0_acceptance.py` → **44/44 OK**.
+  Studio expansion can proceed after merge and green GitHub CI.
+
+## M5 / playground acceptance — 2026-11-07 (branch `cursor/fix-routing-profile-pin-ebaf`)
+
+- Fixes graph/worker alignment on pinned `routing_profile` dicts after
+  PostgreSQL JSONB serialization (empty `field_consequence_class` list vs tuple).
+- Full strict PostgreSQL acceptance suite verified on this VM (Postgres 16).
+- Remaining product gaps: Iron Mountain Studio shell, continual-learning ledger
+  and `DOCUMENT_TYPE` SQL migration, Compose/OIDC drills (see completion plan).
 
 ## M5 checkpoint — 2026-11-06 (branch `codex/m5-playground`, local commits only, not pushed)
 

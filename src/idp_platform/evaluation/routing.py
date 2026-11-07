@@ -1,7 +1,8 @@
 """Fail-closed local model route selection for evaluation and runtime policy."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Any, Literal
 
@@ -61,6 +62,14 @@ class RoutingProfile:
     baseline_tier: int = 0
     max_document_budget_units: int = 0
     field_consequence_class: tuple[tuple[str, str], ...] = ()
+
+
+def canonical_routing_profile_dict(value: RoutingProfile | dict[str, Any] | None) -> dict[str, Any] | None:
+    """JSON-canonical routing profile for pin checks (tuple fields become lists)."""
+    if value is None:
+        return None
+    payload = asdict(value) if isinstance(value, RoutingProfile) else value
+    return json.loads(json.dumps(payload))
 
 
 @dataclass(frozen=True, slots=True)

@@ -301,13 +301,10 @@ class LocalWorker:
         snapshot = resolve_type_snapshot(row["sector_id"], row["document_type_id"], row["type_version"])
         if snapshot.digest != row["type_digest"]:
             raise UnsupportedInput("Pinned type snapshot digest does not match the local pack")
-        pinned_routing = context.get("routing_profile")
-        expected_routing = asdict(routing_profile)
-        # Tuple fields in asdict(RoutingProfile) may round-trip through JSONB as lists.
-        normalized_expected_routing = json.loads(json.dumps(expected_routing))
-        normalized_pinned_routing = (
-            json.loads(json.dumps(pinned_routing)) if pinned_routing is not None else None
-        )
+        from idp_platform.evaluation.routing import canonical_routing_profile_dict
+
+        normalized_expected_routing = canonical_routing_profile_dict(routing_profile)
+        normalized_pinned_routing = canonical_routing_profile_dict(context.get("routing_profile"))
         if (context.get("graph_version") != row["graph_version"]
                 or context.get("type_snapshot", {}).get("digest") != row["type_digest"]
                 or context.get("rules_version") != binding.rules_version

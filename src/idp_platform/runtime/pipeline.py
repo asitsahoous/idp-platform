@@ -274,9 +274,11 @@ def build_package_graph(
             raise ValueError("Graph element contract does not match the pinned execution context")
         pinned_routing = state["execution_context"].get("routing_profile")
         if pinned_routing is not None and hasattr(domain_harness, "routing_profile"):
-            from dataclasses import asdict
+            from idp_platform.evaluation.routing import canonical_routing_profile_dict
 
-            if pinned_routing != asdict(domain_harness.routing_profile):
+            if canonical_routing_profile_dict(pinned_routing) != canonical_routing_profile_dict(
+                domain_harness.routing_profile
+            ):
                 raise ValueError("Graph routing profile does not match the pinned execution context")
         def compute() -> dict[str, Any]:
             extraction = domain_harness.extract(state["parse_artifact"])

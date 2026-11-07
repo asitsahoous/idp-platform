@@ -18,6 +18,7 @@ from idp_platform.evaluation.routing import (
     RouteSelection,
     RoutingProfile,
     RoutingUnit,
+    canonical_routing_profile_dict,
     consequence_threshold,
     route,
     route_with_calibration,
@@ -121,6 +122,12 @@ def _run_graph_for_binding(
 
 
 class ComplexityRoutingTests(unittest.TestCase):
+    def test_canonical_routing_profile_dict_matches_jsonb_pins(self) -> None:
+        binding = resolve_domain_binding("trade_finance", "bill_of_lading", "v1")
+        profile = resolve_routing_profile(binding)
+        pinned = json.loads(json.dumps(canonical_routing_profile_dict(profile)))
+        self.assertEqual(canonical_routing_profile_dict(pinned), canonical_routing_profile_dict(profile))
+
     def test_empty_signals_default_to_tier_0(self) -> None:
         selection = route(_unit(), _signals(), _prior(2), _budget(10))
         self.assertEqual(selection.model_profile, "fixture-v1")

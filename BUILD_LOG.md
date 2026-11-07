@@ -394,3 +394,14 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Scoped trust-gate exception `rule_id` to `calibration_trust_gate:{field_id}`, moved scan-quality Tier 0→1 bump into `route()`, changed `scripts/scaffold_document_type.py` cell stub `guidance` to `list[str]`, and added `packing_list.py` and `calibration.py` to `graph_registry.py` digest inputs.
 - Leftover (intentionally skipped per scope): `DOCUMENT_TYPE` SQL check-constraint migration and live browser `scripts/ui_smoke.py`.
 
+## 2026-11-07 — Routing profile JSON-canonical pin check (acceptance green)
+
+- Root cause: `extract` compared pinned `routing_profile` from JSONB (`[]` for empty
+  `field_consequence_class`) to `asdict(RoutingProfile)` (`()`), failing closed even
+  when pins matched logically. The worker already JSON-normalized; the graph did not.
+- Added `canonical_routing_profile_dict` in `evaluation/routing.py`; wired
+  `pipeline.py` `extract` and consolidated `worker.py` pin verification.
+- Regression: `tests/test_complexity_routing.py::test_canonical_routing_profile_dict_matches_jsonb_pins`.
+- Validation: `uv run python scripts/run_m0_acceptance.py` → 44 tests OK on Cloud Agent
+  (PostgreSQL 16, `IDP_ACCEPTANCE_MAINTENANCE_URL=postgresql:///postgres`).
+

@@ -57,19 +57,14 @@ uv run python -m unittest -q \
 The focused count is 23. The intentional worker pin-tamper scenario logs a
 controlled error but passes its assertion.
 
-## Current release-health blocker
+## Current release-health baseline
 
-Do not treat the current source as release-ready. On 2026-11-07, the strict
-PostgreSQL acceptance suite ran 44 tests and reported 12 failures and one
-error. A registered package fails at extraction with:
-
-```text
-ValueError: Graph routing profile does not match the pinned execution context
-```
-
-The local playground reproduces the failure and shows `routing_profile` as
-`unpinnable`. Fix and regression-test this pin/rehydration path before adding
-any new Studio workflow.
+On 2026-11-07, the strict PostgreSQL acceptance suite is **44/44 OK** after
+`canonical_routing_profile_dict` alignment in graph `extract` and the worker
+pin gate (see `docs/2026-11-07-routing-profile-fix-checkpoint.md`). Merge
+`cursor/fix-routing-profile-pin-ebaf` to `main` before new Studio work.
+Playground pins may still show `routing_profile` without a digest in the
+summary table even when the pin is valid—see `summarize_pins`.
 
 ## Iron Mountain Studio continuation plan
 
@@ -79,7 +74,7 @@ Studio plan is the source of truth for automatic intake, classify/split,
 operator/developer UX, reference-study boundaries, visual language, runtime
 contracts, module order, and acceptance gates.
 
-Build in this order: routing-profile repair → automatic intake/classify/split
+Build in this order: automatic intake/classify/split
 → Iron Mountain Studio shell and run workspace → review/developer surfaces
 → evaluation/governance integration → real-document/operations proving. Treat
 the plan's safety rules as non-negotiable.
