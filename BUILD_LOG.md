@@ -358,3 +358,11 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - **Drive zip sample-pack:** extracted to `%TEMP%\idp_tf_unpack` (436 files). Content-free metrics in-repo; `0` auto-accepted; archive is strategy/UI material, not lane-aligned trade-finance documents. See `docs/trade-finance-sample-report.md`.
 - **Still on you:** open and merge PR `main` ← `codex/m5-playground` (no open PR detected from this environment without GitHub auth). Compare: https://github.com/asitsahoous/idp-platform/compare/main...codex/m5-playground
 - **Optional / not rerun here:** `scripts/ui_smoke.py` against live uvicorn (headless browser); remains a manual gate if you want end-to-end UI proof beyond acceptance tests.
+
+## 2026-11-06 — Complexity-aware model routing (design/ADR)
+
+- Added [`docs/model-routing-complexity.md`](docs/model-routing-complexity.md) as a design-only ADR specifying layered, complexity- and cost-aware model routing without changing runtime code, migrations, or element manifests.
+- Framed routing as an optimization (never a source of acceptance authority) across five layered decision points: (a) intake coarse prior, (b) parse/OCR tier selection and scan-quality signal emission at `ParserGateway` (key cost lever for the scanned image PDFs in the Coforge Trade Finance corpus), (c) deterministic-first marker classification escalating only on thin margin, (d) document-type harness acting as starting-tier and budget allocator rather than executor, and (e) element-level selection and one-tier escalation constrained by `allowed_model_profiles`, `RetryPolicy`, `_verify_evidence`, and remaining budget.
+- Separated the three governing forces: policy flows down (budget and allow-lists), evidence flows up (bounded escalation on low confidence or verification failure), and the terminal trust gate (`route_with_calibration` in `src/idp_platform/evaluation/routing.py`) remains orthogonal and supreme for authority.
+- Defined the pure per-stage contract `route(unit, signals, type_prior, remaining_budget) -> model_profile` with append-only decision recording modeled on `017_routing_decisions.sql`.
+
