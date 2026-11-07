@@ -447,3 +447,9 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Parent manifest and fan-out event carry `packet_id`; example corpus manifest added.
 - `.gitignore` includes `local-corpus/`.
 
+## 2026-11-07 — Corpus verification and Compose smoke script
+
+- `samples/trade_finance/tf_mixed_invoice_packing.json` for LC segment proving.
+- `scripts/verify_trade_finance_corpus.py` validates manifest samples + mixed split (CI static).
+- `scripts/compose_up_smoke.sh` brings up Compose and probes `/readyz` when Docker is present.
+

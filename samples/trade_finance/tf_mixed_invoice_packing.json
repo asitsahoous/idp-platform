@@ -1,0 +1,25 @@
+{
+  "artifact_id": "parse-mixed-invoice-packing-seed0",
+  "source_artifact_id": "source-mixed-invoice-packing-seed0",
+  "source_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "pages": [
+    {"page_number": 1, "width": 1000, "height": 1200, "coordinate_system": "image_pixels", "rotation": 0},
+    {"page_number": 2, "width": 1000, "height": 1200, "coordinate_system": "image_pixels", "rotation": 0}
+  ],
+  "elements": [
+    {
+      "element_id": "mix_e01",
+      "page": 1,
+      "bbox": [50, 50, 500, 90],
+      "kind": "text_block",
+      "text": "Invoice No: INV-MIX-0001\nInvoice Total: USD 5000.00\nSeller: MERIDIAN TEXTILE LTD"
+    },
+    {
+      "element_id": "mix_e02",
+      "page": 2,
+      "bbox": [50, 50, 500, 90],
+      "kind": "text_block",
+      "text": "Packing List No: PL-MIX-0001\nBeneficiary: MERIDIAN TEXTILE LTD"
+    }
+  ]
+}

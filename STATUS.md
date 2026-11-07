@@ -26,7 +26,8 @@
 - Ollama routing tiers map via `IDP_OLLAMA_STRUCTURED_MODEL` / `IDP_OLLAMA_VISION_MODEL`; `scripts/validate_compose_stack.py` checks Compose definitions.
 - Worker records classify/split on parse artifacts; eligible multi-segment uploads fan out via `INTAKE_SEGMENT_FANOUT` to child runs per type.
 - Segment fan-out registers an LC `packet_runs` row and attaches each child run with page bounds.
-- Still open: live `docker compose up` smoke, git-ignored PDF corpus proving under `local-corpus/`.
+- Corpus gate: `scripts/verify_trade_finance_corpus.py` over `samples/trade_finance/` (40 + mixed) in CI `static`.
+- Operations: `scripts/compose_up_smoke.sh` for Docker hosts; PDFs stay in `local-corpus/` (gitignored).
 
 ## M5 / playground acceptance — 2026-11-07 (merged via PR #3)
 
