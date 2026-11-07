@@ -428,3 +428,10 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Docs: `docs/2026-11-07-idp-completion-checkpoint.md`; `PLAN.md` Phase 8 status reconciled.
 - Validation: `scripts/run_m0_acceptance.py` → **45/45 OK** (includes `test_ollama_model_gateway`).
 
+## 2026-11-07 — Worker classify/split on parse artifact
+
+- `worker_intake_stages.record_worker_intake_stages` runs before graph extraction; mixed
+  invoice/packing parse artifacts park with `WAITING_REVIEW` / `classify_split`.
+- Playground stage bar falls back to worker execution events when no packet stage records exist.
+- Acceptance: `test_worker_intake_classify_split_parks_mixed_parse_artifact`.
+

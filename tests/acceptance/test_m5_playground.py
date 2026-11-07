@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import unittest
 from pathlib import Path
@@ -154,6 +155,55 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
                     self.assertEqual(body["intake"]["mode"], "automatic")
                     self.assertEqual(body["intake"]["document_type_id"], "certificate_of_insurance")
                     self.assertEqual(body["type_snapshot"]["document_type_id"], "certificate_of_insurance")
+            finally:
+                get_settings.cache_clear()
+
+    def test_worker_intake_classify_split_parks_mixed_parse_artifact(self):
+        """Binary/parse uploads execute worker-side classify/split before extract."""
+        tenant = f"wk-intake-{uuid4().hex[:8]}"
+        mixed = {
+            "artifact_id": "parse-mixed-invoice-packing",
+            "source_artifact_id": "source-mixed-invoice-packing",
+            "source_sha256": "b" * 64,
+            "pages": [
+                {"page_number": 1, "width": 1000, "height": 1200, "coordinate_system": "image_pixels", "rotation": 0},
+                {"page_number": 2, "width": 1000, "height": 1200, "coordinate_system": "image_pixels", "rotation": 0},
+            ],
+            "elements": [
+                {"element_id": "m1", "page": 1, "bbox": [50, 50, 500, 90], "kind": "text_block",
+                 "text": "Invoice No: 1\nInvoice Total: 5\nSeller: x"},
+                {"element_id": "m2", "page": 2, "bbox": [50, 50, 500, 90], "kind": "text_block",
+                 "text": "Packing List No: 1\nBeneficiary: y"},
+            ],
+        }
+        payload = json.dumps(mixed).encode("utf-8")
+        with psycopg.connect(self.database_url, autocommit=True) as connection:
+            connection.execute("UPDATE outbox_events SET published_at=now() WHERE published_at IS NULL")
+        with patch.dict(os.environ, self._environment()):
+            get_settings.cache_clear()
+            try:
+                with TestClient(app) as client:
+                    response = client.post(
+                        "/v1/packages",
+                        headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
+                        files={"file": ("mixed.json", payload, "application/vnd.idp.parse+json")},
+                        data={
+                            "sector_id": "trade_finance",
+                            "document_type_id": "commercial_invoice",
+                            "type_version": "v1",
+                        },
+                    )
+                    self.assertEqual(response.status_code, 202, response.text)
+                    run_id = response.json()["run_id"]
+                    settings = Settings(database_url=self.database_url, artifact_root=Path(self.artifacts.name))
+                    LocalWorker(settings, owner_id="worker-intake-test").run_once()
+                    detail = client.get(f"/v1/playground/runs/{run_id}", headers=self._headers(tenant)).json()
+                    self.assertEqual(detail["run"]["status"], "WAITING_REVIEW")
+                    stages = {row["stage"]: row for row in detail["stages"]}
+                    self.assertEqual(stages["classify"]["state"], "KNOWN")
+                    self.assertEqual(stages["split"]["state"], "UNKNOWN")
+                    self.assertIn("manifest", stages)
+                    self.assertEqual(stages["extract"]["state"], "not executed")
             finally:
                 get_settings.cache_clear()
 

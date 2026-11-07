@@ -19,6 +19,6 @@ Integration branch: `main` (`d8ade1a` and later).
 
 ## Remaining expansion (post-checkpoint)
 
-- Worker-orchestrated classify/split for every binary upload path (not only intake classification)
+- Per-segment child runs for mixed packets (proposed segments today park before extract)
 - Git-ignored Trade Finance PDF corpus and accuracy manifests
 - Live Compose bring-up drill on a Docker host (optional `docker compose up` smoke)

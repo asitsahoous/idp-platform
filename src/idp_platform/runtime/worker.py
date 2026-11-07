@@ -29,6 +29,7 @@ from idp_platform.providers.parser_gateway import DoclingSandboxParser, SavedPar
 from idp_platform.runtime.checkpointer import LeaseLost, open_checkpointer
 from idp_platform.runtime.graph_registry import GraphVersionSkew, require_compatible_graph
 from idp_platform.runtime.pipeline import build_package_graph, package_recursion_limit
+from idp_platform.runtime.worker_intake_stages import record_worker_intake_stages
 from idp_platform.storage.artifact_store import ArtifactRef, LocalFilesystemArtifactStore
 from idp_platform.storage.database import create_pool
 from idp_platform.storage.execution_repository import ExecutionRepository
@@ -182,6 +183,12 @@ class LocalWorker:
                     heartbeat.ensure_current()
                 finally:
                     heartbeat.close()
+                if result.get("__intake_parked__"):
+                    repository.mark_outbox_published(event["event_id"], claim_token)
+                    repository.release_execution_lease(
+                        run_id, lease["fencing_token"], lease["generation"]
+                    )
+                    return True
                 if "__interrupt__" in result:
                     if not repository.mark_execution_parked(
                         run_id, lease["fencing_token"], lease["generation"]
@@ -344,6 +351,33 @@ class LocalWorker:
                     {"parse_artifact_id": parse_ref.artifact_id, "parse_artifact_sha256": parse_ref.sha256,
                      "source_artifact_sha256": ref.sha256})
         schema = json.loads((pack / "schema.json").read_text(encoding="utf-8"))
+
+        skip_intake_stages = is_saved_parse_json and ref.sha256 == fixture_digest
+        if resume_decision is None and not skip_intake_stages:
+            intake_outcome = record_worker_intake_stages(
+                repository,
+                run_id=run_id,
+                fencing_token=lease["fencing_token"],
+                generation=lease["generation"],
+                parse_artifact=parse_artifact,
+                pinned_document_type_id=row["document_type_id"],
+            )
+            if not intake_outcome.segmentation_confirmed or not intake_outcome.pinned_type_matches:
+                repository.append_fenced_event(
+                    run_id,
+                    lease["fencing_token"],
+                    lease["generation"],
+                    "INTAKE_STAGE_REVIEW_REQUIRED",
+                    {
+                        "reason": "classify_split_not_ready",
+                        "segmentation_confirmed": intake_outcome.segmentation_confirmed,
+                        "pinned_type_matches": intake_outcome.pinned_type_matches,
+                        "proposed_segments": [dict(item) for item in intake_outcome.proposed_segments],
+                    },
+                    status="WAITING_REVIEW",
+                    current_node="classify_split",
+                )
+                return {"__intake_parked__": True}
 
         def prepare_review_case(graph_run_id: str, exception_fields: list[str]) -> str:
             if graph_run_id != str(run_id):

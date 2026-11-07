@@ -129,7 +129,7 @@ class PlaygroundRepository:
     def document_stage_summary(self, tenant_id: str, run_id: UUID) -> list[dict[str, Any]]:
         """Latest recorded stage result per packet document linked to this run (read-only)."""
         with self.pool.connection() as conn:
-            return list(conn.execute(
+            packet_rows = list(conn.execute(
                 """SELECT DISTINCT ON (s.packet_document_id, s.stage) s.packet_document_id,s.stage,s.disposition,
                           s.document_type_id,s.reason_code,s.recorded_at
                    FROM document_stage_records s
@@ -137,6 +137,34 @@ class PlaygroundRepository:
                    JOIN packet_runs p ON p.packet_id=d.packet_id
                    WHERE p.tenant_id=%s AND d.run_id=%s
                    ORDER BY s.packet_document_id, s.stage, s.sequence DESC""", (tenant_id, run_id)).fetchall())
+            if packet_rows:
+                return packet_rows
+            run = conn.execute(
+                "SELECT 1 FROM package_runs WHERE tenant_id=%s AND run_id=%s", (tenant_id, run_id)
+            ).fetchone()
+            if run is None:
+                return []
+            events = conn.execute(
+                """SELECT event_type,payload,occurred_at FROM execution_events
+                   WHERE run_id=%s AND event_type IN ('WORKER_CLASSIFICATION_RECORDED','WORKER_SEGMENTATION_RECORDED')
+                   ORDER BY event_id""",
+                (run_id,),
+            ).fetchall()
+        derived: list[dict[str, Any]] = []
+        for row in events:
+            payload = row["payload"]
+            stage = "CLASSIFICATION" if row["event_type"] == "WORKER_CLASSIFICATION_RECORDED" else "SEGMENTATION"
+            derived.append(
+                {
+                    "packet_document_id": None,
+                    "stage": stage,
+                    "disposition": payload.get("disposition"),
+                    "document_type_id": payload.get("document_type_id"),
+                    "reason_code": payload.get("reason_code"),
+                    "recorded_at": row["occurred_at"],
+                }
+            )
+        return derived
 
     def packet_document(self, tenant_id: str, packet_id: UUID, packet_document_id: UUID) -> dict[str, Any] | None:
         with self.pool.connection() as conn:
