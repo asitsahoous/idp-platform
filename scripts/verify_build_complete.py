@@ -45,6 +45,7 @@ def main() -> int:
     _run("compileall", [py, "-m", "compileall", "-q", "src", "tests", "scripts"])
     _run("compose stack", [py, str(ROOT / "scripts" / "validate_compose_stack.py")])
     _run("trade finance corpus", [py, str(ROOT / "scripts" / "verify_trade_finance_corpus.py")])
+    _run("taxonomy markers", [py, str(ROOT / "scripts" / "verify_taxonomy_markers.py")])
     if args.full:
         _run("m0 acceptance", [py, str(ROOT / "scripts" / "run_m0_acceptance.py")])
     print("BUILD_COMPLETE: all requested gates passed")

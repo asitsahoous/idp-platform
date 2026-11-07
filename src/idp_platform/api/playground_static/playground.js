@@ -167,6 +167,37 @@ async function showDeveloper() {
   );
 }
 
+function segmentCards(data) {
+  const segments = data.detected_segments || [];
+  if (!segments.length) return el("p", { class: "hint" }, "No page-bounded document candidates recorded yet.");
+  const childIds = (data.segment_fanout && data.segment_fanout.child_run_ids) || [];
+  return el("div", { class: "cards" }, segments.map((segment, index) => {
+    const pages = Array.isArray(segment.pages) ? segment.pages : [];
+    const pageLabel = pages.length ? "p" + pages.join("–p") : "pages unknown";
+    const dtype = segment.document_type_id || "unknown";
+    const review = dtype === "unknown" || !segment.document_type_id;
+    return el("div", { class: "card segment-card" + (review ? " review" : "") },
+      pageLabel, " · ", dtype,
+      childIds[index] ? el("div", {}, el("small", {}, "Child run ", short(childIds[index]))) : null,
+      review ? chip("review required", "amber") : chip("routed", "teal"));
+  }));
+}
+
+function intakeBanner(intake) {
+  if (!intake) return null;
+  const lines = [el("strong", {}, "Automatic intake")];
+  if (intake.execution_plan === "segment_fanout") {
+    lines.push(" · ", chip("segment fan-out", "teal"), " → anticipated ", intake.anticipated_acceptance_state || "SEGMENT_FAN_OUT");
+    if (intake.proposed_segments && intake.proposed_segments.length) {
+      lines.push(el("ul", { class: "timeline" }, intake.proposed_segments.map((s) =>
+        el("li", {}, "p", (s.pages || []).join("–"), " · ", s.document_type_id || "?"))));
+    }
+  } else {
+    lines.push(" · ", chip(intake.document_type_id || "classified", "teal"));
+  }
+  return el("div", { class: "intake-banner" }, ...lines);
+}
+
 function lanePane(data) {
   const stages = el("ul", { class: "timeline" }, (data.stage_records || []).map((row) =>
     el("li", {}, el("strong", {}, row.stage), " · ", chip(row.disposition || "recorded"),
@@ -174,7 +205,27 @@ function lanePane(data) {
       row.reason_code ? " (" + row.reason_code + ")" : "")));
   const packetList = data.packets.length ? el("ul", { class: "timeline" },
     data.packets.map((p) => el("li", {}, short(p.packet_id), " ", p.document_type_id, " ", chip(p.status)))) : el("p", { class: "hint" }, "Not linked to a packet.");
-  return el("div", {}, el("h3", {}, "Timeline"), stageBar(data.stages), el("h4", {}, "Stage records"), stages, el("h4", {}, "Packets"), packetList);
+  const fanout = data.segment_fanout && data.segment_fanout.packet_id
+    ? el("p", { class: "hint" }, "LC packet ", short(data.segment_fanout.packet_id), " · ", childIdsText(data.segment_fanout.child_run_ids))
+    : null;
+  return el("div", {},
+    el("h3", {}, "Detected documents"), segmentCards(data), fanout,
+    el("h3", {}, "Pipeline"), stageBar(data.stages),
+    el("h4", {}, "Stage records"), stages,
+    el("h4", {}, "Packets"), packetList);
+}
+
+function childIdsText(ids) {
+  return (ids || []).length ? ids.length + " child run(s)" : "none";
+}
+
+function runsTable(rows, onClick) {
+  return table([
+    { label: "Run", render: (r) => short(r.run_id) },
+    { label: "Status", render: (r) => chip(r.status, REVIEW_STATES.includes(r.status) ? "amber" : r.status === "FAILED" ? "red" : "neutral") },
+    { label: "Type", render: (r) => r.sector_id + "/" + r.document_type_id },
+    { label: "Updated", key: "updated_at" },
+  ], rows, onClick);
 }
 
 function resultsPane(data) {
@@ -186,7 +237,14 @@ function resultsPane(data) {
     ? el("div", { class: "cards" }, Object.entries(manifest.extraction).map(([fid, val]) =>
       el("div", { class: "card" }, el("strong", {}, fid), el("pre", {}, pretty(val)))))
     : null;
-  return el("div", {}, summary, fields, el("details", {}, el("summary", {}, "Raw manifest JSON"),
+  const apiSnippet = el("pre", {}, pretty({
+    poll: "GET /v1/playground/runs/" + (data.run && data.run.run_id),
+    events: "GET /v1/runs/{run_id}/events",
+    intake: "POST /v1/intake",
+  }));
+  return el("div", {}, summary, fields,
+    el("details", {}, el("summary", {}, "Local API patterns"), apiSnippet),
+    el("details", {}, el("summary", {}, "Raw manifest JSON"),
     el("pre", {}, manifest ? pretty(manifest) : "—")));
 }
 
@@ -238,10 +296,22 @@ function packageResumePanel(runId, status) {
 
 async function showRuns() {
   const [runs, contract] = await Promise.all([json("/v1/playground/runs"), json("/v1/playground/contract")]);
+  const sorted = runs.slice().sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  const recent = sorted.slice(0, 8);
+  const needs = sorted.filter((r) => REVIEW_STATES.includes(r.status));
+  const home = el("div", { class: "studio-home" },
+    section("Recent runs", recent.length
+      ? runsTable(recent, (r) => showRun(r.run_id))
+      : el("p", {}, "No runs yet. Upload a document to start.")),
+    section("Needs attention", needs.length
+      ? runsTable(needs, (r) => showRun(r.run_id))
+      : el("p", {}, "No runs waiting for review.")));
   view.replaceChildren(
+    el("p", { class: "hint" }, "Local-first processing · upload without choosing document type"),
     section("Queue", kpis(runs)),
     uploadCard(contract),
-    section("Runs", runs.length ? table([
+    home,
+    section("All runs", runs.length ? table([
       { label: "Run", render: (r) => short(r.run_id) },
       { label: "Status", render: (r) => chip(r.status, REVIEW_STATES.includes(r.status) ? "amber" : r.status === "FAILED" ? "red" : "neutral") },
       { label: "Node", key: "current_node" }, { label: "Document type", render: (r) => r.sector_id + "/" + r.document_type_id },
@@ -269,6 +339,7 @@ async function submitUpload(event) {
       method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() },
     });
     const result = await response.json();
+    if (result.intake) sessionStorage.setItem("idp-last-intake", JSON.stringify(result.intake));
     await showRun(result.run_id);
   } catch (error) { fail(error); }
 }
@@ -313,9 +384,15 @@ async function showRun(runId) {
   renderTabs("Process");
   const draw = async () => {
     const data = await json("/v1/playground/runs/" + runId);
+    let intakeMeta = null;
+    try {
+      const raw = sessionStorage.getItem("idp-last-intake");
+      if (raw) intakeMeta = JSON.parse(raw);
+    } catch (e) { /* ignore */ }
     view.replaceChildren(
       ...[
         el("button", { onclick: () => open("Process") }, "Back to process"),
+        intakeBanner(intakeMeta),
         section("Run " + data.run.run_id, el("p", {}, "Status: ", chip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
         packageResumePanel(runId, data.run.status),
       section("Immutable pins", pinsTable(data.pins)),

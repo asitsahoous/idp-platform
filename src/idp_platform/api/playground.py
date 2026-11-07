@@ -112,10 +112,28 @@ def run_detail(request: Request, run_id: UUID) -> JSONResponse:
     routing = []
     if isinstance(manifest, dict) and not manifest.get("error"):
         routing = manifest.get("routing_decisions") or []
+    events = state.repository.list_events(principal.tenant_id, run_id) or []
+    detected_segments: list[dict] = []
+    if isinstance(manifest, dict) and not manifest.get("error"):
+        detected_segments = list(manifest.get("proposed_segments") or [])
+    if not detected_segments:
+        for event in events:
+            if event.get("event_type") == "WORKER_SEGMENTATION_RECORDED":
+                detected_segments = list((event.get("payload") or {}).get("proposed_segments") or [])
+    fanout = {}
+    if isinstance(manifest, dict) and not manifest.get("error"):
+        if manifest.get("acceptance_state") == "SEGMENT_FAN_OUT":
+            fanout = {
+                "acceptance_state": manifest.get("acceptance_state"),
+                "child_run_ids": manifest.get("child_run_ids") or [],
+                "packet_id": manifest.get("packet_id"),
+            }
     return JSONResponse(_jsonable({
         "run": run,
         "pins": summarize_pins(context),
-        "events": state.repository.list_events(principal.tenant_id, run_id) or [],
+        "events": events,
+        "detected_segments": detected_segments,
+        "segment_fanout": fanout or None,
         "artifacts": artifacts,
         "manifest": manifest,
         "routing_decisions": routing,

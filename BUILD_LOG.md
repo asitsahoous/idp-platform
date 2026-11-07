@@ -453,6 +453,12 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - `scripts/verify_trade_finance_corpus.py` validates manifest samples + mixed split (CI static).
 - `scripts/compose_up_smoke.sh` brings up Compose and probes `/readyz` when Docker is present.
 
+## 2026-11-07 — Iron Mountain Studio UX + taxonomy gate
+
+- Process home: Recent runs / Needs attention columns; intake fan-out banner; detected-document segment cards on run workspace.
+- Playground API: `detected_segments` and `segment_fanout` on run detail from manifest/events.
+- CI static: `scripts/verify_taxonomy_markers.py` (69 Trade Finance taxonomy profiles, 6 modeled extraction).
+
 ## 2026-11-07 — Remaining code-review follow-ups (intake API + tests + compose smoke)
 
 - `/v1/intake` declares `execution_plan: segment_fanout`, `anticipated_acceptance_state`, and `proposed_segments` when mixed parse artifacts will fan out at the worker.
