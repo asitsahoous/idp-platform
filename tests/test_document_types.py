@@ -29,6 +29,9 @@ class RegistryIntegrityTests(unittest.TestCase):
     def test_type_ids_are_unique_and_every_marker_is_nonempty(self):
         ids = [p.type_id for p in dt.all_document_types()]
         self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len(ids), 69)
+        self.assertEqual(len(dt.modeled_document_types()), 6)
+        self.assertEqual(len(dt.recognized_only_document_types()), 63)
         for p in dt.all_document_types():
             self.assertTrue(p.markers, p.type_id)
             self.assertIn(p.status, {"modeled", "recognized"}, p.type_id)
@@ -69,6 +72,33 @@ class ClassificationCoverageTests(unittest.TestCase):
             self.assertEqual((result.disposition, result.document_type_id),
                              (StageDisposition.KNOWN, type_id), f"{type_id}: {result.scores}")
             self.assertFalse(extraction_registered(type_id), type_id)
+
+    def test_stack_gap_types_classify_known_against_full_universe(self):
+        cases = {
+            "lc_application": "documentary credit / letter of credit application\nlc application",
+            "bid_tender_guarantee": "tender bond (bid bond)\ntender no: rfq-1",
+            "delivery_note": "delivery note\nbon de livraison\nthis delivery note",
+            "terms_and_conditions": "terms and conditions\nterms & conditions",
+            "email_copy": "email copy\ne-mail copy",
+            "fax_copy": "fax copy\nfax transmission",
+        }
+        for type_id, text in cases.items():
+            result = classify(text, self.ALL)
+            self.assertEqual((result.disposition, result.document_type_id),
+                             (StageDisposition.KNOWN, type_id), f"{type_id}: {result.scores}")
+
+    def test_delivery_order_and_note_do_not_steal_each_other(self):
+        order = classify("delivery order\nplease deliver the cargo", self.ALL)
+        note = classify("delivery note\nbon de livraison", self.ALL)
+        self.assertEqual((order.disposition, order.document_type_id),
+                         (StageDisposition.KNOWN, "delivery_order"), order.scores)
+        self.assertEqual((note.disposition, note.document_type_id),
+                         (StageDisposition.KNOWN, "delivery_note"), note.scores)
+
+    def test_tender_invitation_stays_tender_document_not_bid_bond(self):
+        result = classify("invitation to bid\ninvitation to tender\ntender invitation", self.ALL)
+        self.assertEqual((result.disposition, result.document_type_id),
+                         (StageDisposition.KNOWN, "tender_document"), result.scores)
 
 
 class NewTypeLearningTests(unittest.TestCase):

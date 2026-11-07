@@ -40,7 +40,9 @@ classifiable (`CLASSIFIER_VERSION = "marker-rules/2"`).
 
 ## Current coverage
 
-63 types across both sectors: **6 modeled**, **57 recognized-only**.
+69 types across both sectors: **6 modeled**, **63 recognized-only**.
+
+A later Trade Finance stack audit left **0 unmapped labels** except email/fax transmittals, which are now handled as family `transmittal` (`email_copy`, `fax_copy`).
 
 | modeled (full extraction) | family |
 | --- | --- |
@@ -51,16 +53,17 @@ classifiable (`CLASSIFIER_VERSION = "marker-rules/2"`).
 | insurance_document | insurance |
 | certificate_of_insurance | insurance |
 
-Recognized-only types span families: credit (documentary_credit, lc_amendment,
-swift_message), transport (air/house/master waybills, delivery_order, charter_party, FCR,
-CMR, courier_receipt, master_bill_of_lading), guarantee (bank/performance/payment/advance/
-retention/shipping guarantees, letter_of_indemnity), quality (certificate_of_analysis/
-quality/quantity/weight, inspection_certificate, SGS, test_certificate), health
-(phytosanitary, fumigation, veterinary, IPPC, CITES, non_wood), customs (import/export cargo
-declarations, transit/transfer/flight manifests, dangerous_goods_declaration), origin
-(EUR.1, A.TR), shipment (shipment_advice, beneficiary/acceptance/shipping-agent certificates,
-cover_letter, draft_survey_report, time_sheet, tender_document), and commercial
-(proforma_invoice, credit_note, debit_note, bill_of_exchange).
+Recognized-only types span families: credit (documentary_credit, lc_application, lc_amendment,
+swift_message), transport (air/house/master waybills, delivery_order, delivery_note,
+charter_party, FCR, CMR, courier_receipt, master_bill_of_lading), guarantee
+(bank/performance/payment/advance/retention/shipping guarantees, bid_tender_guarantee,
+letter_of_indemnity), quality (certificate_of_analysis/quality/quantity/weight,
+inspection_certificate, SGS, test_certificate), health (phytosanitary, fumigation,
+veterinary, IPPC, CITES, non_wood), customs (import/export cargo declarations,
+transit/transfer/flight manifests, dangerous_goods_declaration), origin (EUR.1, A.TR),
+shipment (shipment_advice, beneficiary/acceptance/shipping-agent certificates, cover_letter,
+draft_survey_report, time_sheet, tender_document), commercial (proforma_invoice, credit_note,
+debit_note, bill_of_exchange, terms_and_conditions), and transmittal (email_copy, fax_copy).
 
 Run `uv run python -c "from idp_platform.domains.document_types import all_document_types as a; [print(p.type_id, p.status) for p in a()]"` for the live list.
 

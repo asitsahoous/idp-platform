@@ -79,6 +79,10 @@ _PROFILES: tuple[DocumentTypeProfile, ...] = (
     _p("documentary_credit", "Documentary Credit (LC)", "recognized",
        (r"documentary credit", r"\bapplicant\b", r"expiry date", r"credit amount", r"\bmt\s?700\b", r"irrevocable"),
        aliases=("mt700", "mt 700", "lc mt700", "letter of credit"), family="credit"),
+    _p("lc_application", "Letter of Credit Application", "recognized",
+       (r"letter of credit application", r"documentary credit.{0,40}application", r"\blc application\b"),
+       aliases=("lc application", "letter of credit application", "documentary credit application"),
+       family="credit"),
     _p("lc_amendment", "LC Amendment (MT707)", "recognized",
        (r"\bmt\s?707\b", r"amendment to documentary credit", r"\bamendment number\b"),
        aliases=("mt707", "swift mt707"), family="credit"),
@@ -110,6 +114,9 @@ _PROFILES: tuple[DocumentTypeProfile, ...] = (
        aliases=("fcr", "forwarders certificate of receipt"), family="transport"),
     _p("delivery_order", "Delivery Order", "recognized",
        (r"delivery order", r"please deliver"), aliases=("delivery order",), family="transport"),
+    _p("delivery_note", "Delivery Note", "recognized",
+       (r"delivery note", r"bon de livraison", r"this delivery note"),
+       aliases=("delivery note", "bon de livraison"), family="transport"),
     _p("courier_receipt", "Courier Receipt", "recognized",
        (r"courier receipt", r"tracking number"), aliases=("courier receipt",), family="transport"),
 
@@ -186,6 +193,9 @@ _PROFILES: tuple[DocumentTypeProfile, ...] = (
        (r"retention guarantee", r"retention money"), aliases=("retention guarantee",), family="guarantee"),
     _p("shipping_guarantee", "Shipping Guarantee", "recognized",
        (r"shipping guarantee",), aliases=("shipping guarantee",), family="guarantee"),
+    _p("bid_tender_guarantee", "Bid / Tender Guarantee", "recognized",
+       (r"tender bond", r"bid bond", r"tender no"),
+       aliases=("bid bond", "tender bond", "bid tender guarantee"), family="guarantee"),
     _p("letter_of_indemnity", "Letter of Indemnity", "recognized",
        (r"letter of indemnity", r"\bindemnify\b"), aliases=("letter of indemnity",), family="guarantee"),
 
@@ -229,7 +239,19 @@ _PROFILES: tuple[DocumentTypeProfile, ...] = (
     _p("list_of_production_date", "List of Production Date", "recognized",
        (r"list of production date", r"date of production"), aliases=("list of production date",), family="shipment"),
     _p("tender_document", "Tender Document", "recognized",
-       (r"\btender\b", r"invitation to bid"), aliases=("tender",), family="shipment"),
+       (r"invitation to bid", r"invitation to tender", r"tender invitation"),
+       aliases=("tender", "invitation to bid"), family="shipment"),
+    _p("terms_and_conditions", "Terms and Conditions", "recognized",
+       (r"terms and conditions", r"terms & conditions"),
+       aliases=("terms and conditions", "terms & conditions"), family="commercial"),
+    # Transmittal copies: title phrases only. Header lines (from:/to:/subject:/sent:,
+    # bare "fax" / "fax no") appear on letters and guarantees and would steal those types.
+    _p("email_copy", "Email Copy", "recognized",
+       (r"\bemail copy\b", r"\be-mail copy\b"),
+       aliases=("email copy", "e-mail copy"), family="transmittal"),
+    _p("fax_copy", "Fax Copy", "recognized",
+       (r"\bfax copy\b", r"\bfax transmission\b"),
+       aliases=("fax copy", "fax transmission"), family="transmittal"),
 )
 
 _BY_ID: dict[str, DocumentTypeProfile] = {p.type_id: p for p in _PROFILES}
