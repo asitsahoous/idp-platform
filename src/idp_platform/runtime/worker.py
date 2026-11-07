@@ -393,6 +393,8 @@ class LocalWorker:
         model_gateway: ModelGateway | None = (
             OllamaModelGateway(
                 model=self.settings.ollama_model,
+                structured_model=self.settings.ollama_structured_model,
+                vision_model=self.settings.ollama_vision_model,
                 base_url=self.settings.ollama_base_url,
             )
             if self.settings.model_provider == "ollama"

@@ -233,7 +233,12 @@ def _compare_fixture_local(settings, manifest_path: Path, output_path: Path | No
         suite_id=f"held-out:{binding.sector_id}:{binding.document_type_id}:{binding.version}",
         fixture_manifest=manifest, expected=expected,
         configuration={"provider": "ollama", "model": settings.ollama_model, "base_url": settings.ollama_base_url},
-        gateway=OllamaModelGateway(model=settings.ollama_model, base_url=settings.ollama_base_url),
+        gateway=OllamaModelGateway(
+            model=settings.ollama_model,
+            structured_model=settings.ollama_structured_model,
+            vision_model=settings.ollama_vision_model,
+            base_url=settings.ollama_base_url,
+        ),
     )
     rendered = json.dumps(report, indent=2, ensure_ascii=False)
     if output_path:

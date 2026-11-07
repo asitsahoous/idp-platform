@@ -13,7 +13,7 @@
   their assets, screenshots, code, or mutable production-configuration model.
 - **Release-health (2026-11-07):** `routing_profile` pin check in the
   graph `extract` node now uses JSON-canonical comparison (`[]` vs `()` after
-  JSONB round-trip). Local `scripts/run_m0_acceptance.py` → **44/44 OK**.
+  JSONB round-trip). Local `scripts/run_m0_acceptance.py` → **45/45 OK**.
   Studio expansion can proceed after merge and green GitHub CI.
 
 ## IDP completion progress — 2026-11-07 (`cursor/idp-completion-ebaf`)
@@ -23,7 +23,8 @@
 - Playground / Studio shell: **Iron Mountain IDP Studio** title, **Process** tab, advanced upload disclosure, routing decisions on run detail, package-level **resume** control, **Ledger** tab (admin).
 - **Automatic intake:** `POST /v1/intake` classifies parse artifacts (and PDF/images via Docling when available) and routes without form fields; playground default upload uses it (fixture override in advanced drawer).
 - Studio UI: Iron Mountain nav (Process · Packets · Review · Evaluate · Govern · Developer · Ledger), three-pane run workspace, intake/split timeline on run detail, Developer API patterns.
-- Still open: worker-side full packet classify/split for binary uploads, Ollama tier tags, Compose smoke, real-document corpus.
+- Ollama routing tiers map via `IDP_OLLAMA_STRUCTURED_MODEL` / `IDP_OLLAMA_VISION_MODEL`; `scripts/validate_compose_stack.py` checks Compose definitions.
+- Still open: worker-side full packet classify/split for binary uploads, live `docker compose up` smoke, real-document corpus.
 
 ## M5 / playground acceptance — 2026-11-07 (merged via PR #3)
 

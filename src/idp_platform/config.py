@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     model_provider: Literal["fixture", "ollama"] = "fixture"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = default_ollama_model()
+    ollama_structured_model: str | None = None
+    ollama_vision_model: str | None = None
     log_level: str = "INFO"
     max_upload_bytes: int = 50 * 1024 * 1024
     oidc_issuer: str = "https://local-idp.test"
