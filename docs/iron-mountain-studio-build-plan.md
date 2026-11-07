@@ -250,7 +250,7 @@ operations with idempotency keys, reason requirements, and audit events.
 ### Blocker 0 — restore durable execution (closed on `main`)
 
 Routing profile JSON-canonical pin check merged 2026-11-07 ([#3](https://github.com/asitsahoous/idp-platform/pull/3));
-strict acceptance is **46/46 OK** including automatic intake and worker classify/split coverage.
+strict acceptance is **48/48 OK** including automatic intake, registry/quick-run, and worker classify/split coverage.
 
 ### Module 1 — automatic intake/classify/split (Sol/xhigh)
 
