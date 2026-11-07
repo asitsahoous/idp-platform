@@ -1,0 +1,18 @@
+{
+  "corpus_version": "1",
+  "description": "Example manifest for a git-ignored local Trade Finance proving set. Copy to local-corpus/manifest.json and place PDFs beside it.",
+  "documents": [
+    {
+      "artifact_name": "commercial_invoice_sample.pdf",
+      "expected_document_type_id": "commercial_invoice",
+      "expected_pages": 1
+    },
+    {
+      "artifact_name": "mixed_lc_submission.pdf",
+      "expected_segments": [
+        {"document_type_id": "commercial_invoice", "pages": [1, 2]},
+        {"document_type_id": "packing_list", "pages": [3]}
+      ]
+    }
+  ]
+}

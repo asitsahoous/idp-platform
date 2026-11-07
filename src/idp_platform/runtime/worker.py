@@ -29,7 +29,11 @@ from idp_platform.providers.parser_gateway import DoclingSandboxParser, SavedPar
 from idp_platform.runtime.checkpointer import LeaseLost, open_checkpointer
 from idp_platform.runtime.graph_registry import GraphVersionSkew, require_compatible_graph
 from idp_platform.runtime.pipeline import build_package_graph, package_recursion_limit
-from idp_platform.runtime.segment_fanout import queue_segment_fanout, segments_eligible_for_fanout
+from idp_platform.runtime.segment_fanout import (
+    queue_segment_fanout,
+    register_fanout_packet,
+    segments_eligible_for_fanout,
+)
 from idp_platform.runtime.worker_intake_stages import record_worker_intake_stages
 from idp_platform.storage.artifact_store import ArtifactRef, LocalFilesystemArtifactStore
 from idp_platform.storage.database import create_pool
@@ -195,6 +199,7 @@ class LocalWorker:
                         "acceptance_state": "SEGMENT_FAN_OUT",
                         "child_run_ids": result["child_run_ids"],
                         "proposed_segments": result.get("proposed_segments", []),
+                        "packet_id": result.get("packet_id"),
                     }
                     manifest_bytes = json.dumps(manifest, indent=2, ensure_ascii=False).encode("utf-8")
                     manifest_ref = LocalFilesystemArtifactStore(self.settings.artifact_root).put(
@@ -209,6 +214,7 @@ class LocalWorker:
                             "manifest_artifact_id": manifest_ref.artifact_id,
                             "manifest_sha256": manifest_ref.sha256,
                             "child_run_ids": result["child_run_ids"],
+                            "packet_id": result.get("packet_id"),
                         },
                     ):
                         repository.mark_outbox_published(event["event_id"], claim_token)
@@ -402,6 +408,13 @@ class LocalWorker:
                     outcome=intake_outcome,
                 )
             if fanout_children:
+                packet_id = register_fanout_packet(
+                    repository.pool,
+                    tenant_id=row["tenant_id"],
+                    sector_id=row["sector_id"],
+                    parent_run_id=run_id,
+                    child_runs=fanout_children,
+                )
                 repository.append_fenced_event(
                     run_id,
                     lease["fencing_token"],
@@ -410,12 +423,14 @@ class LocalWorker:
                     {
                         "proposed_segments": [dict(item) for item in intake_outcome.proposed_segments],
                         "child_runs": fanout_children,
+                        "packet_id": packet_id,
                     },
                 )
                 return {
                     "__intake_fanout__": True,
                     "child_run_ids": [item["child_run_id"] for item in fanout_children],
                     "proposed_segments": [dict(item) for item in intake_outcome.proposed_segments],
+                    "packet_id": packet_id,
                 }
             if not intake_outcome.segmentation_confirmed or not intake_outcome.pinned_type_matches:
                 repository.append_fenced_event(

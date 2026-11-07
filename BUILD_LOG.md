@@ -441,3 +441,9 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Parent run completes with `acceptance_state: SEGMENT_FAN_OUT` and `child_run_ids`.
 - Acceptance: `test_worker_fanout_routes_mixed_parse_segments_separately`.
 
+## 2026-11-07 — LC packet assembly for segment fan-out
+
+- `register_fanout_packet` opens `trade_finance/letter_of_credit/v1` and attaches each child run.
+- Parent manifest and fan-out event carry `packet_id`; example corpus manifest added.
+- `.gitignore` includes `local-corpus/`.
+

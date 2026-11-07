@@ -202,6 +202,8 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
                     self.assertEqual(parent["run"]["status"], "COMPLETED")
                     self.assertEqual(parent["manifest"]["acceptance_state"], "SEGMENT_FAN_OUT")
                     child_ids = parent["manifest"]["child_run_ids"]
+                    packet_id = parent["manifest"]["packet_id"]
+                    self.assertIsNotNone(packet_id)
                     self.assertEqual(len(child_ids), 2)
                     stages = {row["stage"]: row for row in parent["stages"]}
                     self.assertEqual(stages["split"]["state"], "UNKNOWN")
@@ -217,6 +219,8 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
                     self.assertNotIn("FAILED", statuses)
                     routed_types = {detail["run"]["document_type_id"] for detail in child_details}
                     self.assertEqual(routed_types, {"commercial_invoice", "packing_list"})
+                    packet_ids = {detail["packets"][0]["packet_id"] for detail in child_details if detail["packets"]}
+                    self.assertEqual(packet_ids, {packet_id})
             finally:
                 get_settings.cache_clear()
 
