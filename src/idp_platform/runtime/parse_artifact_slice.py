@@ -32,6 +32,7 @@ def slice_parse_artifact(parse_artifact: dict[str, Any], pages: tuple[int, ...])
         "artifact_id": f"{base_id}-seg-{suffix}",
         "source_artifact_id": source_id,
         "source_sha256": source_sha,
+        "parent_source_sha256": source_sha,
         "segment_pages": list(pages),
         "pages": segment_pages,
         "elements": elements,

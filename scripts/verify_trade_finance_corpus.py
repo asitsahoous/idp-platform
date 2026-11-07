@@ -67,6 +67,17 @@ def main() -> int:
             print(f"missing: {path}", file=sys.stderr)
             failures += 1
             continue
+        raw = path.read_bytes()
+        expected_sha = entry.get("source_sha256")
+        if isinstance(expected_sha, str) and len(expected_sha) == 64:
+            try:
+                embedded = json.loads(raw).get("source_sha256")
+            except (TypeError, json.JSONDecodeError):
+                embedded = None
+            if embedded != expected_sha:
+                print(f"FAIL {name}: manifest source_sha256 mismatch", file=sys.stderr)
+                failures += 1
+                continue
         try:
             _verify_sample(path, expected)
         except Exception as exc:

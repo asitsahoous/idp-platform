@@ -15,13 +15,13 @@ from idp_platform.runtime.worker_intake_stages import WorkerIntakeStageOutcome
 from idp_platform.domains.registry import (
     resolve_domain_binding,
     resolve_element_snapshot_refs,
+    resolve_executable_binding,
+    resolve_packet_manifest,
     resolve_retry_policy,
     resolve_routing_profile,
     resolve_type_snapshot,
-    resolve_executable_binding,
 )
 from idp_platform.contracts.packet import PacketSubmission
-from idp_platform.domains.registry import resolve_packet_manifest
 from idp_platform.storage.execution_repository import PackageSubmission
 from idp_platform.contracts.base import ArtifactRef
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
@@ -121,7 +121,14 @@ def queue_segment_fanout(
         binding = resolve_executable_binding(document_type_id)
         pages = tuple(int(page) for page in segment["pages"])
         sliced = slice_parse_artifact(parse_artifact, pages)
-        content = json.dumps(sliced, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        canonical_base = {key: value for key, value in sliced.items() if key != "source_sha256"}
+        segment_body_digest = hashlib.sha256(
+            json.dumps(canonical_base, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
+        segment_document = {**sliced, "source_sha256": segment_body_digest}
+        content = json.dumps(segment_document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+            "utf-8"
+        )
         stored = artifacts.put(
             f"runs/{parent_run_id}/segments/{index}-{document_type_id}.parse.json",
             content,
