@@ -57,16 +57,32 @@ uv run python -m unittest -q \
 The focused count is 23. The intentional worker pin-tamper scenario logs a
 controlled error but passes its assertion.
 
-## M5 continuation plan
+## Current release-health blocker
 
-Read `docs/m5-playground-promotion-plan.md` fully before making any change. It
-defines the local operator/developer playground, page-evidence HITL workflow,
-append-only harness memory, promotion control plane, operations, and acceptance
-criteria.
+Do not treat the current source as release-ready. On 2026-11-07, the strict
+PostgreSQL acceptance suite ran 44 tests and reported 12 failures and one
+error. A registered package fails at extraction with:
 
-Build in this order: playground → HITL annotation → pattern memory → promotion
-gates → shadow/canary/rollback → operations/Compose. Treat the plan's safety
-rules as non-negotiable.
+```text
+ValueError: Graph routing profile does not match the pinned execution context
+```
+
+The local playground reproduces the failure and shows `routing_profile` as
+`unpinnable`. Fix and regression-test this pin/rehydration path before adding
+any new Studio workflow.
+
+## Iron Mountain Studio continuation plan
+
+Read `docs/iron-mountain-studio-build-plan.md` and
+`docs/m5-playground-promotion-plan.md` fully before making any change. The
+Studio plan is the source of truth for automatic intake, classify/split,
+operator/developer UX, reference-study boundaries, visual language, runtime
+contracts, module order, and acceptance gates.
+
+Build in this order: routing-profile repair → automatic intake/classify/split
+→ Iron Mountain Studio shell and run workspace → review/developer surfaces
+→ evaluation/governance integration → real-document/operations proving. Treat
+the plan's safety rules as non-negotiable.
 
 Use a new `codex/` branch and worktree. Commit locally, review, then push only
 with user approval. Do not merge or delete branches automatically.
@@ -97,14 +113,14 @@ and visual composition.
 ## Claude Code continuation prompt
 
 ```text
-Read CURSOR_HANDOFF.md and docs/m5-playground-promotion-plan.md completely.
+Read CURSOR_HANDOFF.md and docs/iron-mountain-studio-build-plan.md completely.
 Use origin/main as the base (not historical codex/* branches). Preserve all listed governance
-invariants. Start M5 in a new codex/ worktree and implement one module at a
-time. Do not make runtime rules, skills, cells, prompts, routes, or models
-mutable through HITL, labels, datasets, candidates, or pattern memory. Run the
-strict PostgreSQL suite and relevant focused tests before each local commit.
-Before implementing UI, inspect the Google Drive visual-reference links in
-CURSOR_HANDOFF.md. Treat them as UX references only; the repository's
-governance contracts and docs/m5-playground-promotion-plan.md remain the
-source of truth for behavior and safety.
+invariants. Start a new codex/ worktree and implement one module at a time.
+Fix the routing_profile worker regression before new UI work. Normal upload is
+automatic intake—not a sector/type selector. Do not make runtime rules, skills,
+cells, prompts, routes, or models mutable through HITL, labels, datasets,
+candidates, pattern memory, or Studio settings. Run strict PostgreSQL and
+relevant focused tests before each local commit. Inspect the Drive and
+Reducto/Unsiloed reference links only for UX inspiration; repository governance
+contracts remain the source of truth for behavior and safety.
 ```

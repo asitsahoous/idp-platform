@@ -1,5 +1,21 @@
 # Project status
 
+## Iron Mountain Studio checkpoint — 2026-11-07
+
+- The next product increment is specified in
+  `docs/iron-mountain-studio-build-plan.md`. It replaces normal-flow manual
+  sector/document-type selection with automatic safe intake: parse,
+  classify, split, per-segment pinned route, extract, and review when
+  uncertain.
+- Authenticated UX reference review covered Reducto Studio and Unsiloed
+  Playground. The plan adopts upload-first flow, composable stages,
+  source/result/API views, and task-oriented configuration—but does not copy
+  their assets, screenshots, code, or mutable production-configuration model.
+- The immediate blocker is the routing-profile pin/rehydration regression:
+  strict acceptance on 2026-11-07 runs 44 tests with 12 failures and one error;
+  worker packages fail at extraction and the current playground surfaces the
+  profile as unpinnable. This must be fixed before the Studio expansion.
+
 ## M5 checkpoint — 2026-11-06 (branch `codex/m5-playground`, local commits only, not pushed)
 
 - M5.1–M5.6 are implemented and verified locally: playground (upload, pins, artifacts, evidence), HITL review with bounded image annotations, append-only pattern memory with inert proposals, governed release snapshots (held-out gate, server-side evaluation judgement, separate approver, learning freeze, lifecycle graph), shadow/canary decisions with tripwire demotion, and operations (JSON logs, `/metrics`, hash-chained audit export, retention policy records, recovery report, Compose stack).
