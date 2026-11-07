@@ -259,6 +259,33 @@ def resolve_element_skill_snapshot(
     return ElementSkillSnapshotRef(element_kind, version, _directory_digest(snapshot))
 
 
+def resolve_element_allowed_profiles(
+    element_kind: str,
+    version: str = "v1",
+    elements_root: Path | None = None,
+) -> tuple[str, ...]:
+    """Return the immutable allow-list of model profiles for an element skill."""
+    resolve_element_skill_snapshot(element_kind, version, elements_root)
+    directory_name = _element_directory(element_kind)
+    root = elements_root or Path(__file__).parents[1] / "elements"
+    manifest_path = (root / directory_name / version / "element_manifest.json").resolve()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    return tuple(manifest["allowed_model_profiles"])
+
+
+def resolve_field_allowed_profiles(binding: DomainBinding) -> dict[str, tuple[str, ...]]:
+    """Map every declared field in a binding to its element skill's allowed model profiles."""
+    contract = resolve_element_contract(binding)
+    cache: dict[str, tuple[str, ...]] = {}
+    result: dict[str, tuple[str, ...]] = {}
+    for field in contract["fields"]:
+        kind = field["kind"]
+        if kind not in cache:
+            cache[kind] = resolve_element_allowed_profiles(kind)
+        result[field["field_id"]] = cache[kind]
+    return result
+
+
 def load_element_cell(binding: DomainBinding, element_kind: str) -> ElementCell:
     """Load one immutable type-by-element bridge record, failing closed."""
     directory_name = _element_directory(element_kind)

@@ -45,6 +45,15 @@ class RetryPolicy(TypedDict):
     field_max_attempts: dict[str, int]
 
 
+class DocumentAllocation(TypedDict):
+    """Document-level complexity routing allocation initialized by the type harness."""
+
+    document_id: str
+    starting_tier: int
+    max_document_budget_units: int
+    remaining_cost_units: int
+
+
 class DomainHarness(Protocol):
     """Deterministic domain behavior supplied to the sector-neutral graph."""
 

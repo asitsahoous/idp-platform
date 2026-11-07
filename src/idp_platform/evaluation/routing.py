@@ -17,9 +17,24 @@ _TIER_PROFILES: tuple[tuple[int, tuple[str, ...]], ...] = (
 _TIER_COST_UNITS = {0: 0, 1: 1, 2: 4, 3: 20}
 _PROFILE_TIER = {profile: tier for tier, profiles in _TIER_PROFILES for profile in profiles}
 
+CONSEQUENCE_THRESHOLDS: dict[str, float] = {
+    "high": 0.98,
+    "medium": 0.95,
+    "low": 0.90,
+}
 
-def route_with_calibration(*, provider: str, model: str, calibration_digest: str | None, confidence: float | None,
-                           calibration_report: dict[str, Any] | None = None, now: datetime | None = None) -> str:
+
+def route_with_calibration(
+    *,
+    provider: str,
+    model: str,
+    calibration_digest: str | None,
+    confidence: float | None,
+    calibration_report: dict[str, Any] | None = None,
+    model_profile: str | None = None,
+    min_confidence: float | None = None,
+    now: datetime | None = None,
+) -> str:
     """A bare digest is not calibration: a verified, valid, fresh, model-matched report is required."""
     if provider == "fixture":
         return "fixture"
@@ -27,9 +42,13 @@ def route_with_calibration(*, provider: str, model: str, calibration_digest: str
         return "REVIEW_REQUIRED"
     if confidence is None or isinstance(confidence, bool) or not 0 <= confidence <= 1:
         return "REVIEW_REQUIRED"
+    if min_confidence is not None and confidence < min_confidence:
+        return "REVIEW_REQUIRED"
     if calibration_report is None or calibration_report.get("report_sha256") != calibration_digest:
         return "REVIEW_REQUIRED"
-    if verify_calibration(calibration_report, model_reference=model, now=now) is not None:
+    if verify_calibration(
+        calibration_report, model_reference=model, model_profile=model_profile, now=now
+    ) is not None:
         return "REVIEW_REQUIRED"
     return "CALIBRATED_OLLAMA"
 
@@ -114,6 +133,53 @@ def _is_deterministic_unit(unit: RoutingUnit) -> bool:
     return unit.element_kind == "Derived" or allowed == ("deterministic-only",)
 
 
+def consequence_threshold(type_prior: RoutingProfile, field_id: str | None = None) -> float:
+    """Return the required confidence threshold for a field based on its consequence class."""
+    if field_id is not None:
+        classes = dict(type_prior.field_consequence_class)
+        consequence = classes.get(field_id, "medium")
+        return CONSEQUENCE_THRESHOLDS.get(consequence, CONSEQUENCE_THRESHOLDS["medium"])
+    return CONSEQUENCE_THRESHOLDS["medium"]
+
+
+def signals_from_parse_artifact(parse_artifact: dict[str, Any]) -> ComplexitySignals:
+    """Extract optional parse/scan complexity signals without inventing values on fixtures."""
+    raw = parse_artifact.get("scan_signals")
+    if not isinstance(raw, dict):
+        return ComplexitySignals()
+    scan_quality = raw.get("scan_quality_score")
+    has_text = raw.get("has_native_text_layer")
+    margin = raw.get("classifier_margin")
+    return ComplexitySignals(
+        scan_quality_score=(
+            float(scan_quality)
+            if isinstance(scan_quality, (int, float)) and not isinstance(scan_quality, bool)
+            else None
+        ),
+        has_native_text_layer=has_text if isinstance(has_text, bool) else None,
+        classifier_margin=(
+            float(margin)
+            if isinstance(margin, (int, float)) and not isinstance(margin, bool)
+            else None
+        ),
+    )
+
+
+def _escalation_reason(
+    unit: RoutingUnit,
+    signals: ComplexitySignals,
+    type_prior: RoutingProfile,
+) -> str | None:
+    if signals.evidence_errors:
+        return "escalated_verify_failure"
+    threshold = consequence_threshold(type_prior, unit.field_id)
+    if signals.confidence is not None and signals.confidence < threshold:
+        return "escalated_low_confidence"
+    if unit.attempt_number > 1:
+        return "escalated_retry_attempt"
+    return None
+
+
 def route(
     unit: RoutingUnit,
     signals: ComplexitySignals,
@@ -122,15 +188,36 @@ def route(
 ) -> RouteSelection:
     """Pick the cheapest allowed profile. Never grants acceptance authority.
 
-    Empty signals or a zero remaining budget default to Tier 0. A type prior cannot
-    lift a unit above its ``allowed_model_profiles``. Derived / deterministic-only
-    units stay on ``deterministic-only``. This function does not consult calibration.
+    Empty signals or a zero remaining budget default to Tier 0 on initial selection.
+    On verification failure, sub-threshold confidence, or retry attempts, non-deterministic
+    units escalate one tier within ``allowed_model_profiles`` while ``remaining_budget``
+    allows; otherwise they route to ``REVIEW_REQUIRED``. Derived / deterministic-only
+    units never escalate to a model. This function does not consult calibration.
     """
     allowed = tuple(profile for profile in unit.allowed_model_profiles if isinstance(profile, str) and profile)
     if not allowed:
         return RouteSelection("REVIEW_REQUIRED", 4, 0, "empty_allow_list")
     if _is_deterministic_unit(unit) and "deterministic-only" in allowed:
         return RouteSelection("deterministic-only", 0, 0, "deterministic_only")
+
+    escalation_reason = _escalation_reason(unit, signals, type_prior)
+    if escalation_reason is not None:
+        if remaining_budget.remaining_attempts <= 0:
+            return RouteSelection("REVIEW_REQUIRED", 4, 0, "attempt_ceiling_reached")
+        if remaining_budget.remaining_cost_units <= 0:
+            return RouteSelection("REVIEW_REQUIRED", 4, 0, "budget_ceiling_reached")
+        step = max(1, unit.attempt_number - 1)
+        target_tier = type_prior.baseline_tier + step
+        candidates = [profile for profile in allowed if _profile_tier(profile) >= target_tier]
+        if not candidates:
+            return RouteSelection("REVIEW_REQUIRED", 4, 0, "allow_list_exhausted")
+        tier = min(_profile_tier(profile) for profile in candidates)
+        profile = next(profile for profile in candidates if _profile_tier(profile) == tier)
+        cost = _TIER_COST_UNITS[tier]
+        if cost > remaining_budget.remaining_cost_units:
+            return RouteSelection("REVIEW_REQUIRED", 4, 0, "budget_ceiling_reached")
+        return RouteSelection(profile, tier, cost, escalation_reason)
+
     if remaining_budget.remaining_cost_units <= 0:
         target_tier, reason_code = 0, "budget_ceiling_reached"
     elif _signals_empty(signals):
@@ -142,4 +229,10 @@ def route(
         target_tier = min(target_tier, max_allowed)
     profile = _select_allowed_profile(allowed, target_tier)
     tier = _profile_tier(profile)
-    return RouteSelection(profile, tier, _TIER_COST_UNITS[tier], reason_code)
+    cost = _TIER_COST_UNITS[tier]
+    if cost > remaining_budget.remaining_cost_units:
+        tier0 = [candidate for candidate in allowed if _profile_tier(candidate) == 0]
+        if tier0:
+            return RouteSelection(tier0[0], 0, 0, "budget_ceiling_reached")
+        return RouteSelection("REVIEW_REQUIRED", 4, 0, "budget_ceiling_reached")
+    return RouteSelection(profile, tier, cost, reason_code)

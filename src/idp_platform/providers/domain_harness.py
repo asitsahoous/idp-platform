@@ -1,13 +1,500 @@
-"""Static providers for registered deterministic local domain fixtures."""
+"""Static providers and complexity-routing allocator for registered domain harnesses."""
 
-from idp_platform.contracts.domain import DomainHarness
-from idp_platform.domains.registry import DomainBinding, load_element_cell
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from idp_platform.contracts.domain import DomainHarness, ElementContract, RetryPolicy
+from idp_platform.domains.registry import (
+    DomainBinding,
+    load_element_cell,
+    resolve_field_allowed_profiles,
+    resolve_retry_policy,
+    resolve_routing_profile,
+)
+from idp_platform.evaluation.routing import (
+    BudgetState,
+    ComplexitySignals,
+    RouteSelection,
+    RoutingProfile,
+    RoutingUnit,
+    consequence_threshold,
+    route,
+    route_with_calibration,
+    signals_from_parse_artifact,
+)
 from idp_platform.fixtures.declarative import DeclarativeFixtureHarness
 from idp_platform.fixtures.trade_finance.bill_of_lading import BillOfLadingFixtureHarness
 from idp_platform.fixtures.trade_finance.packing_list import PackingListFixtureHarness
+from idp_platform.providers.model_gateway import ModelGateway, ModelRequest
 
 
-def create_domain_harness(binding: DomainBinding) -> DomainHarness:
+@dataclass(frozen=True, slots=True)
+class DocumentRoutingAllocation:
+    """Document-level starting tier and cost budget computed by the type allocator."""
+
+    document_id: str
+    starting_tier: int
+    max_document_budget_units: int
+    remaining_cost_units: int
+    routing_profile: RoutingProfile
+    signals: ComplexitySignals
+
+
+def _extract_confidence(payload: Mapping[str, Any]) -> float | None:
+    for key in ("confidence", "calibrated_confidence", "structure_confidence"):
+        value = payload.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+    per_line = payload.get("per_line_confidence")
+    if isinstance(per_line, list) and per_line and all(
+        isinstance(item, (int, float)) and not isinstance(item, bool) for item in per_line
+    ):
+        return float(min(per_line))
+    return None
+
+
+class RoutedDomainHarness:
+    """Document-type allocator and per-element complexity router behind the trust gate."""
+
+    def __init__(
+        self,
+        binding: DomainBinding,
+        delegate: DomainHarness,
+        *,
+        routing_profile: RoutingProfile,
+        retry_policy: RetryPolicy,
+        element_contract: ElementContract,
+        field_allowed_profiles: dict[str, tuple[str, ...]],
+        model_gateway: ModelGateway | None = None,
+        calibration_reports: Mapping[str, dict[str, Any]] | None = None,
+    ) -> None:
+        self.binding = binding
+        self.delegate = delegate
+        self.routing_profile = routing_profile
+        self.retry_policy = retry_policy
+        self.element_contract = element_contract
+        self.field_allowed_profiles = field_allowed_profiles
+        self.model_gateway = model_gateway
+        self.calibration_reports = dict(calibration_reports or {})
+        self._allocation: DocumentRoutingAllocation | None = None
+        self._remaining_cost_units: int = routing_profile.max_document_budget_units
+        self._routing_decisions: list[dict[str, Any]] = []
+        self._model_attempts: list[dict[str, Any]] = []
+        self._field_confidences: dict[str, float] = {}
+        self._field_errors: dict[str, list[str]] = {}
+        self._attempt_counts: dict[str, int] = {}
+        self._exhausted_fields: set[str] = set()
+
+    def allocate(self, parse_artifact: dict[str, Any]) -> DocumentRoutingAllocation:
+        """Compute starting tier and per-document budget from the type prior and scan signals."""
+        doc_id = str(parse_artifact.get("artifact_id") or "document")
+        signals = signals_from_parse_artifact(parse_artifact)
+        budget = self.routing_profile.max_document_budget_units
+        if budget <= 0:
+            starting_tier = 0
+        else:
+            if (
+                signals.scan_quality_score is None
+                and signals.has_native_text_layer is None
+                and signals.classifier_margin is None
+                and self.routing_profile.baseline_tier > 0
+            ):
+                signals = ComplexitySignals(has_native_text_layer=bool(parse_artifact.get("elements")))
+            starting_tier = self.routing_profile.baseline_tier
+            if (
+                (signals.scan_quality_score is not None and signals.scan_quality_score < 0.70)
+                or signals.has_native_text_layer is False
+            ):
+                starting_tier = max(starting_tier, 1)
+        effective_profile = RoutingProfile(
+            profile_version=self.routing_profile.profile_version,
+            baseline_tier=starting_tier,
+            max_document_budget_units=budget,
+            field_consequence_class=self.routing_profile.field_consequence_class,
+        )
+        return DocumentRoutingAllocation(
+            document_id=doc_id,
+            starting_tier=starting_tier,
+            max_document_budget_units=budget,
+            remaining_cost_units=budget,
+            routing_profile=effective_profile,
+            signals=signals,
+        )
+
+    def allocation(self) -> DocumentRoutingAllocation | None:
+        return self._allocation
+
+    def remaining_cost_units(self) -> int:
+        return self._remaining_cost_units
+
+    def routing_decisions(self) -> list[dict[str, Any]]:
+        return [dict(item) for item in self._routing_decisions]
+
+    def is_field_exhausted(self, field_id: str) -> bool:
+        return field_id in self._exhausted_fields
+
+    def record_evidence_errors(self, errors: list[str]) -> None:
+        for error in errors:
+            if ":" not in error:
+                continue
+            field_id = error.split(":", 1)[0].strip()
+            bucket = self._field_errors.setdefault(field_id, [])
+            if error not in bucket:
+                bucket.append(error)
+
+    def _evaluate_selection(
+        self,
+        *,
+        allocation: DocumentRoutingAllocation,
+        field_id: str,
+        element_kind: str,
+        attempt_number: int,
+        allowed: tuple[str, ...],
+        selection: RouteSelection,
+        budget_before: int,
+        extraction: dict[str, Any],
+        evidence_errors: tuple[str, ...] = (),
+    ) -> dict[str, Any]:
+        self._remaining_cost_units = max(0, budget_before - selection.estimated_cost_units)
+        calibration_digest: str | None = None
+        provider_ref = "none"
+        usage: dict[str, str] = {}
+        confidence: float | None = None
+        min_conf = consequence_threshold(allocation.routing_profile, field_id)
+
+        if selection.model_profile == "REVIEW_REQUIRED":
+            self._exhausted_fields.add(field_id)
+            calibration_route = "REVIEW_REQUIRED"
+        elif selection.tier == 0:
+            provider_ref = f"fixture:{selection.model_profile}"
+            calibration_route = route_with_calibration(
+                provider="fixture",
+                model=selection.model_profile,
+                calibration_digest=None,
+                confidence=None,
+            )
+        elif self.model_gateway is not None:
+            request = ModelRequest(
+                request_id=f"{allocation.document_id}:{field_id}:{attempt_number}",
+                idempotency_key=f"{allocation.document_id}:{field_id}:{attempt_number}:{selection.model_profile}",
+                model_profile=selection.model_profile,
+                prompt_version=self.binding.prompt_builder_version,
+                input={
+                    "document_id": allocation.document_id,
+                    "field_id": field_id,
+                    "element_kind": element_kind,
+                    "attempt": attempt_number,
+                    "evidence_errors": list(evidence_errors),
+                },
+                output_schema={"type": "object"},
+            )
+            response = self.model_gateway.invoke(request)
+            provider_ref = response.provider_reference
+            usage = dict(response.usage)
+            confidence = _extract_confidence(response.output)
+            if confidence is not None:
+                self._field_confidences[field_id] = confidence
+            elif field_id in self._field_confidences:
+                del self._field_confidences[field_id]
+            if "normalized_value" in response.output:
+                prior = extraction.get(field_id, {})
+                extraction[field_id] = {
+                    "normalized_value": response.output["normalized_value"],
+                    "null_reason": response.output.get(
+                        "null_reason",
+                        None if response.output["normalized_value"] is not None else prior.get("null_reason"),
+                    ),
+                    "evidence": response.output.get("evidence", prior.get("evidence", [])),
+                }
+            report = (
+                self.calibration_reports.get(selection.model_profile)
+                or self.calibration_reports.get(response.provider_reference)
+            )
+            calibration_digest = report.get("report_sha256") if isinstance(report, dict) else None
+            calibration_route = route_with_calibration(
+                provider="ollama",
+                model=response.provider_reference,
+                calibration_digest=calibration_digest,
+                confidence=confidence,
+                calibration_report=report,
+                model_profile=selection.model_profile,
+                min_confidence=min_conf,
+            )
+            if confidence is not None and confidence >= min_conf:
+                self._field_errors.pop(field_id, None)
+        else:
+            self._exhausted_fields.add(field_id)
+            provider_ref = "ollama:unconfigured"
+            calibration_route = route_with_calibration(
+                provider="ollama",
+                model="",
+                calibration_digest=None,
+                confidence=None,
+                model_profile=selection.model_profile,
+                min_confidence=min_conf,
+            )
+
+        decision = {
+            "stage": "ELEMENT",
+            "document_id": allocation.document_id,
+            "field_id": field_id,
+            "element_kind": element_kind,
+            "attempt": attempt_number,
+            "allowed_model_profiles": list(allowed),
+            "model_profile": selection.model_profile,
+            "tier": selection.tier,
+            "estimated_cost_units": selection.estimated_cost_units,
+            "remaining_cost_units_before": budget_before,
+            "remaining_cost_units_after": self._remaining_cost_units,
+            "reason_code": selection.reason_code,
+            "calibration_route": calibration_route,
+            "calibration_digest": calibration_digest,
+            "provider_reference": provider_ref,
+            "confidence": confidence,
+            "usage": usage,
+        }
+        self._routing_decisions.append(decision)
+        return decision
+
+    def extract(self, parse_artifact: dict[str, Any]) -> dict[str, Any]:
+        allocation = self.allocate(parse_artifact)
+        self._allocation = allocation
+        self._remaining_cost_units = allocation.remaining_cost_units
+        self._routing_decisions = []
+        self._model_attempts = []
+        self._field_confidences = {}
+        self._field_errors = {}
+        self._attempt_counts = {}
+        self._exhausted_fields = set()
+
+        extraction = dict(self.delegate.extract(parse_artifact))
+        for field in self.element_contract["fields"]:
+            field_id = field["field_id"]
+            kind = field["kind"]
+            allowed = self.field_allowed_profiles[field_id]
+            max_attempts = self.retry_policy["field_max_attempts"].get(
+                field_id, self.retry_policy["default_max_attempts"]
+            )
+            self._attempt_counts[field_id] = 1
+            unit = RoutingUnit(
+                stage="ELEMENT",
+                document_id=allocation.document_id,
+                allowed_model_profiles=allowed,
+                field_id=field_id,
+                element_kind=kind,
+                attempt_number=1,
+            )
+            budget_before = self._remaining_cost_units
+            selection = route(
+                unit,
+                allocation.signals,
+                allocation.routing_profile,
+                BudgetState(remaining_cost_units=budget_before, remaining_attempts=max_attempts),
+            )
+            decision = self._evaluate_selection(
+                allocation=allocation,
+                field_id=field_id,
+                element_kind=kind,
+                attempt_number=1,
+                allowed=allowed,
+                selection=selection,
+                budget_before=budget_before,
+                extraction=extraction,
+            )
+            if decision["tier"] > 0 or decision["model_profile"] == "REVIEW_REQUIRED":
+                self._model_attempts.append(
+                    {
+                        "field_id": field_id,
+                        "attempt": 1,
+                        "source": "routed_model_extract"
+                        if decision["model_profile"] != "REVIEW_REQUIRED"
+                        else "routing_review_gate",
+                        "value": extraction.get(field_id, {}).get("normalized_value"),
+                        "evidence": extraction.get(field_id, {}).get("evidence", []),
+                        "outcome": "accepted"
+                        if decision["calibration_route"] in {"fixture", "CALIBRATED_OLLAMA"}
+                        else "review_required",
+                        "reason": decision["reason_code"],
+                        "model_profile": decision["model_profile"],
+                        "tier": decision["tier"],
+                        "estimated_cost_units": decision["estimated_cost_units"],
+                        "reason_code": decision["reason_code"],
+                        "calibration_route": decision["calibration_route"],
+                        "provider_reference": decision["provider_reference"],
+                        "usage": decision["usage"],
+                    }
+                )
+        return extraction
+
+    def initial_attempts(self, parse_artifact: dict[str, Any]) -> list[dict[str, Any]]:
+        base_attempts = [dict(item) for item in self.delegate.initial_attempts(parse_artifact)]
+        decisions_by_field = {
+            item["field_id"]: item for item in self._routing_decisions if item["attempt"] == 1
+        }
+        enriched: list[dict[str, Any]] = []
+        seen_fields: set[str] = set()
+        for item in base_attempts:
+            field_id = item.get("field_id")
+            decision = decisions_by_field.get(field_id)
+            if decision is not None:
+                item = {
+                    **item,
+                    "model_profile": decision["model_profile"],
+                    "tier": decision["tier"],
+                    "estimated_cost_units": decision["estimated_cost_units"],
+                    "reason_code": decision["reason_code"],
+                    "calibration_route": decision["calibration_route"],
+                }
+            if isinstance(field_id, str):
+                seen_fields.add(field_id)
+            enriched.append(item)
+        for item in self._model_attempts:
+            if item["field_id"] not in seen_fields:
+                enriched.append(dict(item))
+        return enriched
+
+    def verify(self, parse_artifact: dict[str, Any], extraction: dict[str, Any]) -> dict[str, Any]:
+        base = self.delegate.verify(parse_artifact, extraction)
+        errors = list(base["errors"])
+        retry_fields = [
+            field_id for field_id in base["retry_fields"] if field_id not in self._exhausted_fields
+        ]
+        self.record_evidence_errors(errors)
+        allocation = self._allocation or self.allocate(parse_artifact)
+        declarations = {field["field_id"]: field for field in self.element_contract["fields"]}
+        for field_id, declaration in declarations.items():
+            conf = self._field_confidences.get(field_id)
+            threshold = consequence_threshold(allocation.routing_profile, field_id)
+            if conf is not None and conf < threshold:
+                msg = f"{field_id}: confidence {conf:.2f} is below consequence threshold {threshold:.2f}"
+                if msg not in errors:
+                    errors.append(msg)
+                if (
+                    declaration["retry_eligible"]
+                    and field_id not in retry_fields
+                    and field_id not in self._exhausted_fields
+                ):
+                    retry_fields.append(field_id)
+        return {"errors": errors, "retry_fields": retry_fields}
+
+    def retry(self, parse_artifact: dict[str, Any], extraction: dict[str, Any], field_id: str) -> dict[str, Any]:
+        allocation = self._allocation or self.allocate(parse_artifact)
+        declarations = {field["field_id"]: field for field in self.element_contract["fields"]}
+        declaration = declarations[field_id]
+        allowed = self.field_allowed_profiles[field_id]
+        attempt_number = self._attempt_counts.get(field_id, 1) + 1
+        self._attempt_counts[field_id] = attempt_number
+        max_attempts = self.retry_policy["field_max_attempts"].get(
+            field_id, self.retry_policy["default_max_attempts"]
+        )
+        remaining_attempts = max(0, max_attempts - (attempt_number - 1))
+        field_errors = tuple(self._field_errors.get(field_id, ()))
+        field_conf = self._field_confidences.get(field_id)
+        retry_signals = ComplexitySignals(
+            scan_quality_score=allocation.signals.scan_quality_score,
+            has_native_text_layer=allocation.signals.has_native_text_layer,
+            classifier_margin=allocation.signals.classifier_margin,
+            confidence=field_conf,
+            evidence_errors=field_errors,
+        )
+        unit = RoutingUnit(
+            stage="ELEMENT",
+            document_id=allocation.document_id,
+            allowed_model_profiles=allowed,
+            field_id=field_id,
+            element_kind=declaration["kind"],
+            attempt_number=attempt_number,
+        )
+        budget_before = self._remaining_cost_units
+        selection = route(
+            unit,
+            retry_signals,
+            allocation.routing_profile,
+            BudgetState(
+                remaining_cost_units=budget_before,
+                remaining_attempts=remaining_attempts,
+            ),
+        )
+        updated = dict(self.delegate.retry(parse_artifact, extraction, field_id))
+        self._evaluate_selection(
+            allocation=allocation,
+            field_id=field_id,
+            element_kind=declaration["kind"],
+            attempt_number=attempt_number,
+            allowed=allowed,
+            selection=selection,
+            budget_before=budget_before,
+            extraction=updated,
+            evidence_errors=field_errors,
+        )
+        return updated
+
+    def retry_attempt(self, extraction: dict[str, Any], field_id: str) -> dict[str, Any]:
+        decisions = [item for item in self._routing_decisions if item["field_id"] == field_id]
+        latest = decisions[-1] if decisions else None
+        if latest is not None and (latest["tier"] > 0 or latest["model_profile"] == "REVIEW_REQUIRED"):
+            return {
+                "field_id": field_id,
+                "attempt": latest["attempt"],
+                "source": "routed_model_retry"
+                if latest["model_profile"] != "REVIEW_REQUIRED"
+                else "routing_review_gate",
+                "value": extraction.get(field_id, {}).get("normalized_value"),
+                "evidence": extraction.get(field_id, {}).get("evidence", []),
+                "outcome": "accepted"
+                if latest["calibration_route"] in {"fixture", "CALIBRATED_OLLAMA"}
+                else "review_required",
+                "reason": latest["reason_code"],
+                "model_profile": latest["model_profile"],
+                "tier": latest["tier"],
+                "estimated_cost_units": latest["estimated_cost_units"],
+                "reason_code": latest["reason_code"],
+                "calibration_route": latest["calibration_route"],
+                "provider_reference": latest["provider_reference"],
+                "usage": latest["usage"],
+            }
+        base = dict(self.delegate.retry_attempt(extraction, field_id))
+        if latest is not None:
+            base.update(
+                {
+                    "model_profile": latest["model_profile"],
+                    "tier": latest["tier"],
+                    "estimated_cost_units": latest["estimated_cost_units"],
+                    "reason_code": latest["reason_code"],
+                    "calibration_route": latest["calibration_route"],
+                }
+            )
+        return base
+
+    def apply_rules(self, extraction: dict[str, Any], attempts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        rules = [dict(rule) for rule in self.delegate.apply_rules(extraction, attempts)]
+        existing_exceptions = {
+            rule["field_id"] for rule in rules if rule.get("result") == "exception"
+        }
+        latest_by_field: dict[str, dict[str, Any]] = {}
+        for decision in self._routing_decisions:
+            latest_by_field[decision["field_id"]] = decision
+        for field_id, decision in sorted(latest_by_field.items()):
+            if (
+                decision["calibration_route"] == "REVIEW_REQUIRED"
+                or decision["model_profile"] == "REVIEW_REQUIRED"
+            ) and field_id not in existing_exceptions:
+                rules.append(
+                    {
+                        "rule_id": "calibration_trust_gate",
+                        "field_id": field_id,
+                        "result": "exception",
+                        "reason": decision["reason_code"],
+                        "evidence": extraction.get(field_id, {}).get("evidence", []),
+                    }
+                )
+        return rules
+
+
+def _create_base_harness(binding: DomainBinding) -> DomainHarness:
     if binding.harness_id == "trade_finance.bill_of_lading.v1":
         return BillOfLadingFixtureHarness(
             load_element_cell(binding, "Table").executor_config,
@@ -28,3 +515,27 @@ def create_domain_harness(binding: DomainBinding) -> DomainHarness:
         }
         return DeclarativeFixtureHarness(contract, configs)
     raise LookupError(f"Unknown registered domain harness: {binding.harness_id}")
+
+
+def create_domain_harness(
+    binding: DomainBinding,
+    *,
+    routing_profile: RoutingProfile | None = None,
+    retry_policy: RetryPolicy | None = None,
+    element_contract: ElementContract | None = None,
+    model_gateway: ModelGateway | None = None,
+    calibration_reports: Mapping[str, dict[str, Any]] | None = None,
+) -> RoutedDomainHarness:
+    delegate = _create_base_harness(binding)
+    resolved_contract = element_contract or binding.element_contract
+    field_allowed = resolve_field_allowed_profiles(binding)
+    return RoutedDomainHarness(
+        binding,
+        delegate,
+        routing_profile=routing_profile or resolve_routing_profile(binding),
+        retry_policy=retry_policy or resolve_retry_policy(binding),
+        element_contract=resolved_contract,
+        field_allowed_profiles=field_allowed,
+        model_gateway=model_gateway,
+        calibration_reports=calibration_reports,
+    )

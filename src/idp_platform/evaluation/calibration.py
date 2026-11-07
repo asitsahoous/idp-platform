@@ -22,7 +22,11 @@ def _digest(body: dict[str, Any]) -> str:
 
 
 def build_calibration_report(
-    samples: Iterable[tuple[float, bool]], *, model_reference: str, calibrated_at: datetime | None = None
+    samples: Iterable[tuple[float, bool]],
+    *,
+    model_reference: str,
+    model_profile: str | None = None,
+    calibrated_at: datetime | None = None,
 ) -> dict[str, Any]:
     pairs = []
     for confidence, correct in samples:
@@ -32,6 +36,8 @@ def build_calibration_report(
         pairs.append((float(confidence), correct))
     if not model_reference:
         raise ValueError("model_reference is required")
+    if model_profile is not None and (not isinstance(model_profile, str) or not model_profile):
+        raise ValueError("model_profile must be a non-empty string when provided")
     bins: list[dict[str, Any]] = []
     ece = 0.0
     for index in range(BINS):
@@ -51,10 +57,18 @@ def build_calibration_report(
     body = {"schema": "idp.calibration/1", "model_reference": model_reference, "n": len(pairs), "ece": ece,
             "bins": bins, "status": status, "calibrated_at": when,
             "limits": {"min_samples": MIN_SAMPLES, "max_ece": MAX_ECE, "max_age_days": MAX_AGE_DAYS}}
+    if model_profile is not None:
+        body["model_profile"] = model_profile
     return {**body, "report_sha256": _digest(body)}
 
 
-def verify_calibration(report: Any, *, model_reference: str, now: datetime | None = None) -> str | None:
+def verify_calibration(
+    report: Any,
+    *,
+    model_reference: str,
+    model_profile: str | None = None,
+    now: datetime | None = None,
+) -> str | None:
     """Return None when the report may support a route, else a short denial reason."""
     if not isinstance(report, dict) or "report_sha256" not in report:
         return "calibration_missing"
@@ -63,6 +77,10 @@ def verify_calibration(report: Any, *, model_reference: str, now: datetime | Non
         return "calibration_digest_mismatch"
     if report.get("model_reference") != model_reference:
         return "calibration_model_mismatch"
+    if model_profile is not None and "model_profile" in report and report.get("model_profile") != model_profile:
+        return "calibration_profile_mismatch"
+    if "model_profile" in report and model_profile is not None and report.get("model_profile") != model_profile:
+        return "calibration_profile_mismatch"
     if report.get("status") != "VALID":
         return f"calibration_{str(report.get('status')).lower()}"
     try:

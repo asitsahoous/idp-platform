@@ -50,6 +50,7 @@ class PipelineState(TypedDict, total=False):
     review_case_id: NotRequired[str]
     review_decision: NotRequired[dict[str, Any]]
     review_outcome: NotRequired[AcceptanceState]
+    routing_decisions: NotRequired[list[dict[str, Any]]]
     manifest: NotRequired[dict[str, Any]]
 
 
@@ -192,6 +193,25 @@ def _next_retry_field(state: PipelineState) -> str | None:
     return None
 
 
+def _review_routed_fields(state: PipelineState) -> set[str]:
+    """Identify fields whose latest routing or calibration outcome requires human review."""
+    latest: dict[str, dict[str, Any]] = {}
+    for item in state.get("attempts", []):
+        field_id = item.get("field_id")
+        if isinstance(field_id, str) and field_id:
+            latest[field_id] = item
+    for item in state.get("routing_decisions", []):
+        field_id = item.get("field_id")
+        if isinstance(field_id, str) and field_id:
+            latest[field_id] = item
+    return {
+        field_id
+        for field_id, item in latest.items()
+        if item.get("calibration_route") == "REVIEW_REQUIRED"
+        or item.get("model_profile") == "REVIEW_REQUIRED"
+    }
+
+
 def package_recursion_limit(schema: dict[str, Any], retry_policy: RetryPolicy) -> int:
     """Allow the complete configured retry budget and the terminal graph path.
 
@@ -225,9 +245,17 @@ def build_package_graph(
         if state["execution_context"].get("element_contract") != state["element_contract"]:
             raise ValueError("Graph element contract does not match the pinned execution context")
         def compute() -> dict[str, Any]:
+            extraction = domain_harness.extract(state["parse_artifact"])
+            attempts = domain_harness.initial_attempts(state["parse_artifact"])
+            decisions = (
+                domain_harness.routing_decisions()
+                if hasattr(domain_harness, "routing_decisions")
+                else []
+            )
             return {
-                "extraction": domain_harness.extract(state["parse_artifact"]),
-                "attempts": domain_harness.initial_attempts(state["parse_artifact"]),
+                "extraction": extraction,
+                "attempts": attempts,
+                "routing_decisions": decisions,
                 # Extraction attempts every schema field, including fields
                 # without a detailed fixture trace in the attempts list.
                 "attempt_counts": {field["name"]: 1 for field in state["schema"]["fields"]},
@@ -246,6 +274,8 @@ def build_package_graph(
 
     def verify(state: PipelineState) -> dict[str, Any]:
         generic_errors = _verify_evidence(state)
+        if hasattr(domain_harness, "record_evidence_errors"):
+            domain_harness.record_evidence_errors(generic_errors)
         domain_result = domain_harness.verify(
             state["parse_artifact"], state["extraction"]
         )
@@ -257,7 +287,17 @@ def build_package_graph(
                 generic_errors.append(f"{field_id}: retry requested for an undeclared element field")
             elif not declaration["retry_eligible"]:
                 generic_errors.append(f"{field_id}: retry requested but element contract is not retry_eligible")
-            else:
+            elif not (hasattr(domain_harness, "is_field_exhausted") and domain_harness.is_field_exhausted(field_id)):
+                retry_fields.append(field_id)
+        for error in generic_errors:
+            field_id = error.split(":", 1)[0].strip() if ":" in error else ""
+            declaration = declarations.get(field_id)
+            if (
+                declaration is not None
+                and declaration["retry_eligible"]
+                and field_id not in retry_fields
+                and not (hasattr(domain_harness, "is_field_exhausted") and domain_harness.is_field_exhausted(field_id))
+            ):
                 retry_fields.append(field_id)
         return {
             "evidence_errors": [*generic_errors, *domain_result["errors"]],
@@ -278,9 +318,15 @@ def build_package_graph(
                 "field_id": field_id,
                 "attempt": attempt_number,
             }
+            decisions = (
+                domain_harness.routing_decisions()
+                if hasattr(domain_harness, "routing_decisions")
+                else state.get("routing_decisions", [])
+            )
             return {
                 "extraction": updated,
                 "attempts": [*state["attempts"], new_attempt],
+                "routing_decisions": decisions,
                 "attempt_counts": {**state["attempt_counts"], field_id: attempt_number},
             }
         if execute_attempt is None:
@@ -314,6 +360,7 @@ def build_package_graph(
                 for error in state.get("evidence_errors", [])
                 if ":" in error
             }
+            | _review_routed_fields(state)
         )
         if state.get("validation_errors"):
             exception_fields = sorted(set(exception_fields) | {"schema_validation"})
@@ -347,6 +394,7 @@ def build_package_graph(
                 "parse_element_ids": [item["element_id"] for item in document.get("elements", [])],
                 "extraction": state["extraction"],
                 "attempts": state["attempts"],
+                "routing_decisions": state.get("routing_decisions", []),
                 "attempt_counts": state["attempt_counts"],
                 "validation_errors": state.get("validation_errors", []),
                 "evidence_errors": state.get("evidence_errors", []),
