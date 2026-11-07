@@ -158,8 +158,8 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
             finally:
                 get_settings.cache_clear()
 
-    def test_worker_intake_classify_split_parks_mixed_parse_artifact(self):
-        """Binary/parse uploads execute worker-side classify/split before extract."""
+    def test_worker_fanout_routes_mixed_parse_segments_separately(self):
+        """Mixed uploads fan out to one child run per recognized segment."""
         tenant = f"wk-intake-{uuid4().hex[:8]}"
         mixed = {
             "artifact_id": "parse-mixed-invoice-packing",
@@ -196,14 +196,27 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
                     self.assertEqual(response.status_code, 202, response.text)
                     run_id = response.json()["run_id"]
                     settings = Settings(database_url=self.database_url, artifact_root=Path(self.artifacts.name))
-                    LocalWorker(settings, owner_id="worker-intake-test").run_once()
-                    detail = client.get(f"/v1/playground/runs/{run_id}", headers=self._headers(tenant)).json()
-                    self.assertEqual(detail["run"]["status"], "WAITING_REVIEW")
-                    stages = {row["stage"]: row for row in detail["stages"]}
-                    self.assertEqual(stages["classify"]["state"], "KNOWN")
+                    worker = LocalWorker(settings, owner_id="worker-intake-test")
+                    self.assertTrue(worker.run_once())
+                    parent = client.get(f"/v1/playground/runs/{run_id}", headers=self._headers(tenant)).json()
+                    self.assertEqual(parent["run"]["status"], "COMPLETED")
+                    self.assertEqual(parent["manifest"]["acceptance_state"], "SEGMENT_FAN_OUT")
+                    child_ids = parent["manifest"]["child_run_ids"]
+                    self.assertEqual(len(child_ids), 2)
+                    stages = {row["stage"]: row for row in parent["stages"]}
                     self.assertEqual(stages["split"]["state"], "UNKNOWN")
-                    self.assertIn("manifest", stages)
                     self.assertEqual(stages["extract"]["state"], "not executed")
+                    for _ in range(16):
+                        worker.run_once()
+                    child_details = [
+                        client.get(f"/v1/playground/runs/{child}", headers=self._headers(tenant)).json()
+                        for child in child_ids
+                    ]
+                    statuses = {detail["run"]["status"] for detail in child_details}
+                    self.assertNotIn("PENDING", statuses)
+                    self.assertNotIn("FAILED", statuses)
+                    routed_types = {detail["run"]["document_type_id"] for detail in child_details}
+                    self.assertEqual(routed_types, {"commercial_invoice", "packing_list"})
             finally:
                 get_settings.cache_clear()
 

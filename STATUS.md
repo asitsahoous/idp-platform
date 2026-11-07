@@ -24,8 +24,8 @@
 - **Automatic intake:** `POST /v1/intake` classifies parse artifacts (and PDF/images via Docling when available) and routes without form fields; playground default upload uses it (fixture override in advanced drawer).
 - Studio UI: Iron Mountain nav (Process · Packets · Review · Evaluate · Govern · Developer · Ledger), three-pane run workspace, intake/split timeline on run detail, Developer API patterns.
 - Ollama routing tiers map via `IDP_OLLAMA_STRUCTURED_MODEL` / `IDP_OLLAMA_VISION_MODEL`; `scripts/validate_compose_stack.py` checks Compose definitions.
-- Worker records `WORKER_CLASSIFICATION_RECORDED` / `WORKER_SEGMENTATION_RECORDED` on the parse artifact and parks multi-document mixes before extract.
-- Still open: per-segment routing for mixed packets, live `docker compose up` smoke, real-document corpus.
+- Worker records classify/split on parse artifacts; eligible multi-segment uploads fan out via `INTAKE_SEGMENT_FANOUT` to child runs per type.
+- Still open: LC packet assembly linking + live `docker compose up` smoke, real-document corpus.
 
 ## M5 / playground acceptance — 2026-11-07 (merged via PR #3)
 
