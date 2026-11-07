@@ -38,6 +38,24 @@ class ModelGateway(Protocol):
     def invoke(self, request: ModelRequest) -> ModelResponse: ...
 
 
+def resolve_ollama_model_tag(
+    model_profile: str,
+    *,
+    default_model: str,
+    structured_model: str | None = None,
+    vision_model: str | None = None,
+) -> str:
+    """Map routing tier profiles to distinct local Ollama tags when configured."""
+    tags = {
+        "local-ollama-structured-v1": structured_model,
+        "local-ollama-vision-v1": vision_model,
+    }
+    mapped = tags.get(model_profile)
+    if mapped:
+        return mapped
+    return default_model
+
+
 @dataclass(frozen=True, slots=True)
 class OllamaModelGateway:
     """Call a local Ollama service and require a JSON-shaped response.
@@ -50,6 +68,8 @@ class OllamaModelGateway:
     """
 
     model: str = field(default_factory=default_ollama_model)
+    structured_model: str | None = None
+    vision_model: str | None = None
     base_url: str = "http://localhost:11434"
     timeout_seconds: float = 180.0
 
@@ -68,8 +88,14 @@ class OllamaModelGateway:
                 "content": json.dumps(request.input, ensure_ascii=False, sort_keys=True),
             }
         )
+        model_tag = resolve_ollama_model_tag(
+            request.model_profile,
+            default_model=self.model,
+            structured_model=self.structured_model,
+            vision_model=self.vision_model,
+        )
         payload: dict[str, Any] = {
-            "model": self.model,
+            "model": model_tag,
             "messages": messages,
             "stream": False,
             "think": False,

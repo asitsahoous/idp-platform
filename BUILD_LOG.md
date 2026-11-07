@@ -419,3 +419,19 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Validation: `uv run python scripts/run_m0_acceptance.py` → 44 tests OK on Cloud Agent
   (PostgreSQL 16, `IDP_ACCEPTANCE_MAINTENANCE_URL=postgresql:///postgres`).
 
+## 2026-11-07 — Ollama tier tags + Compose validation checkpoint
+
+- `resolve_ollama_model_tag` maps `local-ollama-structured-v1` / `local-ollama-vision-v1`
+  to `IDP_OLLAMA_STRUCTURED_MODEL` / `IDP_OLLAMA_VISION_MODEL` (fallback: `IDP_OLLAMA_MODEL`).
+- `scripts/validate_compose_stack.py` asserts stack files/services; CI `static` job runs it
+  (renders `docker compose config` when Docker is present).
+- Docs: `docs/2026-11-07-idp-completion-checkpoint.md`; `PLAN.md` Phase 8 status reconciled.
+- Validation: `scripts/run_m0_acceptance.py` → **46/46 OK** (includes `test_ollama_model_gateway`).
+
+## 2026-11-07 — Worker classify/split on parse artifact
+
+- `worker_intake_stages.record_worker_intake_stages` runs before graph extraction; mixed
+  invoice/packing parse artifacts park with `WAITING_REVIEW` / `classify_split`.
+- Playground stage bar falls back to worker execution events when no packet stage records exist.
+- Acceptance: `test_worker_intake_classify_split_parks_mixed_parse_artifact`.
+
