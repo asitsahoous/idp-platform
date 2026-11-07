@@ -1,6 +1,6 @@
 # IDP completion checkpoint — 2026-11-07
 
-Integration branch: `main` (through PR #6 segment fan-out and LC packet attach).
+Integration branch: `main` @ `6d66f0d` (PRs #3–#8 merged; see `docs/BUILD_COMPLETE.md`).
 
 ## Verified gates
 
