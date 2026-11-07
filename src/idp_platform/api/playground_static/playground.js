@@ -53,6 +53,7 @@ const tile = (label, value, note) => el("div", { class: "tile" }, el("div", { cl
 
 const TABS = {
   Process: showRuns,
+  Registry: showRegistry,
   Packets: showPackets,
   Review: showReviewQueue,
   Evaluate: showEvaluations,
@@ -146,6 +147,79 @@ async function showReviewQueue() {
   );
 }
 
+function quickRunPanel(samples) {
+  if (!samples || !samples.length) return null;
+  const status = el("p", { class: "hint" });
+  const row = el("div", { class: "tiles" }, samples.map((sample) => el("button", {
+    type: "button",
+    onclick: async () => {
+      try {
+        const response = await api("/v1/playground/quick-run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+          body: JSON.stringify({ sample_id: sample.id }),
+        });
+        const result = await response.json();
+        if (result.intake) sessionStorage.setItem("idp-last-intake", JSON.stringify(result.intake));
+        status.textContent = "Queued " + sample.label;
+        await showRun(result.run_id);
+      } catch (error) { status.textContent = error.message; }
+    },
+  }, sample.label)));
+  return section("Quick test samples", el("p", { class: "hint" }, "One-click governed runs using pinned fixtures (no pipeline editing)."), row, status);
+}
+
+async function showRegistry() {
+  renderTabs("Registry");
+  const registry = await json("/v1/playground/registry");
+  const familyFilter = el("select", {}, el("option", { value: "" }, "All families"),
+    ...[...new Set(registry.types.map((t) => t.family || "other"))].sort().map((f) => el("option", { value: f }, f)));
+  const holder = el("div");
+  const render = async (typeId) => {
+    if (!typeId) {
+      holder.replaceChildren(table([
+        { label: "Type", key: "type_id" },
+        { label: "Name", key: "display_name" },
+        { label: "Status", render: (r) => chip(r.status, r.status === "modeled" ? "teal" : "amber") },
+        { label: "Family", key: "family" },
+        { label: "Extract", render: (r) => (r.extraction_supported ? "yes" : "review/onboard") },
+        { label: "Markers", render: (r) => String(r.marker_count) },
+        { label: "Harness", render: (r) => (r.harnesses.length ? r.harnesses.map((h) => h.version).join(", ") : "—") },
+        { label: "Detail", render: (r) => el("button", { onclick: () => render(r.type_id) }, "Open") },
+      ], registry.types.filter((row) => !familyFilter.value || row.family === familyFilter.value)));
+      return;
+    }
+    const detail = await json("/v1/playground/registry/" + encodeURIComponent(typeId));
+    const harnessBlocks = detail.harnesses.map((h) => el("div", { class: "card" },
+      el("strong", {}, h.sector_id + "/" + h.document_type_id + " " + h.version),
+      el("p", {}, "Harness ", h.harness_id || "n/a", " · digest ", short(h.type_digest)),
+      h.skill_summary ? el("pre", {}, h.skill_summary) : null,
+      el("p", {}, "Fields: ", (h.fields || []).map((f) => f.field_id).join(", ") || "none"),
+      el("pre", {}, pretty(h.allowed_model_profiles_by_element || {})),
+      h.routing_profile ? el("p", {}, "Routing baseline tier ", String(h.routing_profile.baseline_tier),
+        " · budget ", String(h.routing_profile.max_document_budget_units)) : null));
+    holder.replaceChildren(
+      el("button", { onclick: () => render("") }, "← All types"),
+      section(detail.profile.display_name + " (" + typeId + ")",
+        el("p", {}, chip(detail.profile.status), " family ", detail.profile.family || "—"),
+        el("details", {}, el("summary", {}, "Classification markers (" + detail.profile.markers.length + ")"),
+          el("pre", {}, detail.profile.markers.join("\n") || "none"))),
+      harnessBlocks.length ? section("Harness packs", harnessBlocks) : el("p", {}, "No executable harness registered."),
+    );
+  };
+  familyFilter.addEventListener("change", () => render(""));
+  view.replaceChildren(
+    section("Taxonomy", el("p", {}, registry.type_count + " types · " + registry.modeled_count + " modeled extraction packs"),
+      el("p", { class: "hint" }, "Read-only registry: taxonomy from document_types.py, harnesses from domains/."),
+      el("label", {}, "Family ", familyFilter)),
+    registry.runtime_models ? section("Local model routing",
+      el("pre", {}, pretty(registry.runtime_models))) : null,
+    section("Model tiers", el("pre", {}, pretty(registry.tier_catalog))),
+    holder,
+  );
+  await render("");
+}
+
 async function showGovern() {
   await showPromotion();
 }
@@ -226,6 +300,41 @@ function runsTable(rows, onClick) {
     { label: "Type", render: (r) => r.sector_id + "/" + r.document_type_id },
     { label: "Updated", key: "updated_at" },
   ], rows, onClick);
+}
+
+function runWorkspace(runId, data) {
+  let active = "workspace";
+  const host = el("div", {});
+  const tabs = el("div", { class: "tiles" });
+  const names = { workspace: "Workspace", config: "Configuration", timeline: "Timeline", api: "API" };
+  const redraw = () => {
+    if (active === "workspace") {
+      host.replaceChildren(el("div", { class: "studio-three" },
+        el("div", { class: "pane" }, lanePane(data)),
+        el("div", { class: "pane" }, reviewPanel(runId, data)),
+        el("div", { class: "pane" }, resultsPane(data))));
+      return;
+    }
+    host.replaceChildren(
+      el("div", { class: "studio-three" },
+        active === "config" ? el("div", { class: "pane full-pane" }, section("Immutable pins", pinsTable(data.pins)), routingSection(data.routing_decisions)) : null,
+        active === "timeline" ? el("div", { class: "pane full-pane" }, el("pre", {}, pretty(data.events || []))) : null,
+        active === "api" ? el("div", { class: "pane full-pane" }, el("pre", {}, pretty({
+          intake: { method: "POST", path: "/v1/intake" },
+          run: "GET /v1/playground/runs/" + runId,
+          events: "GET /v1/runs/{run_id}/events",
+        }))) : null,
+      ),
+    );
+  };
+  Object.keys(names).forEach((key) => {
+    tabs.append(el("button", {
+      type: "button",
+      onclick: () => { active = key; redraw(); },
+    }, names[key]));
+  });
+  redraw();
+  return el("div", {}, tabs, host);
 }
 
 function resultsPane(data) {
@@ -309,6 +418,7 @@ async function showRuns() {
   view.replaceChildren(
     el("p", { class: "hint" }, "Local-first processing · upload without choosing document type"),
     section("Queue", kpis(runs)),
+    quickRunPanel(contract.quick_samples),
     uploadCard(contract),
     home,
     section("All runs", runs.length ? table([
@@ -397,10 +507,7 @@ async function showRun(runId) {
         packageResumePanel(runId, data.run.status),
       section("Immutable pins", pinsTable(data.pins)),
       routingSection(data.routing_decisions),
-      section("Run workspace", el("div", { class: "studio-three" },
-        el("div", { class: "pane" }, lanePane(data)),
-        el("div", { class: "pane" }, reviewPanel(runId, data)),
-        el("div", { class: "pane" }, resultsPane(data)))),
+      section("Run workspace", runWorkspace(runId, data)),
       section("Artifacts", artifactList(runId, data.artifacts)),
       section("Packets", packetLinks(runId, data)),
         section("Events", table([
@@ -909,12 +1016,39 @@ async function showPromotion() {
     ], releases, (r) => showRelease(r.release_id).catch(fail)) : el("p", {}, "NOT_CONFIGURED: no release exists for this tenant.")));
 }
 
+async function refreshDevTokenButton() {
+  const button = document.getElementById("dev-token");
+  if (!button) return;
+  try {
+    const response = await fetch("/v1/playground/capabilities");
+    if (!response.ok) return;
+    const body = await response.json();
+    button.classList.toggle("hidden", !body.dev_token_enabled);
+  } catch (e) {
+    button.classList.add("hidden");
+  }
+}
+
+document.getElementById("dev-token").addEventListener("click", async () => {
+  try {
+    const response = await fetch("/v1/playground/dev-token", { method: "POST", headers: { "X-Studio-Tenant": "studio-tenant" } });
+    if (!response.ok) throw new Error(response.statusText);
+    const body = await response.json();
+    sessionStorage.setItem("idp-token", body.token);
+    who.textContent = "Dev token stored (expires in " + body.expires_in_seconds + "s).";
+    await open("Process");
+  } catch (error) { who.textContent = error.message; }
+});
+
 document.getElementById("token-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  sessionStorage.setItem("idp-token", document.getElementById("token").value.trim());
+  const value = document.getElementById("token").value.trim();
+  if (!value) return;
+  sessionStorage.setItem("idp-token", value);
   document.getElementById("token").value = "";
   who.textContent = "Token stored for this tab only.";
   await open("Process");
 });
 
+refreshDevTokenButton();
 if (token()) { who.textContent = "Token stored for this tab only."; open("Process"); }

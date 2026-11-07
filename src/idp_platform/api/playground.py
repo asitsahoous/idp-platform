@@ -58,8 +58,9 @@ _SHELL = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/playground/assets/playground.css"></head>
 <body><header><h1>Iron Mountain IDP Studio</h1><p class="sub">Local-first processing · governed continual learning</p>
-<form id="token-form"><label>Bearer token <input id="token" type="password" autocomplete="off" required></label>
-<button type="submit">Use token</button><span id="who"></span></form></header>
+<form id="token-form"><label>Bearer token <input id="token" type="password" autocomplete="off"></label>
+<button type="submit">Use token</button>
+<button type="button" id="dev-token" class="hidden">Mint dev token</button><span id="who"></span></form></header>
 <nav id="tabs"></nav><main id="view"><p>Enter a bearer token to begin.</p></main>
 <script src="/playground/assets/playground.js"></script></body></html>
 """
@@ -171,6 +172,16 @@ def _stage_bar(stage_records: list[dict], manifest_ref: Any, extraction: Any, oc
 _ACCEPTED_UPLOADS = ("application/pdf", "image/png", "image/jpeg", "image/tiff", "application/vnd.idp.parse+json")
 
 
+@router.get("/v1/playground/capabilities")
+def playground_capabilities(request: Request) -> dict[str, bool]:
+    settings = request.app.state.settings
+    return {
+        "dev_token_enabled": bool(
+            settings.oidc_test_mode and settings.env in {"local", "test"} and settings.oidc_hs256_test_key
+        )
+    }
+
+
 @router.get("/v1/playground/contract")
 def upload_contract(request: Request) -> dict:
     """Sectors, types and versions come from the registered domain packs, never from the client."""
@@ -185,9 +196,138 @@ def upload_contract(request: Request) -> dict:
                 types.append({"document_type_id": doc.name, "versions": versions})
         if types:
             sectors.append({"sector_id": sector.name, "document_types": types})
+    settings = request.app.state.settings
+    dev_token = bool(settings.oidc_test_mode and settings.env in {"local", "test"} and settings.oidc_hs256_test_key)
     return {"sectors": sectors, "accepted_media_types": list(_ACCEPTED_UPLOADS),
-            "max_upload_bytes": request.app.state.settings.max_upload_bytes,
-            "tier": "Local operator playground: your own documents stay on this machine; no credits or hosted models."}
+            "max_upload_bytes": settings.max_upload_bytes,
+            "tier": "Local operator playground: your own documents stay on this machine; no credits or hosted models.",
+            "dev_token_enabled": dev_token,
+            "quick_samples": list(_QUICK_SAMPLES)}
+
+
+_QUICK_SAMPLES = (
+    {"id": "mixed_lc", "label": "Mixed invoice + packing (fan-out)", "path": "samples/trade_finance/tf_mixed_invoice_packing.json",
+     "media_type": "application/vnd.idp.parse+json", "mode": "intake"},
+    {"id": "commercial_invoice", "label": "Commercial invoice fixture", "sector_id": "trade_finance",
+     "document_type_id": "commercial_invoice", "type_version": "v1", "mode": "fixture"},
+    {"id": "insurance_coi", "label": "Certificate of insurance fixture", "sector_id": "insurance",
+     "document_type_id": "certificate_of_insurance", "type_version": "v1", "mode": "fixture"},
+)
+
+
+@router.get("/v1/playground/registry")
+def playground_registry(request: Request) -> JSONResponse:
+    from idp_platform.api.playground_registry import build_registry_snapshot
+
+    _principal(request, *_READ_ROLES)
+    return JSONResponse(_jsonable(build_registry_snapshot(settings=request.app.state.settings)))
+
+
+@router.get("/v1/playground/registry/{document_type_id}")
+def playground_registry_type(request: Request, document_type_id: str) -> JSONResponse:
+    from idp_platform.api.playground_registry import registry_type_detail
+
+    _principal(request, *_READ_ROLES)
+    detail = registry_type_detail(document_type_id)
+    if detail is None:
+        raise HTTPException(404, "Unknown document type")
+    return JSONResponse(_jsonable(detail))
+
+
+@router.post("/v1/playground/dev-token")
+def mint_playground_dev_token(request: Request) -> JSONResponse:
+    """Mint a short-lived HS256 token when explicit test mode is enabled (local Studio only)."""
+    from idp_platform.auth import mint_local_test_token
+
+    settings = request.app.state.settings
+    if not (settings.oidc_test_mode and settings.env in {"local", "test"} and settings.oidc_hs256_test_key):
+        raise HTTPException(404, "Dev token minting is disabled")
+    tenant = (request.headers.get("X-Studio-Tenant") or "studio-tenant").strip()[:120] or "studio-tenant"
+    expires = 3600
+    token = mint_local_test_token(
+        key=settings.oidc_hs256_test_key,
+        issuer=settings.oidc_issuer,
+        audience=settings.oidc_audience,
+        subject="studio-dev-user",
+        tenant_id=tenant,
+        roles=("operator", "reviewer", "admin"),
+        consent=(),
+        permissions=(),
+        expires_in_seconds=expires,
+    )
+    return JSONResponse({"token": token, "tenant_id": tenant, "expires_in_seconds": expires, "roles": ["operator", "reviewer", "admin"]})
+
+
+class QuickRunInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    sample_id: str = Field(min_length=1, max_length=80)
+
+
+@router.post("/v1/playground/quick-run", status_code=202)
+def playground_quick_run(
+    request: Request,
+    body: QuickRunInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> JSONResponse:
+    """Submit a built-in sample without manual file picking (read-only pack paths on the server)."""
+    from idp_platform.domains.registry import domain_pack_path, resolve_domain_binding
+
+    principal = _principal(request, "operator", "reviewer", "admin")
+    if not idempotency_key.strip() or len(idempotency_key) > 200:
+        raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
+    sample = next((item for item in _QUICK_SAMPLES if item["id"] == body.sample_id), None)
+    if sample is None:
+        raise HTTPException(404, "Unknown quick sample")
+    root = Path(__file__).resolve().parents[3]
+    if sample["mode"] == "intake":
+        rel = sample["path"]
+        path = root / rel
+        content = path.read_bytes()
+        media_type = sample["media_type"]
+        from idp_platform.api.app import _register_package
+        from idp_platform.runtime.intake_router import route_automatic_intake
+
+        route, _ = route_automatic_intake(media_type=media_type, content=content)
+        return _register_package(
+            request,
+            tenant=principal.tenant_id,
+            content=content,
+            media_type=media_type,
+            sector_id=route.sector_id,
+            document_type_id=route.document_type_id,
+            type_version=route.type_version,
+            idempotency_key=idempotency_key.strip(),
+            intake_meta={
+                "mode": "automatic",
+                "quick_sample_id": body.sample_id,
+                "execution_plan": route.execution_plan,
+                "document_type_id": route.document_type_id,
+                **(
+                    {
+                        "anticipated_acceptance_state": "SEGMENT_FAN_OUT",
+                        "proposed_segments": [dict(segment) for segment in route.proposed_segments],
+                    }
+                    if route.execution_plan == "segment_fanout"
+                    else {}
+                ),
+            },
+        )
+    binding = resolve_domain_binding(sample["sector_id"], sample["document_type_id"], sample["type_version"])
+    pack = domain_pack_path(sample["sector_id"], sample["document_type_id"], sample["type_version"])
+    content = (pack / binding.fixture_filename).read_bytes()
+    from idp_platform.api.app import _register_package
+
+    return _register_package(
+        request,
+        tenant=principal.tenant_id,
+        content=content,
+        media_type="application/vnd.idp.parse+json",
+        sector_id=sample["sector_id"],
+        document_type_id=sample["document_type_id"],
+        type_version=sample["type_version"],
+        idempotency_key=idempotency_key.strip(),
+        intake_meta={"mode": "quick_fixture", "quick_sample_id": body.sample_id},
+    )
 
 
 _CANONICAL_PARSE_TYPES = {"application/json", "application/vnd.idp.parse+json"}
