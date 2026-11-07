@@ -20,9 +20,12 @@ from idp_platform.domains.registry import (
     resolve_type_snapshot,
     resolve_executable_binding,
 )
+from idp_platform.contracts.packet import PacketSubmission
+from idp_platform.domains.registry import resolve_packet_manifest
 from idp_platform.storage.execution_repository import PackageSubmission
 from idp_platform.contracts.base import ArtifactRef
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
+from idp_platform.storage.packet_repository import PacketRepository
 
 
 def segments_eligible_for_fanout(segments: tuple[dict[str, Any], ...]) -> bool:
@@ -153,3 +156,50 @@ def queue_segment_fanout(
             }
         )
     return queued
+
+
+def register_fanout_packet(
+    pool: Any,
+    *,
+    tenant_id: str,
+    sector_id: str,
+    parent_run_id: UUID,
+    child_runs: list[dict[str, Any]],
+) -> str | None:
+    """Attach segment child runs to a trade-finance letter_of_credit packet when eligible."""
+    if sector_id != "trade_finance" or len(child_runs) < 2:
+        return None
+    _, manifest_digest = resolve_packet_manifest("trade_finance", "letter_of_credit", "v1")
+    request_digest = hashlib.sha256(
+        json.dumps(
+            {"parent_run_id": str(parent_run_id), "child_runs": child_runs},
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
+    packets = PacketRepository(pool)
+    packet_id = packets.submit_packet(
+        PacketSubmission(
+            tenant_id=tenant_id,
+            idempotency_key=f"fanout-packet:{parent_run_id}",
+            request_digest=request_digest,
+            sector_id="trade_finance",
+            packet_type_id="letter_of_credit",
+            packet_version="v1",
+            manifest_digest=manifest_digest,
+        )
+    ).packet_id
+    for child in child_runs:
+        packets.attach_document(
+            tenant_id,
+            packet_id,
+            UUID(child["child_run_id"]),
+            provenance={
+                "origin": "segment_fanout",
+                "parent_run_id": str(parent_run_id),
+                "segment_index": child["segment_index"],
+                "document_type_id": child["document_type_id"],
+            },
+            original_pages=tuple(int(page) for page in child["pages"]),
+        )
+    return str(packet_id)

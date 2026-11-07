@@ -1,6 +1,6 @@
 # IDP completion checkpoint — 2026-11-07
 
-Integration branch: `main` (`d8ade1a` and later).
+Integration branch: `main` (through PR #6 segment fan-out and LC packet attach).
 
 ## Verified gates
 
@@ -19,6 +19,5 @@ Integration branch: `main` (`d8ade1a` and later).
 
 ## Remaining expansion (post-checkpoint)
 
-- Per-segment child runs for mixed packets (proposed segments today park before extract)
-- Git-ignored Trade Finance PDF corpus and accuracy manifests
-- Live Compose bring-up drill on a Docker host (optional `docker compose up` smoke)
+- Git-ignored Trade Finance PDF corpus under `local-corpus/` (see `docs/trade-finance-corpus-manifest.example.json`)
+- Live Compose bring-up drill on a Docker host (`docker compose up` after `deploy/compose.env.example`)

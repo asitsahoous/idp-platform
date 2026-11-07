@@ -15,6 +15,7 @@ build/
 .uv/
 .data/
 data/
+local-corpus/
 artifacts/
 checkpoints/
 *.sqlite

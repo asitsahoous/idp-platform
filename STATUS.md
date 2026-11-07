@@ -25,7 +25,8 @@
 - Studio UI: Iron Mountain nav (Process · Packets · Review · Evaluate · Govern · Developer · Ledger), three-pane run workspace, intake/split timeline on run detail, Developer API patterns.
 - Ollama routing tiers map via `IDP_OLLAMA_STRUCTURED_MODEL` / `IDP_OLLAMA_VISION_MODEL`; `scripts/validate_compose_stack.py` checks Compose definitions.
 - Worker records classify/split on parse artifacts; eligible multi-segment uploads fan out via `INTAKE_SEGMENT_FANOUT` to child runs per type.
-- Still open: LC packet assembly linking + live `docker compose up` smoke, real-document corpus.
+- Segment fan-out registers an LC `packet_runs` row and attaches each child run with page bounds.
+- Still open: live `docker compose up` smoke, git-ignored PDF corpus proving under `local-corpus/`.
 
 ## M5 / playground acceptance — 2026-11-07 (merged via PR #3)
 
