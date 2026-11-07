@@ -2,7 +2,7 @@
 
 ## Current integration — build complete (2026-11-07)
 
-- **Branch:** `main` through PR [#13](https://github.com/asitsahoous/idp-platform/pull/13) (Studio home/segments/taxonomy gate); **in flight:** `cursor/studio-registry-ux-ebaf` (Registry tab, quick-run, dev token mint)
+- **Branch:** `main` through PR [#14](https://github.com/asitsahoous/idp-platform/pull/14) (Registry explorer, quick-run, dev token mint); [#13](https://github.com/asitsahoous/idp-platform/pull/13) Studio home/segments/taxonomy gate
 - **GitHub CI:** green on `main` (`static` + `m0-acceptance`, **48** acceptance tests with registry/quick-run)
 - **Verify locally:** `uv run python scripts/verify_build_complete.py --full` (see `docs/BUILD_COMPLETE.md`)
 - **Align clone:** `./scripts/align-local-with-github.sh`
