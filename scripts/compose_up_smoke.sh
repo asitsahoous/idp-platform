@@ -13,7 +13,13 @@ export IDP_POSTGRES_PASSWORD="${IDP_POSTGRES_PASSWORD:-acceptance-compose-smoke}
 export IDP_OIDC_ISSUER="${IDP_OIDC_ISSUER:-https://idp.example.invalid}"
 export IDP_OIDC_JWKS_URL="${IDP_OIDC_JWKS_URL:-https://idp.example.invalid/.well-known/jwks.json}"
 "${COMPOSE[@]}" config >/dev/null
-cleanup() { "${COMPOSE[@]}" down -v; }
+cleanup() {
+  if [ "${IDP_COMPOSE_SMOKE_DESTROY_VOLUMES:-0}" = "1" ]; then
+    "${COMPOSE[@]}" down -v
+  else
+    "${COMPOSE[@]}" down
+  fi
+}
 trap cleanup EXIT
 "${COMPOSE[@]}" up -d --wait --timeout 300
 for _ in $(seq 1 30); do

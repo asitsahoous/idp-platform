@@ -13,6 +13,8 @@ from idp_platform.runtime.packet_stages import (
     extraction_registered,
     page_texts,
 )
+from idp_platform.runtime.segment_fanout import segments_eligible_for_fanout
+from idp_platform.runtime.worker_intake_stages import evaluate_worker_intake_stages
 
 
 class IntakeRoutingError(ValueError):
@@ -27,6 +29,8 @@ class AutomaticIntakeRoute:
     disposition: StageDisposition
     reason_code: str | None
     scores: dict[str, int]
+    execution_plan: str
+    proposed_segments: tuple[dict[str, Any], ...]
 
 
 def _classify_parse_artifact(parse_artifact: dict[str, Any]) -> AutomaticIntakeRoute:
@@ -43,6 +47,10 @@ def _classify_parse_artifact(parse_artifact: dict[str, Any]) -> AutomaticIntakeR
             f"Type {result.document_type_id} is recognized but not extractable locally; review is required"
         )
     binding = resolve_executable_binding(result.document_type_id)
+    intake = evaluate_worker_intake_stages(
+        parse_artifact, pinned_document_type_id=result.document_type_id
+    )
+    segment_fanout = segments_eligible_for_fanout(intake.proposed_segments)
     return AutomaticIntakeRoute(
         binding.sector_id,
         binding.document_type_id,
@@ -50,6 +58,8 @@ def _classify_parse_artifact(parse_artifact: dict[str, Any]) -> AutomaticIntakeR
         result.disposition,
         result.reason_code,
         result.scores,
+        "segment_fanout" if segment_fanout else "single_extraction",
+        intake.proposed_segments if segment_fanout else (),
     )
 
 

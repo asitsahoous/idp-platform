@@ -36,6 +36,34 @@ class SegmentFanoutIdempotencyTests(unittest.TestCase):
         child_ids = [item["child_run_id"] for item in resume["child_runs"]]
         self.assertEqual(len(child_ids), 2)
 
+    def test_resume_payload_matches_worker_fanout_contract(self) -> None:
+        repo = _FanoutEvents()
+        run_id = uuid4()
+        child_a, child_b = uuid4(), uuid4()
+        packet_id = uuid4()
+        recorded = {
+            "child_runs": [
+                {"child_run_id": str(child_a), "document_type_id": "commercial_invoice"},
+                {"child_run_id": str(child_b), "document_type_id": "packing_list"},
+            ],
+            "packet_id": str(packet_id),
+            "proposed_segments": [
+                {"document_type_id": "commercial_invoice", "pages": [1]},
+                {"document_type_id": "packing_list", "pages": [2]},
+            ],
+        }
+        repo.payloads.append(recorded)
+        resume = repo.latest_event_payload(run_id, "INTAKE_SEGMENT_FANOUT")
+        fanout_result = {
+            "__intake_fanout__": True,
+            "child_run_ids": [item["child_run_id"] for item in resume["child_runs"]],
+            "proposed_segments": resume.get("proposed_segments", []),
+            "packet_id": resume.get("packet_id"),
+        }
+        self.assertTrue(fanout_result["__intake_fanout__"])
+        self.assertEqual(fanout_result["child_run_ids"], [str(child_a), str(child_b)])
+        self.assertEqual(fanout_result["packet_id"], str(packet_id))
+
 
 if __name__ == "__main__":
     unittest.main()

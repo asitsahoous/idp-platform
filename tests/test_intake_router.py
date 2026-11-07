@@ -21,6 +21,14 @@ class IntakeRouterTests(unittest.TestCase):
         with self.assertRaises(IntakeRoutingError):
             route_automatic_intake(media_type="application/json", content=blob)
 
+    def test_mixed_trade_finance_parse_declares_segment_fanout(self) -> None:
+        mixed = Path(__file__).resolve().parents[1] / "samples" / "trade_finance" / "tf_mixed_invoice_packing.json"
+        route, _ = route_automatic_intake(media_type="application/vnd.idp.parse+json", content=mixed.read_bytes())
+        self.assertEqual(route.execution_plan, "segment_fanout")
+        self.assertEqual(len(route.proposed_segments), 2)
+        types = {segment["document_type_id"] for segment in route.proposed_segments}
+        self.assertEqual(types, {"commercial_invoice", "packing_list"})
+
 
 if __name__ == "__main__":
     unittest.main()

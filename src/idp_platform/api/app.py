@@ -444,6 +444,15 @@ def submit_intake(
             "disposition": route.disposition.value,
             "reason_code": route.reason_code,
             "document_type_id": route.document_type_id,
+            "execution_plan": route.execution_plan,
+            **(
+                {
+                    "anticipated_acceptance_state": "SEGMENT_FAN_OUT",
+                    "proposed_segments": [dict(segment) for segment in route.proposed_segments],
+                }
+                if route.execution_plan == "segment_fanout"
+                else {}
+            ),
         },
     )
 
