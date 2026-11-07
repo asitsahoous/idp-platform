@@ -24,11 +24,18 @@ def main() -> int:
             print(f"docker-compose.yml must define service {service}", file=sys.stderr)
             return 1
     try:
+        env = {
+            **dict(__import__("os").environ),
+            "IDP_POSTGRES_PASSWORD": "acceptance-compose-smoke",
+            "IDP_OIDC_ISSUER": "https://idp.example.invalid",
+            "IDP_OIDC_JWKS_URL": "https://idp.example.invalid/.well-known/jwks.json",
+        }
         subprocess.run(
-            ["docker", "compose", "-f", str(compose), "config"],
+            ["docker", "compose", "--env-file", str(example), "-f", str(compose), "config"],
             check=True,
             capture_output=True,
             text=True,
+            env=env,
         )
         print("docker compose config: OK")
     except FileNotFoundError:
