@@ -453,3 +453,9 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - `scripts/verify_trade_finance_corpus.py` validates manifest samples + mixed split (CI static).
 - `scripts/compose_up_smoke.sh` brings up Compose and probes `/readyz` when Docker is present.
 
+## 2026-11-07 — Build complete verification entrypoint
+
+- `docs/BUILD_COMPLETE.md` records integration SHA, merge list, and gate commands.
+- `scripts/verify_build_complete.py` runs static gates; `--full` adds `run_m0_acceptance.py`.
+- `STATUS.md` *Current integration* block marks roadmap closed on `main`.
+

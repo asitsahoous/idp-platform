@@ -117,7 +117,7 @@ References: Implementation Blueprint §§4, 9–12; diagrams fig6-learning-loops
 
 Acceptance review: candidate promotion is evidence-backed and reversible; incompatible parked work is quarantined rather than resumed against changed code.
 
-Implementation status: **delivered on `main` (2026-11-07).** Strict acceptance (`scripts/run_m0_acceptance.py`, 46 tests), governed learning candidates (including `DOCUMENT_TYPE`), improvement ledger, playground/HITL, release promotion, and ops surfaces. Remaining expansion: worker-orchestrated binary packet classify/split for uploads without pre-declared type, optional Compose bring-up drill, and git-ignored real-document corpus.
+Implementation status: **delivered on `main` (2026-11-07).** Strict acceptance (46 tests), governed learning (`DOCUMENT_TYPE`, improvement ledger), playground/HITL, release promotion, ops surfaces, automatic intake, worker classify/split, segment fan-out, and LC packet attach. Operator follow-ups only: `local-corpus/` PDFs and `scripts/compose_up_smoke.sh` on a Docker host (`docs/BUILD_COMPLETE.md`).
 
 ## Initial technical direction
 

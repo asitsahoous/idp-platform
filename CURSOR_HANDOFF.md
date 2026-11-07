@@ -11,6 +11,10 @@ git switch main
 git pull --ff-only origin main
 uv sync
 uv run python scripts/run_m0_acceptance.py
+uv run python scripts/verify_build_complete.py --full
+```
+
+Build completion criteria: `docs/BUILD_COMPLETE.md`.
 ```
 
 Optional: run `./scripts/align-local-with-github.sh` after clone or when
