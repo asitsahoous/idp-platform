@@ -15,6 +15,7 @@ from idp_platform.contracts.base import (
     TypeSnapshotRef,
 )
 from idp_platform.contracts.domain import ElementContract, ElementFieldContract, RetryPolicy
+from idp_platform.evaluation.routing import RoutingProfile
 from idp_platform.contracts.packet import PacketManifest
 
 _IDENTIFIER = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
@@ -51,6 +52,7 @@ class DomainBinding:
     expected_filename: str
     retry_policy_filename: str
     element_contract_filename: str
+    routing_profile_filename: str = "routing_profile.json"
 
     @property
     def element_contract(self) -> ElementContract:
@@ -380,6 +382,39 @@ def resolve_retry_policy(binding: DomainBinding) -> RetryPolicy:
         "default_max_attempts": policy["default_max_attempts"],
         "field_max_attempts": overrides,
     }
+
+
+def resolve_routing_profile(binding: DomainBinding) -> RoutingProfile:
+    """Load the registered pack's type-level routing prior or fail closed."""
+    pack = domain_pack_path(binding.sector_id, binding.document_type_id, binding.version)
+    profile = json.loads((pack / binding.routing_profile_filename).read_text(encoding="utf-8"))
+    if not isinstance(profile, dict) or set(profile) != {
+        "profile_version", "baseline_tier", "max_document_budget_units", "field_consequence_class"
+    }:
+        raise ValueError("Routing profile must declare version, baseline tier, budget and field consequence classes")
+    if profile["profile_version"] != "1":
+        raise ValueError("Unsupported routing profile version")
+    if type(profile["baseline_tier"]) is not int or not 0 <= profile["baseline_tier"] <= 3:
+        raise ValueError("Routing profile baseline_tier must be an integer from 0 to 3")
+    if type(profile["max_document_budget_units"]) is not int or profile["max_document_budget_units"] < 0:
+        raise ValueError("Routing profile max_document_budget_units must be a non-negative integer")
+    classes = profile["field_consequence_class"]
+    if (
+        not isinstance(classes, dict)
+        or any(not isinstance(field_id, str) or not field_id for field_id in classes)
+        or any(consequence not in {"high", "medium", "low"} for consequence in classes.values())
+    ):
+        raise ValueError("Routing profile field_consequence_class must map field ids to high, medium, or low")
+    schema = json.loads((pack / "schema.json").read_text(encoding="utf-8"))
+    unknown_fields = set(classes) - {field["name"] for field in schema["fields"]}
+    if unknown_fields:
+        raise ValueError(f"Routing profile references unknown schema fields: {sorted(unknown_fields)}")
+    return RoutingProfile(
+        profile["profile_version"],
+        profile["baseline_tier"],
+        profile["max_document_budget_units"],
+        tuple(sorted(classes.items())),
+    )
 
 
 def resolve_element_contract(binding: DomainBinding) -> ElementContract:

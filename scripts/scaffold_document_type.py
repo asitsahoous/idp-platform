@@ -88,6 +88,9 @@ def main() -> int:
     write("schema.json", {"type_id": args.type_id, "version": args.version, "fields": []})
     write("element_contract.json", {"contract_version": "1", "fields": []})
     write("retry_policy.json", {"policy_version": "1", "default_max_attempts": 1, "field_max_attempts": {}})
+    write("routing_profile.json", {
+        "profile_version": "1", "baseline_tier": 0, "max_document_budget_units": 0, "field_consequence_class": {},
+    })
     for kind in elements:
         write(f"cells/{_ELEMENT_DIRECTORIES[kind]}.json", _cell_stub(args.type_id, args.version, kind, salient))
     write("SKILL.md",

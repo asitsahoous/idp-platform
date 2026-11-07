@@ -366,3 +366,10 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Separated the three governing forces: policy flows down (budget and allow-lists), evidence flows up (bounded escalation on low confidence or verification failure), and the terminal trust gate (`route_with_calibration` in `src/idp_platform/evaluation/routing.py`) remains orthogonal and supreme for authority.
 - Defined the pure per-stage contract `route(unit, signals, type_prior, remaining_budget) -> model_profile` with append-only decision recording modeled on `017_routing_decisions.sql`.
 
+## 2026-11-07 — Complexity-aware routing Phase B (selector + routing_profile)
+
+- Added a versioned type-level `routing_profile` pin: `DomainBinding.routing_profile_filename` (default `routing_profile.json`) and `resolve_routing_profile(binding)`. Registered packs default to baseline Tier 0 / zero document budget so existing fixture behavior is unchanged.
+- Implemented the pure selector `route(unit, signals, type_prior, remaining_budget) -> RouteSelection` in `src/idp_platform/evaluation/routing.py` alongside the trust gate. Empty signals or zero remaining budget select Tier 0; Derived / `deterministic-only` stays deterministic; the type prior is clipped to `allowed_model_profiles`.
+- The selector is not wired into the harness, worker, or pipeline. It never calls `route_with_calibration` and does not grant acceptance authority. No migrations or runtime extraction changes.
+- Tests: `uv run python -m unittest tests.test_complexity_routing tests.test_evaluation_scoring tests.test_calibration_and_cost`.
+
