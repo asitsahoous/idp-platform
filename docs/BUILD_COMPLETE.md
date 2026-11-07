@@ -11,6 +11,7 @@ The completion roadmap for Iron Mountain Studio + M5 + governed learning is **cl
 |------|---------|-----|
 | Static compile + compose file | `uv run python scripts/validate_compose_stack.py` | `static` job |
 | Trade Finance corpus | `uv run python scripts/verify_trade_finance_corpus.py` | `static` job |
+| Taxonomy markers (69 types) | `uv run python scripts/verify_taxonomy_markers.py` | `static` job |
 | Strict acceptance (46 tests) | `uv run python scripts/run_m0_acceptance.py` | `m0-acceptance` job |
 
 One-shot local check (static only):
