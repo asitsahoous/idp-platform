@@ -453,6 +453,12 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - `scripts/verify_trade_finance_corpus.py` validates manifest samples + mixed split (CI static).
 - `scripts/compose_up_smoke.sh` brings up Compose and probes `/readyz` when Docker is present.
 
+## 2026-11-07 — Remaining code-review follow-ups (intake API + tests + compose smoke)
+
+- `/v1/intake` declares `execution_plan: segment_fanout`, `anticipated_acceptance_state`, and `proposed_segments` when mixed parse artifacts will fan out at the worker.
+- `scripts/compose_up_smoke.sh` tears down with `docker compose down` by default; set `IDP_COMPOSE_SMOKE_DESTROY_VOLUMES=1` to remove volumes.
+- Unit tests: `test_register_fanout_packet`, mixed intake routing; acceptance: `test_automatic_intake_mixed_parse_declares_segment_fanout`.
+
 ## 2026-11-07 — Code review hardening (fan-out + verify scripts)
 
 - Fan-out worker resumes from existing `INTAKE_SEGMENT_FANOUT` without duplicating events.

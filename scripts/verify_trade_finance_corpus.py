@@ -43,15 +43,20 @@ def _verify_sample(path: Path, expected_type: str) -> None:
 
 
 def _verify_mixed(path: Path) -> None:
+    from idp_platform.runtime.intake_router import route_automatic_intake
     from idp_platform.runtime.worker_intake_stages import evaluate_worker_intake_stages
 
-    doc = json.loads(path.read_text(encoding="utf-8"))
+    raw = path.read_bytes()
+    doc = json.loads(raw)
     outcome = evaluate_worker_intake_stages(doc, pinned_document_type_id="commercial_invoice")
     if len(outcome.proposed_segments) != 2:
         raise RuntimeError(f"mixed sample expected 2 segments, got {len(outcome.proposed_segments)}")
     types = {segment["document_type_id"] for segment in outcome.proposed_segments}
     if types != {"commercial_invoice", "packing_list"}:
         raise RuntimeError(f"mixed sample segment types {types}")
+    route, _ = route_automatic_intake(media_type="application/vnd.idp.parse+json", content=raw)
+    if route.execution_plan != "segment_fanout":
+        raise RuntimeError(f"mixed sample expected segment_fanout plan, got {route.execution_plan}")
 
 
 def main() -> int:

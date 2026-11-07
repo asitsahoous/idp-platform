@@ -224,6 +224,37 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
             finally:
                 get_settings.cache_clear()
 
+    def test_automatic_intake_mixed_parse_declares_segment_fanout(self):
+        """POST /v1/intake surfaces segment fan-out before the worker runs."""
+        tenant = f"wk-intake-auto-{uuid4().hex[:8]}"
+        mixed_path = Path(__file__).resolve().parents[2] / "samples" / "trade_finance" / "tf_mixed_invoice_packing.json"
+        payload = mixed_path.read_bytes()
+        with psycopg.connect(self.database_url, autocommit=True) as connection:
+            connection.execute("UPDATE outbox_events SET published_at=now() WHERE published_at IS NULL")
+        with patch.dict(os.environ, self._environment()):
+            get_settings.cache_clear()
+            try:
+                with TestClient(app) as client:
+                    response = client.post(
+                        "/v1/intake",
+                        headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
+                        files={"file": ("mixed.json", payload, "application/vnd.idp.parse+json")},
+                    )
+                    self.assertEqual(response.status_code, 202, response.text)
+                    body = response.json()
+                    self.assertEqual(body["intake"]["execution_plan"], "segment_fanout")
+                    self.assertEqual(body["intake"]["anticipated_acceptance_state"], "SEGMENT_FAN_OUT")
+                    self.assertEqual(len(body["intake"]["proposed_segments"]), 2)
+                    run_id = body["run_id"]
+                    settings = Settings(database_url=self.database_url, artifact_root=Path(self.artifacts.name))
+                    worker = LocalWorker(settings, owner_id="worker-intake-auto")
+                    self.assertTrue(worker.run_once())
+                    parent = client.get(f"/v1/playground/runs/{run_id}", headers=self._headers(tenant)).json()
+                    self.assertEqual(parent["manifest"]["acceptance_state"], "SEGMENT_FAN_OUT")
+                    self.assertEqual(len(parent["manifest"]["child_run_ids"]), 2)
+            finally:
+                get_settings.cache_clear()
+
     def _completed_run(self, client, tenant):
         binding = resolve_domain_binding("insurance", "certificate_of_insurance", "v1")
         fixture = (domain_pack_path("insurance", "certificate_of_insurance", "v1") / binding.fixture_filename).read_bytes()
