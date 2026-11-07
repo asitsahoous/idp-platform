@@ -169,28 +169,46 @@ def gen_bill_of_lading(rng: random.Random, index: int, flaw: str | None) -> dict
     deal = _deal(rng, index)
     (lcity, lcode), (dcity, dcode) = rng.sample(PORTS, 2)
     good = deal["commodity"]["goods"]
+    vessel = rng.choice(VESSELS)
+    voyage = f"V-{rng.randint(10, 99)}"
+    packages = rng.randint(50, 500)
+    gross_kg = f"{rng.randint(1, 20) * 1000}.00"
+    cbm = f"{rng.randint(10, 80)}.00"
     elements = [
-        _text("bl_e01", 50, "BILL OF LADING"),
-        _text("bl_e02", 110, f"B/L No: {deal['bl_no']}"),
-        _text("bl_e03", 170, f"Booking No: BKG-{90000 + index}"),
-        _text("bl_e04", 230, f"Shipper: {deal['exporter']}"),
-        _text("bl_e05", 290, "Consignee: TO ORDER"),
-        _text("bl_e06", 350, f"Notify Party: {deal['buyer']}"),
-        _text("bl_e07", 410, f"Vessel: {rng.choice(VESSELS)}"),
-        _text("bl_e08", 470, f"Voyage No: V-{rng.randint(10, 99)}"),
-        _text("bl_e09", 530, f"Port of Loading: {lcity} ({lcode})"),
-        _text("bl_e10", 590, f"Port of Discharge: {dcity} ({dcode})"),
-        _text("bl_e11", 650, "ORIGINAL"),
-        _text("bl_e14", 690, f"Packing List No: {deal['pl_no']}  Terms of Sale: {deal['incoterm']} (2020)"),
-        {"element_id": "bl_e12", "page": 1, "bbox": [50, 710, 950, 850], "kind": "table", "rows": [
+        _text("doc_e01", 50, "MERIDIAN FORWARDING LTD"),
+        _text("doc_e02", 110, "HOUSE BILL OF LADING — ORIGINAL"),
+        _text("doc_e03", 170, f"B/L No: {deal['bl_no']}"),
+        _text("doc_e04", 230, f"Booking No: BKG-{90000 + index}"),
+        _text("doc_e05", 290, f"Shipper: {deal['exporter']}, Export Division"),
+        _text("doc_e06", 350, "Consignee: TO THE ORDER OF"),
+        _text("doc_e07", 410, f"Notify Party: {deal['buyer']}, Trade Operations"),
+        _text("doc_e08", 470, f"Vessel: {vessel}    Voyage: {voyage}"),
+        _text("doc_e09", 530, f"Port of Loading: {lcity} ({lcode})    Port of Discharge: {dcity} ({dcode})"),
+        {"element_id": "doc_e10", "page": 1, "bbox": [50, 600, 950, 780], "kind": "table", "rows": [
             {"cells": [
-                {"cell_id": f"bl{index}h1", "text": "DESCRIPTION", "bbox": [50, 710, 650, 740], "row_type": "header"},
-                {"cell_id": f"bl{index}h2", "text": "GROSS KG", "bbox": [650, 710, 800, 740], "row_type": "header"}]},
+                {"cell_id": f"bl{index}h1", "text": "LINE", "bbox": [50, 600, 120, 640], "row_type": "header"},
+                {"cell_id": f"bl{index}h2", "text": "DESCRIPTION", "bbox": [120, 600, 480, 640], "row_type": "header"},
+                {"cell_id": f"bl{index}h3", "text": "MARKS", "bbox": [480, 600, 580, 640], "row_type": "header"},
+                {"cell_id": f"bl{index}h4", "text": "PACKAGES", "bbox": [580, 600, 680, 640], "row_type": "header"},
+                {"cell_id": f"bl{index}h5", "text": "GROSS WEIGHT KG", "bbox": [680, 600, 830, 640], "row_type": "header"},
+                {"cell_id": f"bl{index}h6", "text": "MEAS. CBM", "bbox": [830, 600, 950, 640], "row_type": "header"}]},
             {"cells": [
-                {"cell_id": f"bl{index}r1", "text": good, "bbox": [50, 740, 650, 780]},
-                {"cell_id": f"bl{index}r2", "text": f"{rng.randint(1, 20) * 1000}.00", "bbox": [650, 740, 800, 780]}]},
+                {"cell_id": f"bl{index}r1", "text": "1", "bbox": [50, 640, 120, 700]},
+                {"cell_id": f"bl{index}r2", "text": good, "bbox": [120, 640, 480, 700]},
+                {"cell_id": f"bl{index}r3", "text": f"MK-{index}", "bbox": [480, 640, 580, 700]},
+                {"cell_id": f"bl{index}r4", "text": str(packages), "bbox": [580, 640, 680, 700]},
+                {"cell_id": f"bl{index}r5", "text": gross_kg, "bbox": [680, 640, 830, 700]},
+                {"cell_id": f"bl{index}r6", "text": cbm, "bbox": [830, 640, 950, 700]}]},
+            {"cells": [
+                {"cell_id": f"bl{index}t1", "text": "TOTAL", "bbox": [50, 700, 120, 750], "row_type": "total"},
+                {"cell_id": f"bl{index}t2", "text": "TOTAL", "bbox": [120, 700, 480, 750], "row_type": "total"},
+                {"cell_id": f"bl{index}t3", "text": "-", "bbox": [480, 700, 580, 750], "row_type": "total"},
+                {"cell_id": f"bl{index}t4", "text": str(packages), "bbox": [580, 700, 680, 750], "row_type": "total"},
+                {"cell_id": f"bl{index}t5", "text": gross_kg, "bbox": [680, 700, 830, 750], "row_type": "total"},
+                {"cell_id": f"bl{index}t6", "text": cbm, "bbox": [830, 700, 950, 750], "row_type": "total"}]},
         ]},
-        {"element_id": "bl_e13", "page": 1, "bbox": [650, 900, 900, 1080],
+        _text("doc_e11", 800, f"Packing List No: {deal['pl_no']}  Terms of Sale: {deal['incoterm']} (2020)"),
+        {"element_id": "doc_e12", "page": 1, "bbox": [650, 900, 900, 1080],
          "kind": "signature_region", "text": "PRESENT"},
     ]
     return _artifact("bill_of_lading", index, elements)

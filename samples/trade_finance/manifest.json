@@ -84,7 +84,7 @@
    "sector_id": "trade_finance",
    "document_type_id": "insurance_document",
    "source_sha256": "a72e4d32f1d48c9063804f1a43acec86c8cb6e1562ab64a6b4c1754a9132224a",
-   "flaw": null
+   "flaw": "missing_field"
   },
   {
    "file": "tf_certificate_of_origin_00013.json",
