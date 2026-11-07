@@ -54,10 +54,10 @@ def _jsonable(value):
 
 
 _SHELL = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>IDP Playground</title>
+<html lang="en"><head><meta charset="utf-8"><title>Iron Mountain IDP Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/playground/assets/playground.css"></head>
-<body><header><h1>IDP Playground</h1>
+<body><header><h1>Iron Mountain IDP Studio</h1><p class="sub">Local-first processing · governed continual learning</p>
 <form id="token-form"><label>Bearer token <input id="token" type="password" autocomplete="off" required></label>
 <button type="submit">Use token</button><span id="who"></span></form></header>
 <nav id="tabs"></nav><main id="view"><p>Enter a bearer token to begin.</p></main>
@@ -109,14 +109,19 @@ def run_detail(request: Request, run_id: UUID) -> JSONResponse:
     stage_records = state.playground.document_stage_summary(principal.tenant_id, run_id)
     extraction = (manifest or {}).get("extraction") if isinstance(manifest, dict) and not manifest.get("error") else None
     missing_evidence = sorted(f for f, r in (extraction or {}).items() if not (r or {}).get("evidence"))
+    routing = []
+    if isinstance(manifest, dict) and not manifest.get("error"):
+        routing = manifest.get("routing_decisions") or []
     return JSONResponse(_jsonable({
         "run": run,
         "pins": summarize_pins(context),
         "events": state.repository.list_events(principal.tenant_id, run_id) or [],
         "artifacts": artifacts,
         "manifest": manifest,
+        "routing_decisions": routing,
         "field_occurrences": occurrences,
         "missing_evidence": missing_evidence,
+        "stage_records": stage_records,
         "stages": _stage_bar(stage_records, manifest_ref, extraction, occurrences),
         "packets": state.playground.packet_links(principal.tenant_id, run_id),
     }))
@@ -129,10 +134,14 @@ def _stage_bar(stage_records: list[dict], manifest_ref: Any, extraction: Any, oc
         return rows[-1] if rows else None
 
     classification = latest("CLASSIFICATION")
+    segmentation = latest("SEGMENTATION")
     decided = sum(1 for o in occurrences if o["decisions"])
     return [
+        {"stage": "intake", "state": "recorded", "detail": "source bound"},
         {"stage": "classify", "state": classification["disposition"] if classification else "not executed",
-         "detail": classification["reason_code"] if classification else None},
+         "detail": classification["document_type_id"] or classification["reason_code"] if classification else None},
+        {"stage": "split", "state": segmentation["disposition"] if segmentation else "not executed",
+         "detail": segmentation["reason_code"] if segmentation else None},
         {"stage": "parse", "state": "recorded" if manifest_ref else "not executed", "detail": None},
         {"stage": "extract", "state": "recorded" if extraction is not None else "not executed", "detail": None},
         {"stage": "review", "state": ("in progress" if decided < len(occurrences) else "complete") if occurrences else "not executed",
@@ -482,6 +491,12 @@ def propose_from_pattern(
 def list_pattern_proposals(request: Request) -> list[dict]:
     principal = _principal(request, *_REVIEW_ROLES)
     return _jsonable(request.app.state.patterns.list_proposals(principal.tenant_id))
+
+
+@router.get("/v1/playground/improvement-ledger")
+def improvement_ledger(request: Request, limit: int = 50) -> list[dict]:
+    principal = _principal(request, "admin")
+    return _jsonable(request.app.state.ledger.list_entries(principal.tenant_id, limit))
 
 
 @router.get("/v1/playground/promotion")

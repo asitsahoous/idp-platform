@@ -17,6 +17,7 @@ AUDIT_TABLES = (
     ("releases", "created_at"), ("release_evaluations", "created_at"), ("release_approvals", "created_at"),
     ("release_events", "event_id"), ("routing_decisions", "created_at"), ("tripwire_events", "tripwire_id"),
     ("learning_freezes", "freeze_id"), ("retention_policies", "policy_id"),
+    ("improvement_ledger_entries", "created_at"),
 )
 _ELIGIBILITY = {
     "ARTIFACTS": "SELECT count(*) AS n FROM package_runs WHERE tenant_id=%s AND created_at < now() - make_interval(days => %s)",

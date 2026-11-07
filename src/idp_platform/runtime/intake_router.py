@@ -1,0 +1,78 @@
+"""Automatic intake routing: classify sources and resolve executable bindings."""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any
+
+from idp_platform.contracts.packet import StageDisposition
+from idp_platform.domains.document_types import classification_markers
+from idp_platform.domains.registry import resolve_executable_binding
+from idp_platform.runtime.packet_stages import (
+    classify,
+    extraction_registered,
+    page_texts,
+)
+
+
+class IntakeRoutingError(ValueError):
+    """Classification cannot route to an extractable harness without review."""
+
+
+@dataclass(frozen=True, slots=True)
+class AutomaticIntakeRoute:
+    sector_id: str
+    document_type_id: str
+    type_version: str
+    disposition: StageDisposition
+    reason_code: str | None
+    scores: dict[str, int]
+
+
+def _classify_parse_artifact(parse_artifact: dict[str, Any]) -> AutomaticIntakeRoute:
+    candidates = tuple(sorted(classification_markers().keys()))
+    texts = page_texts(parse_artifact)
+    combined = "\n".join(texts[page] for page in sorted(texts))
+    result = classify(combined, candidates)
+    if result.disposition is not StageDisposition.KNOWN or result.document_type_id is None:
+        raise IntakeRoutingError(
+            f"Document type is {result.disposition.value} ({result.reason_code or 'no route'})"
+        )
+    if not extraction_registered(result.document_type_id):
+        raise IntakeRoutingError(
+            f"Type {result.document_type_id} is recognized but not extractable locally; review is required"
+        )
+    binding = resolve_executable_binding(result.document_type_id)
+    return AutomaticIntakeRoute(
+        binding.sector_id,
+        binding.document_type_id,
+        binding.version,
+        result.disposition,
+        result.reason_code,
+        result.scores,
+    )
+
+
+def route_automatic_intake(*, media_type: str, content: bytes) -> tuple[AutomaticIntakeRoute, dict[str, Any] | None]:
+    """Return an extractable binding after classification, or raise IntakeRoutingError."""
+    parse_sources = {"application/vnd.idp.parse+json", "application/json"}
+    binary_sources = {"application/pdf", "image/png", "image/jpeg", "image/tiff"}
+    if media_type in parse_sources:
+        parse_artifact = json.loads(content)
+        if not isinstance(parse_artifact, dict):
+            raise IntakeRoutingError("Saved parse artifact must be a JSON object")
+        return _classify_parse_artifact(parse_artifact), parse_artifact
+    if media_type in binary_sources:
+        from idp_platform.contracts.base import ArtifactRef
+        from idp_platform.providers.docling_sandbox_parser import DoclingSandboxParser
+
+        digest = __import__("hashlib").sha256(content).hexdigest()
+        ref = ArtifactRef(
+            artifact_id=f"intake/{digest[:16]}",
+            sha256=digest,
+            media_type=media_type,
+            byte_length=len(content),
+        )
+        parse_artifact = DoclingSandboxParser().parse(ref, content)
+        return _classify_parse_artifact(parse_artifact), parse_artifact
+    raise IntakeRoutingError("Unsupported media type for automatic intake")

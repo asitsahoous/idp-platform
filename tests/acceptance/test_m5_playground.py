@@ -134,6 +134,29 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
                 get_settings.cache_clear()
 
 
+    def test_automatic_intake_classifies_and_queues_without_type_form(self):
+        binding = resolve_domain_binding("insurance", "certificate_of_insurance", "v1")
+        fixture = (domain_pack_path("insurance", "certificate_of_insurance", "v1") / binding.fixture_filename).read_bytes()
+        tenant = f"intake-{uuid4().hex[:8]}"
+        with psycopg.connect(self.database_url, autocommit=True) as connection:
+            connection.execute("UPDATE outbox_events SET published_at=now() WHERE published_at IS NULL")
+        with patch.dict(os.environ, self._environment()):
+            get_settings.cache_clear()
+            try:
+                with TestClient(app) as client:
+                    response = client.post(
+                        "/v1/intake",
+                        headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
+                        files={"file": ("parse.json", fixture, "application/vnd.idp.parse+json")},
+                    )
+                    self.assertEqual(response.status_code, 202, response.text)
+                    body = response.json()
+                    self.assertEqual(body["intake"]["mode"], "automatic")
+                    self.assertEqual(body["intake"]["document_type_id"], "certificate_of_insurance")
+                    self.assertEqual(body["type_snapshot"]["document_type_id"], "certificate_of_insurance")
+            finally:
+                get_settings.cache_clear()
+
     def _completed_run(self, client, tenant):
         binding = resolve_domain_binding("insurance", "certificate_of_insurance", "v1")
         fixture = (domain_pack_path("insurance", "certificate_of_insurance", "v1") / binding.fixture_filename).read_bytes()

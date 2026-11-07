@@ -394,6 +394,20 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - Scoped trust-gate exception `rule_id` to `calibration_trust_gate:{field_id}`, moved scan-quality Tier 0→1 bump into `route()`, changed `scripts/scaffold_document_type.py` cell stub `guidance` to `list[str]`, and added `packing_list.py` and `calibration.py` to `graph_registry.py` digest inputs.
 - Leftover (intentionally skipped per scope): `DOCUMENT_TYPE` SQL check-constraint migration and live browser `scripts/ui_smoke.py`.
 
+## 2026-11-07 — Automatic intake API + playground default
+
+- `POST /v1/intake` with `route_automatic_intake` (marker classify → executable binding).
+- Agent aliases `GET /v1/runs/{id}` and `/events`.
+- Playground default upload uses `/v1/intake`; fixture override checkbox for `/v1/packages`.
+- Acceptance: `test_automatic_intake_classifies_and_queues_without_type_form` (45 tests total).
+
+## 2026-11-07 — Continual learning + Studio shell increment
+
+- Migrations `020_learning_candidate_document_type.sql` and `021_improvement_ledger.sql`.
+- `ImprovementLedger` records candidate drafts, release create/approve, and tripwires; exported via `audit_export`.
+- Playground rebranded to Iron Mountain IDP Studio; routing decisions, WAITING_REVIEW resume, improvement ledger tab.
+- `DOCUMENT_TYPE` candidate path in API/repository with `element_kind=taxonomy`.
+
 ## 2026-11-07 — Routing profile JSON-canonical pin check (acceptance green)
 
 - Root cause: `extract` compared pinned `routing_profile` from JSONB (`[]` for empty

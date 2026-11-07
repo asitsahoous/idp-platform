@@ -51,7 +51,15 @@ function fail(error) { view.prepend(el("p", { class: "error", role: "alert" }, e
 function stopPolling() { if (timer) { clearInterval(timer); timer = null; } }
 const tile = (label, value, note) => el("div", { class: "tile" }, el("div", { class: "tile-value" }, value), el("div", { class: "tile-label" }, label), note ? el("small", {}, note) : null);
 
-const TABS = { Runs: showRuns, Packets: showPackets, Evaluations: showEvaluations, Candidates: showCandidates, Patterns: showPatterns, Promotion: showPromotion };
+const TABS = {
+  Process: showRuns,
+  Packets: showPackets,
+  Review: showReviewQueue,
+  Evaluate: showEvaluations,
+  Govern: showGovern,
+  Developer: showDeveloper,
+  Ledger: showLedger,
+};
 
 function renderTabs(active) {
   tabs.replaceChildren(...Object.keys(TABS).map((name) =>
@@ -113,11 +121,119 @@ function uploadCard(contract) {
     if (e.dataTransfer.files.length) { file.files = e.dataTransfer.files; show(); }
   });
   file.addEventListener("change", show);
+  const fixtureOverride = el("input", { type: "checkbox", id: "fixture-override", name: "fixture_override" });
   const form = el("form", { id: "upload", onsubmit: submitUpload },
-    el("label", {}, "Sector ", sector), el("label", {}, "Document type ", type), el("label", {}, "Version ", version),
-    drop, el("label", {}, "File ", file), el("button", { type: "submit" }, "Submit package"));
-  return section("Upload", form, status,
-    el("p", { class: "hint" }, "Accepted: " + contract.accepted_media_types.join(", ") + ". Maximum " + limitMb + " MB. " + contract.tier));
+    el("details", {}, el("summary", {}, "Fixture routing (developer override)"),
+      el("label", {}, fixtureOverride, " Force sector / document type / version (skips automatic classify)"),
+      el("label", {}, "Sector ", sector), el("label", {}, "Document type ", type), el("label", {}, "Version ", version)),
+    drop, el("label", {}, "File ", file), el("button", { type: "submit" }, "Submit"));
+  return section("Upload document or packet", form, status,
+    el("p", { class: "hint" }, "Accepted: " + contract.accepted_media_types.join(", ") + ". Maximum " + limitMb + " MB. "
+      + contract.tier + " Local-first processing; data stays on this machine."));
+}
+
+async function showReviewQueue() {
+  renderTabs("Review");
+  const runs = await json("/v1/playground/runs");
+  const needs = runs.filter((r) => REVIEW_STATES.includes(r.status));
+  view.replaceChildren(
+    section("Needs attention", needs.length ? table([
+      { label: "Run", render: (r) => short(r.run_id) },
+      { label: "Status", render: (r) => chip(r.status, "amber") },
+      { label: "Type", render: (r) => r.sector_id + "/" + r.document_type_id },
+      { label: "Open", render: (r) => el("button", { onclick: () => showRun(r.run_id) }, "Open") },
+    ], needs) : el("p", {}, "No runs waiting for review.")),
+  );
+}
+
+async function showGovern() {
+  await showPromotion();
+}
+
+async function showDeveloper() {
+  renderTabs("Developer");
+  const patterns = {
+    upload: { method: "POST", path: "/v1/intake", headers: ["Authorization: Bearer …", "Idempotency-Key: …"], body: "multipart file" },
+    poll: { method: "GET", path: "/v1/runs/{run_id}" },
+    events: { method: "GET", path: "/v1/runs/{run_id}/events" },
+    evidence: { method: "GET", path: "/v1/playground/runs/{run_id}" },
+    review: { method: "POST", path: "/v1/packages/{run_id}/review-decision", note: "human or authorized agent only" },
+  };
+  view.replaceChildren(
+    section("Agent-safe local patterns", el("p", { class: "hint" }, "Read-only polling plus explicit review mutations. No runtime configuration endpoints."),
+      el("pre", {}, pretty(patterns))),
+    section("Immutable learning", el("p", {}, "Candidates and patterns are DRAFT-only until held-out evaluation and approval."),
+      el("button", { onclick: () => open("Govern") }, "Open govern tab")),
+  );
+}
+
+function lanePane(data) {
+  const stages = el("ul", { class: "timeline" }, (data.stage_records || []).map((row) =>
+    el("li", {}, el("strong", {}, row.stage), " · ", chip(row.disposition || "recorded"),
+      row.document_type_id ? " · " + row.document_type_id : "",
+      row.reason_code ? " (" + row.reason_code + ")" : "")));
+  const packetList = data.packets.length ? el("ul", { class: "timeline" },
+    data.packets.map((p) => el("li", {}, short(p.packet_id), " ", p.document_type_id, " ", chip(p.status)))) : el("p", { class: "hint" }, "Not linked to a packet.");
+  return el("div", {}, el("h3", {}, "Timeline"), stageBar(data.stages), el("h4", {}, "Stage records"), stages, el("h4", {}, "Packets"), packetList);
+}
+
+function resultsPane(data) {
+  const manifest = data.manifest;
+  const summary = manifest && !manifest.error
+    ? el("p", {}, "Acceptance ", chip(manifest.acceptance_state || "unknown"), "; exceptions: ", (manifest.exception_fields || []).join(", ") || "none")
+    : el("p", {}, "No verified manifest yet.");
+  const fields = manifest && manifest.extraction
+    ? el("div", { class: "cards" }, Object.entries(manifest.extraction).map(([fid, val]) =>
+      el("div", { class: "card" }, el("strong", {}, fid), el("pre", {}, pretty(val)))))
+    : null;
+  return el("div", {}, summary, fields, el("details", {}, el("summary", {}, "Raw manifest JSON"),
+    el("pre", {}, manifest ? pretty(manifest) : "—")));
+}
+
+async function showLedger() {
+  renderTabs("Ledger");
+  const rows = await json("/v1/playground/improvement-ledger");
+  view.replaceChildren(section("Improvement ledger (append-only)", rows.length ? table([
+    { label: "When", key: "created_at" },
+    { label: "Kind", key: "entry_kind" },
+    { label: "Aggregate", render: (r) => r.aggregate_type + " " + short(r.aggregate_id) },
+    { label: "Summary", render: (r) => JSON.stringify(r.summary) },
+  ], rows) : el("p", {}, "No ledger entries yet.")));
+}
+
+function routingSection(decisions) {
+  if (!decisions || !decisions.length) return section("Model routing", el("p", { class: "hint" }, "No per-element routing decisions on this manifest."));
+  return section("Model routing", table([
+    { label: "Field", key: "field_id" },
+    { label: "Profile", key: "model_profile" },
+    { label: "Tier", render: (r) => String(r.tier ?? "") },
+    { label: "Attempt", render: (r) => String(r.attempt ?? "") },
+    { label: "Reason", key: "reason_code" },
+  ], decisions));
+}
+
+function packageResumePanel(runId, status) {
+  if (!["PARKED", "WAITING_REVIEW"].includes(status)) return null;
+  const note = el("p", { class: "hint" });
+  return section("Package review gate",
+    el("p", {}, "Package-level review is required before the graph can resume."),
+    el("button", { onclick: async () => {
+      try {
+        const decisionId = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now());
+        await api("/v1/packages/" + runId + "/review-decision", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            decision_id: decisionId,
+            action: "ACCEPT_EXCEPTIONS",
+            decided_at: new Date().toISOString(),
+            rationale_code: "playground_resume",
+          }),
+        });
+        note.textContent = "Resume queued; worker will continue the same checkpoint thread.";
+        await showRun(runId);
+      } catch (e) { fail(e); }
+    } }, "Accept exceptions and queue resume"), note);
 }
 
 async function showRuns() {
@@ -136,9 +252,22 @@ async function showRuns() {
 
 async function submitUpload(event) {
   event.preventDefault();
-  const form = new FormData(event.target);
+  const formEl = event.target;
+  const fileInput = formEl.querySelector('input[type="file"]');
+  if (!fileInput || !fileInput.files.length) return;
+  const body = new FormData();
+  body.append("file", fileInput.files[0]);
+  const useFixture = formEl.querySelector("#fixture-override")?.checked;
+  if (useFixture) {
+    body.append("sector_id", formEl.querySelector('select')?.value || "trade_finance");
+    const selects = formEl.querySelectorAll("select");
+    if (selects[1]) body.append("document_type_id", selects[1].value);
+    if (selects[2]) body.append("type_version", selects[2].value);
+  }
   try {
-    const response = await api("/v1/packages", { method: "POST", body: form, headers: { "Idempotency-Key": crypto.randomUUID() } });
+    const response = await api(useFixture ? "/v1/packages" : "/v1/intake", {
+      method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
     const result = await response.json();
     await showRun(result.run_id);
   } catch (error) { fail(error); }
@@ -181,21 +310,28 @@ const reviewUi = {}; // per-run UI state that survives redraws: selected field, 
 
 async function showRun(runId) {
   stopPolling();
-  renderTabs("Runs");
+  renderTabs("Process");
   const draw = async () => {
     const data = await json("/v1/playground/runs/" + runId);
     view.replaceChildren(
-      el("button", { onclick: () => open("Runs") }, "Back to runs"),
-      section("Run " + data.run.run_id, el("p", {}, "Status: ", chip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
+      ...[
+        el("button", { onclick: () => open("Process") }, "Back to process"),
+        section("Run " + data.run.run_id, el("p", {}, "Status: ", chip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
+        packageResumePanel(runId, data.run.status),
       section("Immutable pins", pinsTable(data.pins)),
+      routingSection(data.routing_decisions),
+      section("Run workspace", el("div", { class: "studio-three" },
+        el("div", { class: "pane" }, lanePane(data)),
+        el("div", { class: "pane" }, reviewPanel(runId, data)),
+        el("div", { class: "pane" }, resultsPane(data)))),
       section("Artifacts", artifactList(runId, data.artifacts)),
-      section("Extracted fields and evidence", evidence(data.manifest)),
-      section("Human review (append-only)", reviewPanel(runId, data)),
       section("Packets", packetLinks(runId, data)),
-      section("Events", table([
-        { label: "#", key: "event_id" }, { label: "Type", key: "event_type" }, { label: "At", key: "occurred_at" },
-        { label: "Payload", render: (e) => JSON.stringify(e.payload) },
-      ], data.events)));
+        section("Events", table([
+          { label: "#", key: "event_id" }, { label: "Type", key: "event_type" }, { label: "At", key: "occurred_at" },
+          { label: "Payload", render: (e) => JSON.stringify(e.payload) },
+        ], data.events)),
+      ].filter(Boolean),
+    );
     return data.run.status;
   };
   try {
@@ -613,6 +749,7 @@ function scoreTiles(metrics) {
 }
 
 async function showEvaluations() {
+  renderTabs("Evaluate");
   const rows = await json("/v1/playground/evaluations");
   view.replaceChildren(section("Evaluations (admin)", el("p", { class: "hint" }, "Each metric is shown separately. No combined score is computed; omission and fabrication are never merged."),
     ...(rows.length ? rows.map((r) => el("div", { class: "scorecard" },
@@ -624,8 +761,10 @@ async function showEvaluations() {
 const NOT_REPORTED = chip("not reported", "neutral");
 
 async function showCandidates() {
+  renderTabs("Govern");
   const rows = await json("/v1/learning-candidates");
-  view.replaceChildren(section("Learning candidates (draft only, read-only gate view)", rows.length ? table([
+  view.replaceChildren(el("button", { onclick: () => open("Govern") }, "Back to govern"),
+    section("Learning candidates (draft only, read-only gate view)", rows.length ? table([
     { label: "Candidate", render: (r) => short(r.candidate_id) }, { label: "Kind", key: "candidate_kind" },
     { label: "Element", key: "element_kind" }, { label: "Status", render: (r) => chip(r.status, "amber") },
     { label: "ECE", render: () => NOT_REPORTED.cloneNode(true) }, { label: "Cost", render: () => NOT_REPORTED.cloneNode(true) },
@@ -636,16 +775,17 @@ async function showCandidates() {
 async function showPatterns() {
   const [snapshots, proposals] = await Promise.all([json("/v1/playground/patterns"), json("/v1/playground/pattern-proposals")]);
   const aggregate = el("button", { onclick: async () => {
-    try { await api("/v1/playground/patterns/aggregate", { method: "POST" }); await open("Patterns"); } catch (e) { fail(e); }
+    try { await api("/v1/playground/patterns/aggregate", { method: "POST" }); await showPatterns(); } catch (e) { fail(e); }
   } }, "Aggregate review decisions");
   const propose = async (snapshot) => {
     try {
       await api("/v1/playground/patterns/" + snapshot.snapshot_id + "/proposals", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } });
-      await open("Patterns");
+      await showPatterns();
     } catch (e) { fail(e); }
   };
   const counts = (obj) => Object.entries(obj || {}).map(([k, v]) => [chip(k + " × " + v, "reason"), " "]);
-  view.replaceChildren(
+  renderTabs("Govern");
+  view.replaceChildren(el("button", { onclick: () => open("Govern") }, "Back to govern"),
     section("Pattern memory (tenant-scoped, append-only)", aggregate, snapshots.length ? table([
       { label: "Document type", key: "document_type_id" }, { label: "Element", key: "element_type" },
       { label: "Layout", key: "layout_family" }, { label: "Samples", key: "sample_count" },
@@ -658,7 +798,7 @@ async function showRelease(releaseId) {
   const [detail, monitoring] = await Promise.all([json("/v1/releases/" + releaseId), json("/v1/releases/" + releaseId + "/monitoring")]);
   const latest = detail.evaluations[detail.evaluations.length - 1];
   view.replaceChildren(
-    el("button", { onclick: () => open("Promotion") }, "Back to promotion"),
+    el("button", { onclick: () => open("Govern") }, "Back to govern"),
     section("Release " + short(releaseId) + " (read-only)", el("p", {}, "State: ", chip(detail.state, detail.state === "DEMOTED" ? "red" : "amber"),
       " · learning frozen: ", String(detail.learning_frozen)), el("p", { class: "hint" }, "Promotion, approval and rollback are administrator API operations and are deliberately not offered here.")),
     section("Gates", el("div", { class: "tiles" },
@@ -673,13 +813,18 @@ async function showRelease(releaseId) {
 }
 
 async function showPromotion() {
+  renderTabs("Govern");
   const [status, releases] = await Promise.all([json("/v1/playground/promotion"), json("/v1/releases").catch(() => null)]);
+  const shortcuts = el("p", {}, el("button", { onclick: () => showCandidates() }, "Candidates"),
+    " ", el("button", { onclick: () => showPatterns() }, "Patterns"));
   if (releases === null) {
-    view.replaceChildren(section("Promotion status", el("p", {}, "Freeze: " + (status.learning_frozen ? "frozen" : "not frozen") + ". The release list needs a reviewer or administrator token.")));
+    view.replaceChildren(section("Govern", shortcuts,
+      el("p", {}, "Freeze: " + (status.learning_frozen ? "frozen" : "not frozen") + ". The release list needs a reviewer or administrator token.")));
     return;
   }
   view.replaceChildren(
-    section("Promotion status", el("div", { class: "tiles" }, tile("Learning freeze", status.learning_frozen ? "frozen" : "not frozen"),
+    section("Govern", shortcuts,
+      el("div", { class: "tiles" }, tile("Learning freeze", status.learning_frozen ? "frozen" : "not frozen"),
       Object.entries(status.releases_by_state).map(([state, n]) => tile(state, n)))),
     section("Releases (read-only)", releases.length ? table([
       { label: "Release", render: (r) => short(r.release_id) }, { label: "Candidate", render: (r) => r.candidate_kind + " " + short(r.candidate_id) },
@@ -692,7 +837,7 @@ document.getElementById("token-form").addEventListener("submit", async (event) =
   sessionStorage.setItem("idp-token", document.getElementById("token").value.trim());
   document.getElementById("token").value = "";
   who.textContent = "Token stored for this tab only.";
-  await open("Runs");
+  await open("Process");
 });
 
-if (token()) { who.textContent = "Token stored for this tab only."; open("Runs"); }
+if (token()) { who.textContent = "Token stored for this tab only."; open("Process"); }

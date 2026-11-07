@@ -1,0 +1,26 @@
+from __future__ import annotations
+
+import json
+import unittest
+from pathlib import Path
+
+from idp_platform.domains.registry import domain_pack_path, resolve_domain_binding
+from idp_platform.runtime.intake_router import IntakeRoutingError, route_automatic_intake
+
+
+class IntakeRouterTests(unittest.TestCase):
+    def test_parse_fixture_routes_insurance_without_explicit_type(self) -> None:
+        binding = resolve_domain_binding("insurance", "certificate_of_insurance", "v1")
+        fixture = (domain_pack_path("insurance", "certificate_of_insurance", "v1") / binding.fixture_filename).read_bytes()
+        route, _ = route_automatic_intake(media_type="application/vnd.idp.parse+json", content=fixture)
+        self.assertEqual(route.document_type_id, "certificate_of_insurance")
+        self.assertEqual(route.sector_id, "insurance")
+
+    def test_unknown_text_fails_closed(self) -> None:
+        blob = json.dumps({"pages": [{"page_number": 1}], "elements": [{"page": 1, "text": "unrelated note"}]}).encode()
+        with self.assertRaises(IntakeRoutingError):
+            route_automatic_intake(media_type="application/json", content=blob)
+
+
+if __name__ == "__main__":
+    unittest.main()

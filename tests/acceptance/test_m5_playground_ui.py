@@ -60,7 +60,10 @@ class PlaygroundUiAcceptanceTests(_playground.PlaygroundAcceptanceTests):
                     head = self._headers(tenant, roles=("reviewer",))
                     detail = client.get(f"/v1/playground/runs/{run_id}", headers=head).json()
                     stages = {s["stage"]: s["state"] for s in detail["stages"]}
-                    self.assertEqual(list(stages), ["classify", "parse", "extract", "review", "manifest"])
+                    self.assertEqual(
+                        list(stages),
+                        ["intake", "classify", "split", "parse", "extract", "review", "manifest"],
+                    )
                     self.assertEqual((stages["classify"], stages["review"]), ("not executed", "not executed"))
                     self.assertEqual((stages["extract"], stages["manifest"]), ("recorded", "recorded"))
                     self.assertIsInstance(detail["missing_evidence"], list)

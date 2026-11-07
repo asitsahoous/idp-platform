@@ -49,6 +49,7 @@ from idp_platform.domains.registry import (
     resolve_type_snapshot,
 )
 from idp_platform.runtime.graph_registry import current_graph_build
+from idp_platform.runtime.intake_router import AutomaticIntakeRoute, IntakeRoutingError, route_automatic_intake
 from idp_platform.storage.artifact_store import LocalFilesystemArtifactStore
 from idp_platform.storage.database import apply_migrations, create_pool
 from idp_platform.storage.execution_repository import (
@@ -119,6 +120,11 @@ class LearningCandidateInput(BaseModel):
             raise ValueError("ELEMENT_SKILL candidates must not name a document type")
         if self.candidate_kind is CandidateKind.TYPE_ELEMENT_CELL and self.document_type_id is None:
             raise ValueError("TYPE_ELEMENT_CELL candidates require a document type")
+        if self.candidate_kind is CandidateKind.DOCUMENT_TYPE:
+            if self.document_type_id is None:
+                raise ValueError("DOCUMENT_TYPE candidates require a proposed document_type_id")
+            if self.element_kind != "taxonomy":
+                raise ValueError("DOCUMENT_TYPE candidates must use element_kind=taxonomy")
         return self
 
 
@@ -180,13 +186,16 @@ async def lifespan(app: FastAPI):
     pool = create_pool(settings.database_url)
     app.state.settings = settings
     app.state.pool = pool
-    app.state.repository = ExecutionRepository(pool)
+    from idp_platform.storage.improvement_ledger import ImprovementLedger
+
+    app.state.ledger = ImprovementLedger(pool)
+    app.state.repository = ExecutionRepository(pool, ledger=app.state.ledger)
     app.state.packet_repository = PacketRepository(pool)
     app.state.field_reviews = FieldReviewRepository(pool)
     app.state.datasets = DatasetRepository(pool)
     app.state.playground = PlaygroundRepository(pool)
     app.state.patterns = PatternMemoryRepository(pool)
-    app.state.releases = ReleaseRepository(pool)
+    app.state.releases = ReleaseRepository(pool, ledger=app.state.ledger)
     app.state.ops = OpsRepository(pool)
     app.state.artifacts = LocalFilesystemArtifactStore(settings.artifact_root)
     try:
@@ -302,18 +311,18 @@ def health(request: Request) -> dict[str, str]:
     return readiness(request)
 
 
-@app.post("/v1/packages", status_code=202)
-def submit_package(
+def _register_package(
     request: Request,
-    file: Annotated[UploadFile, File(...)],
-    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
-    sector_id: Annotated[str, Form()] = "trade_finance",
-    document_type_id: Annotated[str, Form()] = "bill_of_lading",
-    type_version: Annotated[str, Form()] = "v1",
+    *,
+    tenant: str,
+    content: bytes,
+    media_type: str,
+    sector_id: str,
+    document_type_id: str,
+    type_version: str,
+    idempotency_key: str,
+    intake_meta: dict[str, Any] | None = None,
 ) -> JSONResponse:
-    tenant = _tenant(request)
-    if not idempotency_key.strip() or len(idempotency_key) > 200:
-        raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
     settings = request.app.state.settings
     try:
         snapshot = resolve_type_snapshot(sector_id, document_type_id, type_version)
@@ -327,13 +336,6 @@ def submit_package(
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
-    content = file.file.read(settings.max_upload_bytes + 1)
-    if not content:
-        raise HTTPException(400, "Uploaded file is empty")
-    if len(content) > settings.max_upload_bytes:
-        raise HTTPException(413, f"Upload exceeds {settings.max_upload_bytes} bytes")
-    media_type = file.content_type or "application/octet-stream"
-    _require_supported_source(media_type, content)
     digest = hashlib.sha256(content).hexdigest()
     artifact = request.app.state.artifacts.put(f"sha256/{digest}", content, media_type)
     artifact_dict = asdict(artifact)
@@ -382,20 +384,93 @@ def submit_package(
         result = request.app.state.repository.submit_package(submission)
     except IdempotencyConflict as exc:
         raise HTTPException(409, str(exc)) from exc
-    return JSONResponse(
-        status_code=202 if result.created else 200,
-        content={
-            "run_id": str(result.run_id),
-            "status": result.status,
-            "created": result.created,
-            "source_sha256": artifact.sha256,
-            "type_snapshot": {
-                "sector_id": snapshot.sector_id,
-                "document_type_id": snapshot.document_type_id,
-                "version": snapshot.version,
-                "digest": snapshot.digest,
-            },
+    payload: dict[str, Any] = {
+        "run_id": str(result.run_id),
+        "status": result.status,
+        "created": result.created,
+        "source_sha256": artifact.sha256,
+        "type_snapshot": {
+            "sector_id": snapshot.sector_id,
+            "document_type_id": snapshot.document_type_id,
+            "version": snapshot.version,
+            "digest": snapshot.digest,
         },
+    }
+    if intake_meta:
+        payload["intake"] = intake_meta
+    return JSONResponse(status_code=202 if result.created else 200, content=payload)
+
+
+def _read_upload(settings: Any, file: UploadFile) -> tuple[bytes, str]:
+    content = file.file.read(settings.max_upload_bytes + 1)
+    if not content:
+        raise HTTPException(400, "Uploaded file is empty")
+    if len(content) > settings.max_upload_bytes:
+        raise HTTPException(413, f"Upload exceeds {settings.max_upload_bytes} bytes")
+    media_type = file.content_type or "application/octet-stream"
+    _require_supported_source(media_type, content)
+    return content, media_type
+
+
+@app.post("/v1/intake", status_code=202)
+def submit_intake(
+    request: Request,
+    file: Annotated[UploadFile, File(...)],
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> JSONResponse:
+    """Upload-first intake: classify locally and route to a registered harness when confident."""
+    _require(request, "operator", "reviewer", "admin")
+    tenant = _tenant(request)
+    if not idempotency_key.strip() or len(idempotency_key) > 200:
+        raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
+    settings = request.app.state.settings
+    content, media_type = _read_upload(settings, file)
+    try:
+        route, _parse = route_automatic_intake(media_type=media_type, content=content)
+    except IntakeRoutingError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    assert isinstance(route, AutomaticIntakeRoute)
+    return _register_package(
+        request,
+        tenant=tenant,
+        content=content,
+        media_type=media_type,
+        sector_id=route.sector_id,
+        document_type_id=route.document_type_id,
+        type_version=route.type_version,
+        idempotency_key=idempotency_key,
+        intake_meta={
+            "mode": "automatic",
+            "disposition": route.disposition.value,
+            "reason_code": route.reason_code,
+            "document_type_id": route.document_type_id,
+        },
+    )
+
+
+@app.post("/v1/packages", status_code=202)
+def submit_package(
+    request: Request,
+    file: Annotated[UploadFile, File(...)],
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+    sector_id: Annotated[str, Form()] = "trade_finance",
+    document_type_id: Annotated[str, Form()] = "bill_of_lading",
+    type_version: Annotated[str, Form()] = "v1",
+) -> JSONResponse:
+    tenant = _tenant(request)
+    if not idempotency_key.strip() or len(idempotency_key) > 200:
+        raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
+    content, media_type = _read_upload(request.app.state.settings, file)
+    return _register_package(
+        request,
+        tenant=tenant,
+        content=content,
+        media_type=media_type,
+        sector_id=sector_id,
+        document_type_id=document_type_id,
+        type_version=type_version,
+        idempotency_key=idempotency_key,
+        intake_meta={"mode": "fixture_override"},
     )
 
 
@@ -408,6 +483,17 @@ def get_package(
     if row is None:
         raise HTTPException(404, "Package not found")
     return {key: (str(value) if isinstance(value, UUID) else value) for key, value in row.items()}
+
+
+@app.get("/v1/runs/{run_id}")
+def get_run(request: Request, run_id: UUID) -> dict:
+    """Agent/chat alias for package status."""
+    return get_package(request, run_id)
+
+
+@app.get("/v1/runs/{run_id}/events")
+def get_run_events(request: Request, run_id: UUID) -> list[dict]:
+    return get_events(request, run_id)
 
 
 @app.get("/v1/packages/{run_id}/events")

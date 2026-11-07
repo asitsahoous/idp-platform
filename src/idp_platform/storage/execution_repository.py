@@ -70,8 +70,9 @@ class AttemptReservation:
 
 
 class ExecutionRepository:
-    def __init__(self, pool: ConnectionPool):
+    def __init__(self, pool: ConnectionPool, *, ledger: Any | None = None):
         self.pool = pool
+        self.ledger = ledger
 
     def submit_package(self, submission: PackageSubmission) -> SubmissionResult:
         new_run_id = uuid4()
@@ -259,11 +260,18 @@ class ExecutionRepository:
                     raise CandidateIneligible("Element candidates must not name a document type")
                 if consent != "PLATFORM_ELEMENT_TRAINING_ALLOWED":
                     raise CandidateIneligible("Element candidates require platform-element training consent")
-            else:
+            elif submission.candidate_kind is CandidateKind.TYPE_ELEMENT_CELL:
                 if submission.document_type_id != evidence["document_type_id"]:
                     raise CandidateIneligible("Cell candidate document type does not match source evidence")
                 if consent not in {"TENANT_TRAINING_ALLOWED", "PLATFORM_ELEMENT_TRAINING_ALLOWED"}:
                     raise CandidateIneligible("Cell candidates require training consent")
+            elif submission.candidate_kind is CandidateKind.DOCUMENT_TYPE:
+                if submission.document_type_id is None:
+                    raise CandidateIneligible("DOCUMENT_TYPE candidates require a proposed document_type_id")
+                if consent not in {"TENANT_TRAINING_ALLOWED", "PLATFORM_ELEMENT_TRAINING_ALLOWED"}:
+                    raise CandidateIneligible("DOCUMENT_TYPE candidates require training consent")
+            else:
+                raise CandidateIneligible(f"Unsupported candidate kind: {submission.candidate_kind.value}")
             provenance = dict(submission.provenance)
             provenance["verified_source_document_type_id"] = evidence["document_type_id"]
             inserted = conn.execute(
@@ -295,6 +303,19 @@ class ExecutionRepository:
                     "proposal_sha256": proposal_sha256, "status": CandidateStatus.DRAFT.value,
                 })),
             )
+            if self.ledger is not None:
+                self.ledger.record(
+                    submission.tenant_id,
+                    entry_kind="LEARNING_CANDIDATE_DRAFTED",
+                    aggregate_type="learning_candidate",
+                    aggregate_id=candidate_id,
+                    summary={
+                        "candidate_kind": submission.candidate_kind.value,
+                        "evidence_id": str(submission.evidence_id),
+                        "document_type_id": submission.document_type_id,
+                        "proposal_sha256": proposal_sha256,
+                    },
+                )
             return CandidateResult(candidate_id, True, CandidateStatus.DRAFT)
 
     def list_learning_candidates(self, tenant_id: str) -> list[dict[str, Any]]:

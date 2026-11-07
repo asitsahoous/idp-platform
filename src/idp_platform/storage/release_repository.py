@@ -57,8 +57,9 @@ def _sha(value: Any) -> str:
 
 
 class ReleaseRepository:
-    def __init__(self, pool: ConnectionPool):
+    def __init__(self, pool: ConnectionPool, *, ledger: Any | None = None):
         self.pool = pool
+        self.ledger = ledger
 
     # ----- helpers -----------------------------------------------------
     @staticmethod
@@ -165,7 +166,16 @@ class ReleaseRepository:
                     raise IdempotencyConflict("Idempotency key was already used with a different release")
                 return existing["release_id"], False
             self._append(conn, {"release_id": release_id, "tenant_id": tenant_id}, None, "DRAFT", created_by, "release snapshot created")
-            return release_id, True
+            created = release_id, True
+        if created[1] and self.ledger is not None:
+            self.ledger.record(
+                tenant_id,
+                entry_kind="RELEASE_CREATED",
+                aggregate_type="release",
+                aggregate_id=created[0],
+                summary={"candidate_kind": candidate_kind, "model_backed": model_backed},
+            )
+        return created
 
     def record_evaluation(self, tenant_id: str, release_id: UUID, evaluation_id: UUID, *,
                           calibration_digest: str | None, actor: str) -> dict[str, Any]:
@@ -263,6 +273,7 @@ class ReleaseRepository:
                 "ece": report["ece"], "created": inserted is not None, "runtime_mutation": "none"}
 
     def approve(self, tenant_id: str, release_id: UUID, *, approver_id: str, rationale: str) -> dict[str, Any]:
+        result: dict[str, Any] | None = None
         with self.pool.connection() as conn, conn.transaction():
             release = self._lock(conn, tenant_id, release_id)
             existing = conn.execute("SELECT * FROM release_approvals WHERE release_id=%s", (release_id,)).fetchone()
@@ -286,7 +297,16 @@ class ReleaseRepository:
                 "INSERT INTO release_approvals(approval_id,release_id,tenant_id,snapshot_sha256,approver_id,rationale) "
                 "VALUES (%s,%s,%s,%s,%s,%s)", (approval_id, release_id, tenant_id, digest, approver_id, rationale))
             self._append(conn, release, state, "APPROVED", approver_id, rationale, {"snapshot_sha256": digest})
-            return {"approval_id": str(approval_id), "snapshot_sha256": digest, "created": True}
+            result = {"approval_id": str(approval_id), "snapshot_sha256": digest, "created": True}
+        if result is not None and result.get("created") and self.ledger is not None:
+            self.ledger.record(
+                tenant_id,
+                entry_kind="RELEASE_APPROVED",
+                aggregate_type="release",
+                aggregate_id=release_id,
+                summary={"snapshot_sha256": result["snapshot_sha256"]},
+            )
+        return result if result is not None else {}
 
     def transition(self, tenant_id: str, release_id: UUID, to_state: str, *, actor: str, reason: str,
                    detail: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -371,8 +391,17 @@ class ReleaseRepository:
             release = self._lock(conn, tenant_id, release_id)
             state = self._state(conn, release_id)
             demoted = self._trip(conn, release, state, reason_code, actor, detail or {})
-            return {"release_id": str(release_id), "reason_code": reason_code, "demoted": demoted,
-                    "state": "DEMOTED" if demoted else state}
+            outcome = {"release_id": str(release_id), "reason_code": reason_code, "demoted": demoted,
+                       "state": "DEMOTED" if demoted else state}
+        if self.ledger is not None:
+            self.ledger.record(
+                tenant_id,
+                entry_kind="TRIPWIRE",
+                aggregate_type="release",
+                aggregate_id=release_id,
+                summary={"reason_code": reason_code, "demoted": outcome["demoted"]},
+            )
+        return outcome
 
     def decide(self, tenant_id: str, release_id: UUID, subject_key: str, *, actor: str) -> dict[str, Any]:
         """Deterministic, append-only routing decision. Shadow never serves; canary is bounded."""
