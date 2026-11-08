@@ -1,0 +1,33 @@
+{
+  "04_extract_fields_and_table.pdf": {
+    "policy_holder": "Bluewater Exports Pvt Ltd",
+    "policy_number": "MCI-2026-77821",
+    "effective_date": "2026-02-01",
+    "insured_value_usd": "125000",
+    "table_rows": 3
+  },
+  "05_extract_citations.pdf": {
+    "in_text_citation_ids": [
+      "1",
+      "2",
+      "3"
+    ],
+    "reference_count": 3
+  },
+  "06_split_lc_packet.pdf": {
+    "expected_segments": [
+      {
+        "title_contains": "COMMERCIAL INVOICE",
+        "pages": 2
+      },
+      {
+        "title_contains": "CERTIFICATE OF ORIGIN",
+        "pages": 2
+      },
+      {
+        "title_contains": "PACKING LIST",
+        "pages": 2
+      }
+    ]
+  }
+}

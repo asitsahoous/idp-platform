@@ -30,3 +30,10 @@ packages = ["src/idp_platform"]
 [tool.uv]
 package = true
 
+[dependency-groups]
+dev = [
+    "fpdf2>=2.9.0",
+    "pillow>=13.0.0",
+    "pypdf>=7.0.0",
+]
+
