@@ -32,6 +32,11 @@ class PlaygroundUiAcceptanceTests(_playground.PlaygroundAcceptanceTests):
             self.assertNotIn(forbidden, script, forbidden)
         self.assertIn("sessionStorage", script)
         self.assertIn("machine-proposed", script)
+        self.assertIn("Try locally", script)
+        self.assertIn("API Integration", script)
+        self.assertIn("Authorization: Bearer", script)
+        for brand in ("unsiloed", "reducto"):
+            self.assertNotIn(brand, script.lower(), brand)
         self.assertNotRegex(script, r"\bstyle\s*[:=]\s*[\"']")
         for colour in ("#0F2440", "#174A7E", "#0E9B8B"):
             self.assertIn(colour, css)

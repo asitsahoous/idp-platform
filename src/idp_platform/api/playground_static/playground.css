@@ -83,3 +83,14 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .sidebyside { display: flex; gap: .75rem; flex-wrap: wrap; }
 .sidebyside .card { flex: 1; min-width: 14rem; }
 .finding { border-top: 1px solid var(--line); padding-top: .4rem; }
+.try-grid { display: grid; grid-template-columns: repeat(4, minmax(10rem, 1fr)); gap: .75rem; }
+@media (max-width: 900px) { .try-grid { grid-template-columns: 1fr 1fr; } }
+.try-card { border: 1px solid var(--line); border-radius: 6px; padding: .75rem; background: #fafbfd; min-height: 8rem; display: flex; flex-direction: column; gap: .35rem; }
+.try-card h3 { margin: 0; }
+.try-card button { margin-top: auto; align-self: flex-start; background: var(--primary); color: #fff; border: 1px solid var(--primary); border-radius: 4px; padding: .35rem .75rem; }
+.breadcrumb { color: #3d4955; font-size: 13px; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(15, 36, 64, 0.45); display: flex; align-items: center; justify-content: center; z-index: 20; }
+.modal { background: #fff; max-width: 48rem; width: 92vw; max-height: 88vh; overflow: auto; border-radius: 8px; padding: 1rem 1.25rem; box-shadow: 0 8px 24px rgba(15, 36, 64, 0.2); }
+.modal-head { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.lang-tabs { display: flex; gap: .35rem; margin: .5rem 0; }
+.lang-tabs button { background: #eef4fb; border: 1px solid var(--primary); color: var(--navy); }
