@@ -1,0 +1,46 @@
+{
+  "purpose": "Upload these files in the Unsililoed AI playground (Parse, Extract, Split, Parse Excel).",
+  "files": [
+    {
+      "name": "01_parse_simple_invoice.pdf",
+      "feature": "Parse Documents",
+      "notes": "Two-column header + line-item table"
+    },
+    {
+      "name": "02_parse_multipage_report.pdf",
+      "feature": "Parse Documents",
+      "notes": "3 pages, header/footer, TOC, tables"
+    },
+    {
+      "name": "03_parse_scanned_style.pdf",
+      "feature": "Parse Documents",
+      "notes": "Rasterized B/L page (OCR-friendly)"
+    },
+    {
+      "name": "04_extract_fields_and_table.pdf",
+      "feature": "Extract Data",
+      "notes": "Labeled fields + coverage table"
+    },
+    {
+      "name": "05_extract_citations.pdf",
+      "feature": "Extract Data",
+      "notes": "In-text citations and reference list"
+    },
+    {
+      "name": "06_split_lc_packet.pdf",
+      "feature": "Split Documents",
+      "notes": "6 pages, 3 logical sub-documents (2 pages each)"
+    },
+    {
+      "name": "07_parse_excel_single_sheet.xlsx",
+      "feature": "Parse Excel",
+      "notes": "One sheet, tabular data"
+    },
+    {
+      "name": "08_parse_excel_multi_sheet.xlsx",
+      "feature": "Parse Excel",
+      "notes": "Summary + line items + metadata"
+    }
+  ],
+  "expected_extraction": "expected_extraction.json"
+}
