@@ -97,4 +97,6 @@ class ExecutionContext:
     routing_profile: dict[str, Any] | None = None
     element_skill_snapshots: tuple[ElementSkillSnapshotRef, ...] = ()
     element_cell_snapshots: tuple[ElementCellSnapshotRef, ...] = ()
+    prompt_set_sha256: str = ""
+    hint_set_sha256: str = ""
 

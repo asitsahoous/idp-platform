@@ -167,8 +167,14 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
         binding = resolve_domain_binding(sector_id, document_type_id, type_version)
         snapshot = resolve_type_snapshot(sector_id, document_type_id, type_version)
         retry_policy = resolve_retry_policy(binding)
-        routing_profile = resolve_routing_profile(binding)
+        from idp_platform.runtime.routing_overlay import overlay_live_model_routing
+
+        routing_profile = overlay_live_model_routing(
+            resolve_routing_profile(binding), document_type_id, self.settings
+        )
         element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
+        from idp_platform.runtime.prompt_assembly import prompt_set_sha256
+        from idp_platform.storage.hint_repository import EMPTY_HINT_CATALOG_SHA256
         pack = domain_pack_path(sector_id, document_type_id, type_version)
         artifact = LocalFilesystemArtifactStore(self.settings.artifact_root).put(
             f"acceptance-inputs/{uuid4().hex}.json",
@@ -192,6 +198,8 @@ class M0DurabilityAcceptanceTests(unittest.TestCase):
                 routing_profile=asdict(routing_profile),
                 element_skill_snapshots=element_skill_snapshots,
                 element_cell_snapshots=element_cell_snapshots,
+                prompt_set_sha256=prompt_set_sha256(binding),
+                hint_set_sha256=EMPTY_HINT_CATALOG_SHA256,
             )
         )
         return PackageSubmission(

@@ -20,6 +20,7 @@ from idp_platform.evaluation.routing import canonical_routing_profile_dict
 _PIN_KEYS = (
     "graph_version", "graph_artifact_digest", "langgraph_version", "state_schema_version",
     "rules_version", "model_registry_version", "prompt_builder_version",
+    "prompt_set_sha256", "hint_set_sha256",
 )
 
 

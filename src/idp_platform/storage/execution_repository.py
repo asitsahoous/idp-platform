@@ -348,6 +348,7 @@ class ExecutionRepository:
         token: UUID,
         generation: int,
         exception_fields: list[str],
+        hint_context: dict[str, Any] | None = None,
     ) -> UUID:
         """Persist the review side effect before the graph's pure interrupt node.
 
@@ -374,19 +375,20 @@ class ExecutionRepository:
             ).fetchone()
             if existing:
                 return existing["review_case_id"]
+            extra = {key: value for key, value in (hint_context or {}).items() if value is not None}
             conn.execute(
                 """
                 INSERT INTO review_cases(review_case_id,run_id,tenant_id,status,exception_index)
                 VALUES (%s,%s,%s,'OPEN',%s)
                 """,
-                (case_id, run_id, package["tenant_id"], Jsonb({"fields": exception_fields})),
+                (case_id, run_id, package["tenant_id"], Jsonb({"fields": exception_fields, **extra})),
             )
             conn.execute(
                 "INSERT INTO execution_events(run_id,event_type,payload) VALUES (%s,%s,%s)",
                 (
                     run_id,
                     "REVIEW_CASE_PREPARED",
-                    Jsonb({"review_case_id": str(case_id), "exception_fields": exception_fields}),
+                    Jsonb({"review_case_id": str(case_id), "exception_fields": exception_fields, **extra}),
                 ),
             )
             return case_id

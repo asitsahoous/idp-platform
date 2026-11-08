@@ -55,6 +55,7 @@ class PatternMemoryRepository:
                    JOIN field_occurrences o ON o.occurrence_id=d.occurrence_id AND o.tenant_id=d.tenant_id
                    JOIN package_runs p ON p.run_id=o.run_id AND p.tenant_id=o.tenant_id
                    WHERE d.tenant_id=%s
+                     AND COALESCE(o.provenance->>'hinted','false') <> 'true'
                    ORDER BY d.occurrence_id, d.created_at DESC, d.field_decision_id""",
                 (tenant_id,),
             ).fetchall()

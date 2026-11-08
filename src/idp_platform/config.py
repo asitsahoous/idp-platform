@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://idp@localhost:5432/idp?sslmode=disable"
     artifact_root: Path = Path(".data/artifacts")
     fixture_root: Path = Path("fixtures")
+    live_model_routing: bool = False
+    live_model_routing_document_type: str = "bill_of_lading"
+    live_model_routing_baseline_tier: int = 1
+    live_model_routing_budget_units: int = 4
     model_provider: Literal["fixture", "ollama"] = "fixture"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = default_ollama_model()

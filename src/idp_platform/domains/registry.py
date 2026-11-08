@@ -218,6 +218,11 @@ def _element_directory(element_kind: str) -> str:
         raise UnknownElementSnapshot(f"Unsupported element kind: {element_kind!r}") from exc
 
 
+def element_directory_name(element_kind: str) -> str:
+    """Public directory name for one platform element kind."""
+    return _element_directory(element_kind)
+
+
 def resolve_element_skill_snapshot(
     element_kind: str,
     version: str = "v1",

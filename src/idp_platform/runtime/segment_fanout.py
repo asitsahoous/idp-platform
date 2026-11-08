@@ -5,20 +5,18 @@ import hashlib
 import json
 from dataclasses import asdict
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID
 
-from idp_platform.contracts.base import ExecutionContext
+from idp_platform.runtime.execution_pins import execution_context_dict
 from idp_platform.runtime.graph_registry import current_graph_build
+from idp_platform.storage.hint_repository import HintRepository
 from idp_platform.runtime.packet_stages import extraction_registered
 from idp_platform.runtime.parse_artifact_slice import slice_parse_artifact
 from idp_platform.runtime.worker_intake_stages import WorkerIntakeStageOutcome
 from idp_platform.domains.registry import (
     resolve_domain_binding,
-    resolve_element_snapshot_refs,
     resolve_executable_binding,
     resolve_packet_manifest,
-    resolve_retry_policy,
-    resolve_routing_profile,
     resolve_type_snapshot,
 )
 from idp_platform.contracts.packet import PacketSubmission
@@ -43,18 +41,19 @@ def segments_eligible_for_fanout(segments: tuple[dict[str, Any], ...]) -> bool:
 
 def _build_submission(
     *,
+    repository: Any,
     tenant_id: str,
     idempotency_key: str,
     artifact_dict: dict[str, Any],
     sector_id: str,
     document_type_id: str,
     type_version: str,
-) -> PackageSubmission:
+) -> tuple[PackageSubmission, Any]:
     snapshot = resolve_type_snapshot(sector_id, document_type_id, type_version)
     binding = resolve_domain_binding(sector_id, document_type_id, type_version)
-    retry_policy = resolve_retry_policy(binding)
-    routing_profile = resolve_routing_profile(binding)
-    element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
+    hints = HintRepository(repository.pool)
+    hints.mine(tenant_id, "segment-fanout")
+    catalog = hints.freeze_catalog(tenant_id, snapshot.document_type_id, snapshot.digest)
     request_digest = hashlib.sha256(
         json.dumps(
             {
@@ -80,27 +79,10 @@ def _build_submission(
         document_type_id=snapshot.document_type_id,
         type_version=snapshot.version,
         type_digest=snapshot.digest,
-        execution_context=asdict(
-            ExecutionContext(
-                context_id=str(uuid4()),
-                graph_version=graph_build.graph_version,
-                graph_artifact_digest=graph_build.graph_artifact_digest,
-                langgraph_version=graph_build.langgraph_version,
-                state_schema_version=graph_build.state_schema_version,
-                type_snapshot=snapshot,
-                rules_version=binding.rules_version,
-                model_registry_version=binding.model_registry_version,
-                prompt_builder_version=binding.prompt_builder_version,
-                retry_policy=retry_policy,
-                element_contract=binding.element_contract,
-                routing_profile=asdict(routing_profile),
-                element_skill_snapshots=element_skill_snapshots,
-                element_cell_snapshots=element_cell_snapshots,
-            )
-        ),
+        execution_context=execution_context_dict(binding, hint_catalog=catalog),
         graph_version=graph_build.graph_version,
         state_schema_version=graph_build.state_schema_version,
-    )
+    ), catalog
 
 
 def queue_segment_fanout(
@@ -143,16 +125,17 @@ def queue_segment_fanout(
             )
         )
         idempotency_key = f"{parent_run_id}:segment:{index}:{document_type_id}"
-        result = repository.submit_package(
-            _build_submission(
-                tenant_id=tenant_id,
-                idempotency_key=idempotency_key,
-                artifact_dict=artifact_dict,
-                sector_id=binding.sector_id,
-                document_type_id=binding.document_type_id,
-                type_version=binding.version,
-            )
+        submission, catalog = _build_submission(
+            repository=repository,
+            tenant_id=tenant_id,
+            idempotency_key=idempotency_key,
+            artifact_dict=artifact_dict,
+            sector_id=binding.sector_id,
+            document_type_id=binding.document_type_id,
+            type_version=binding.version,
         )
+        result = repository.submit_package(submission)
+        HintRepository(repository.pool).bind(result.run_id, tenant_id, catalog, bound_by="segment-fanout")
         queued.append(
             {
                 "child_run_id": str(result.run_id),

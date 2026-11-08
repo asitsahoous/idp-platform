@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from idp_platform.auth import Principal, principal_from_request, require_role
 from idp_platform.config import get_settings
-from idp_platform.contracts.base import ArtifactRef, ExecutionContext
+from idp_platform.contracts.base import ArtifactRef
 from idp_platform.contracts.packet import (DocumentStage, DocumentStageSubmission, PacketSubmission, StageDisposition)
 from idp_platform.contracts.learning import (
     AdjudicationStatus,
@@ -42,10 +42,7 @@ from idp_platform.domains.registry import (
     UnknownElementSnapshot,
     UnknownTypeSnapshot,
     resolve_domain_binding,
-    resolve_element_snapshot_refs,
     resolve_packet_manifest,
-    resolve_retry_policy,
-    resolve_routing_profile,
     resolve_type_snapshot,
 )
 from idp_platform.runtime.graph_registry import current_graph_build
@@ -65,6 +62,8 @@ from idp_platform.storage.packet_repository import PacketRepository
 from idp_platform.storage.field_review_repository import FieldReviewRepository
 from idp_platform.storage.dataset_repository import DatasetRepository
 from idp_platform.storage.playground_repository import PlaygroundRepository
+from idp_platform.runtime.execution_pins import execution_context_dict
+from idp_platform.storage.hint_repository import HintRepository
 from idp_platform.storage.pattern_repository import PatternMemoryRepository
 from idp_platform.storage.release_repository import ReleaseRepository
 from idp_platform.api.promotion import router as promotion_router
@@ -195,6 +194,7 @@ async def lifespan(app: FastAPI):
     app.state.datasets = DatasetRepository(pool)
     app.state.playground = PlaygroundRepository(pool)
     app.state.patterns = PatternMemoryRepository(pool)
+    app.state.hints = HintRepository(pool, ledger=app.state.ledger)
     app.state.releases = ReleaseRepository(pool, ledger=app.state.ledger)
     app.state.ops = OpsRepository(pool)
     app.state.artifacts = LocalFilesystemArtifactStore(settings.artifact_root)
@@ -332,10 +332,6 @@ def _register_package(
     try:
         snapshot = resolve_type_snapshot(sector_id, document_type_id, type_version)
         binding = resolve_domain_binding(sector_id, document_type_id, type_version)
-        retry_policy = resolve_retry_policy(binding)
-        routing_profile = resolve_routing_profile(binding)
-        element_contract = binding.element_contract
-        element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
     except (UnknownTypeSnapshot, UnknownElementSnapshot) as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
@@ -357,6 +353,8 @@ def _register_package(
         json.dumps(request_data, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
     graph_build = current_graph_build()
+    request.app.state.hints.mine(tenant, "intake")
+    catalog = request.app.state.hints.freeze_catalog(tenant, snapshot.document_type_id, snapshot.digest)
     submission = PackageSubmission(
         tenant_id=tenant,
         idempotency_key=idempotency_key.strip(),
@@ -366,22 +364,9 @@ def _register_package(
         document_type_id=snapshot.document_type_id,
         type_version=snapshot.version,
         type_digest=snapshot.digest,
-        execution_context=asdict(ExecutionContext(
-            context_id=str(uuid4()),
-            graph_version=graph_build.graph_version,
-            graph_artifact_digest=graph_build.graph_artifact_digest,
-            langgraph_version=graph_build.langgraph_version,
-            state_schema_version=graph_build.state_schema_version,
-            type_snapshot=snapshot,
-            rules_version=binding.rules_version,
-            model_registry_version=binding.model_registry_version,
-            prompt_builder_version=binding.prompt_builder_version,
-            retry_policy=retry_policy,
-            element_contract=element_contract,
-            routing_profile=asdict(routing_profile),
-            element_skill_snapshots=element_skill_snapshots,
-            element_cell_snapshots=element_cell_snapshots,
-        )),
+        execution_context=execution_context_dict(
+            binding, hint_catalog=catalog, settings=settings
+        ),
         graph_version=graph_build.graph_version,
         state_schema_version=graph_build.state_schema_version,
     )
@@ -389,6 +374,7 @@ def _register_package(
         result = request.app.state.repository.submit_package(submission)
     except IdempotencyConflict as exc:
         raise HTTPException(409, str(exc)) from exc
+    request.app.state.hints.bind(result.run_id, tenant, catalog, bound_by="intake")
     payload: dict[str, Any] = {
         "run_id": str(result.run_id),
         "status": result.status,

@@ -301,7 +301,12 @@ def build_package_graph(
             return compute()
         return execute_attempt(
             "extract:1",
-            {"source_artifact_sha256": state["source_artifact_sha256"], "type_snapshot": state["type_snapshot"]},
+            {
+                "source_artifact_sha256": state["source_artifact_sha256"],
+                "type_snapshot": state["type_snapshot"],
+                "hint_set_sha256": state["execution_context"].get("hint_set_sha256") or "",
+                "prompt_set_sha256": state["execution_context"].get("prompt_set_sha256") or "",
+            },
             compute,
         )
 
@@ -446,6 +451,14 @@ def build_package_graph(
                 "exception_fields": state["exception_fields"],
                 "review_case_id": state.get("review_case_id"),
                 "review_decision": state.get("review_decision"),
+                "layout_signature": state.get("parse_artifact", {}).get("layout_signature"),
+                "hinted_fields": sorted(
+                    {
+                        error.split(":", 1)[0]
+                        for error in state.get("evidence_errors", [])
+                        if "memory hint escalated this field" in error and ":" in error
+                    }
+                ),
             }
         }
 

@@ -34,8 +34,12 @@ from idp_platform.runtime.segment_fanout import (
     register_fanout_packet,
     segments_eligible_for_fanout,
 )
+from idp_platform.runtime.layout_signature import layout_signature
+from idp_platform.runtime.prompt_assembly import assemble_prompt_set, prompt_set_sha256
+from idp_platform.runtime.routing_overlay import overlay_live_model_routing
 from idp_platform.runtime.worker_intake_stages import record_worker_intake_stages
 from idp_platform.storage.artifact_store import ArtifactRef, LocalFilesystemArtifactStore
+from idp_platform.storage.hint_repository import EMPTY_HINT_CATALOG_SHA256, HintRepository
 from idp_platform.storage.database import create_pool
 from idp_platform.storage.execution_repository import ExecutionRepository
 
@@ -337,7 +341,9 @@ class LocalWorker:
         require_compatible_graph(context)
         binding = resolve_domain_binding(row["sector_id"], row["document_type_id"], row["type_version"])
         retry_policy = resolve_retry_policy(binding)
-        routing_profile = resolve_routing_profile(binding)
+        routing_profile = overlay_live_model_routing(
+            resolve_routing_profile(binding), row["document_type_id"], self.settings
+        )
         element_contract = binding.element_contract
         element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
         snapshot = resolve_type_snapshot(row["sector_id"], row["document_type_id"], row["type_version"])
@@ -345,19 +351,44 @@ class LocalWorker:
             raise UnsupportedInput("Pinned type snapshot digest does not match the local pack")
         from idp_platform.evaluation.routing import canonical_routing_profile_dict
 
+        expected_prompt = prompt_set_sha256(binding)
+        if context.get("prompt_set_sha256") != expected_prompt:
+            raise UnsupportedInput("Pinned prompt set digest does not match the local pack")
+        def _canonical(value: Any) -> Any:
+            return json.loads(json.dumps(value, sort_keys=True, default=str))
+
         normalized_expected_routing = canonical_routing_profile_dict(routing_profile)
         normalized_pinned_routing = canonical_routing_profile_dict(context.get("routing_profile"))
-        if (context.get("graph_version") != row["graph_version"]
-                or context.get("type_snapshot", {}).get("digest") != row["type_digest"]
-                or context.get("rules_version") != binding.rules_version
-                or context.get("model_registry_version") != binding.model_registry_version
-                or context.get("prompt_builder_version") != binding.prompt_builder_version
-                or context.get("retry_policy") != retry_policy
-                or context.get("element_contract") != element_contract
-                or normalized_pinned_routing != normalized_expected_routing
-                or context.get("element_skill_snapshots") != [asdict(item) for item in element_skill_snapshots]
-                or context.get("element_cell_snapshots") != [asdict(item) for item in element_cell_snapshots]):
-            raise UnsupportedInput("Pinned execution context does not match package version fields")
+        mismatches = []
+        if context.get("graph_version") != row["graph_version"]:
+            mismatches.append("graph_version")
+        if context.get("type_snapshot", {}).get("digest") != row["type_digest"]:
+            mismatches.append("type_digest")
+        if context.get("rules_version") != binding.rules_version:
+            mismatches.append("rules_version")
+        if context.get("model_registry_version") != binding.model_registry_version:
+            mismatches.append("model_registry_version")
+        if context.get("prompt_builder_version") != binding.prompt_builder_version:
+            mismatches.append("prompt_builder_version")
+        if _canonical(context.get("retry_policy")) != _canonical(retry_policy):
+            mismatches.append("retry_policy")
+        if _canonical(context.get("element_contract")) != _canonical(element_contract):
+            mismatches.append("element_contract")
+        if normalized_pinned_routing != normalized_expected_routing:
+            mismatches.append("routing_profile")
+        if _canonical(context.get("element_skill_snapshots")) != _canonical(
+            [asdict(item) for item in element_skill_snapshots]
+        ):
+            mismatches.append("element_skill_snapshots")
+        if _canonical(context.get("element_cell_snapshots")) != _canonical(
+            [asdict(item) for item in element_cell_snapshots]
+        ):
+            mismatches.append("element_cell_snapshots")
+        if mismatches:
+            raise UnsupportedInput(
+                "Pinned execution context does not match package version fields: "
+                + ", ".join(mismatches)
+            )
         ref = ArtifactRef(**row["source_artifact"])
         raw = LocalFilesystemArtifactStore(self.settings.artifact_root).get(ref)
         pack = domain_pack_path(row["sector_id"], row["document_type_id"], row["type_version"])
@@ -458,6 +489,27 @@ class LocalWorker:
                 )
                 return {"__intake_parked__": True}
 
+        signature = layout_signature(parse_artifact)
+        parse_artifact = {**parse_artifact, "layout_signature": signature}
+        hints = HintRepository(repository.pool)
+        catalog = hints.load_binding(run_id, row["tenant_id"])
+        pinned_hint = context.get("hint_set_sha256") or EMPTY_HINT_CATALOG_SHA256
+        if catalog.digest != pinned_hint:
+            raise UnsupportedInput("Pinned hint catalog digest does not match the frozen binding")
+        for entry in catalog.entries:
+            if entry.get("type_digest") != row["type_digest"]:
+                hints.retire(
+                    row["tenant_id"],
+                    UUID(entry["hint_set_id"]),
+                    "TYPE_DIGEST_SKEW",
+                    self.owner_id,
+                    {"stored": entry.get("type_digest"), "current": row["type_digest"]},
+                )
+        hint_field_ids = hints.hinted_field_ids(
+            catalog, layout_signature=signature, type_digest=row["type_digest"]
+        )
+        prompt_set = assemble_prompt_set(binding)
+
         def prepare_review_case(graph_run_id: str, exception_fields: list[str]) -> str:
             if graph_run_id != str(run_id):
                 raise UnsupportedInput("Graph run ID does not match the leased package")
@@ -467,6 +519,11 @@ class LocalWorker:
                     lease["fencing_token"],
                     lease["generation"],
                     exception_fields,
+                    hint_context={
+                        "hinted_fields": sorted(hint_field_ids),
+                        "hint_set_sha256": pinned_hint,
+                        "layout_signature": signature,
+                    },
                 )
             )
 
@@ -527,6 +584,8 @@ class LocalWorker:
                     retry_policy=retry_policy,
                     element_contract=element_contract,
                     model_gateway=model_gateway,
+                    system_prompt=prompt_set.text,
+                    hint_field_ids=hint_field_ids,
                 ),
                 checkpointer,
                 prepare_review_case=prepare_review_case,

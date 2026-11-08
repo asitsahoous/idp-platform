@@ -150,6 +150,8 @@ class RoutedDomainHarness:
         field_allowed_profiles: dict[str, tuple[str, ...]],
         model_gateway: ModelGateway | None = None,
         calibration_reports: Mapping[str, dict[str, Any]] | None = None,
+        system_prompt: str = "",
+        hint_field_ids: frozenset[str] | None = None,
     ) -> None:
         self.binding = binding
         self.delegate = delegate
@@ -159,6 +161,8 @@ class RoutedDomainHarness:
         self.field_allowed_profiles = field_allowed_profiles
         self.model_gateway = model_gateway
         self.calibration_reports = dict(calibration_reports or {})
+        self.system_prompt = system_prompt
+        self.hint_field_ids = frozenset(hint_field_ids or ())
         self._allocation: DocumentRoutingAllocation | None = None
         self._remaining_cost_units: int = routing_profile.max_document_budget_units
         self._routing_decisions: list[dict[str, Any]] = []
@@ -333,6 +337,7 @@ class RoutedDomainHarness:
                 idempotency_key=f"{allocation.document_id}:{field_id}:{attempt_number}:{selection.model_profile}",
                 model_profile=selection.model_profile,
                 prompt_version=self.binding.prompt_builder_version,
+                system_prompt=self.system_prompt,
                 input={
                     "document_id": allocation.document_id,
                     "field_id": field_id,
@@ -531,6 +536,28 @@ class RoutedDomainHarness:
         ]
         self.record_evidence_errors(errors)
         declarations = {field["field_id"]: field for field in self.element_contract["fields"]}
+        for field_id in sorted(self.hint_field_ids):
+            if field_id not in declarations:
+                continue
+            msg = f"{field_id}: memory hint escalated this field"
+            if msg not in errors:
+                errors.append(msg)
+            decision = {
+                "field_id": field_id,
+                "attempt": self._attempt_counts.get(field_id, 1),
+                "reason_code": "HINT_ESCALATE",
+                "hint_applied": True,
+                "calibration_route": "HINT_MEMORY",
+                "model_profile": "hint-memory",
+                "tier": 0,
+                "estimated_cost_units": 0,
+                "provider_reference": "hint_set",
+                "usage": {},
+            }
+            if not any(item.get("field_id") == field_id and item.get("hint_applied") for item in self._routing_decisions):
+                self._routing_decisions.append(decision)
+            self._exhausted_fields.add(field_id)
+            retry_fields = [item for item in retry_fields if item != field_id]
         for field_id, declaration in declarations.items():
             conf = self._field_confidences.get(field_id)
             threshold = consequence_threshold(allocation.routing_profile, field_id)
@@ -649,8 +676,8 @@ class RoutedDomainHarness:
             latest_by_field[decision["field_id"]] = decision
         for field_id, decision in sorted(latest_by_field.items()):
             if (
-                decision["calibration_route"] == "REVIEW_REQUIRED"
-                or decision["model_profile"] == "REVIEW_REQUIRED"
+                decision.get("calibration_route") == "REVIEW_REQUIRED"
+                or decision.get("model_profile") == "REVIEW_REQUIRED"
             ) and field_id not in existing_exceptions:
                 rules.append(
                     {
@@ -695,6 +722,8 @@ def create_domain_harness(
     element_contract: ElementContract | None = None,
     model_gateway: ModelGateway | None = None,
     calibration_reports: Mapping[str, dict[str, Any]] | None = None,
+    system_prompt: str = "",
+    hint_field_ids: frozenset[str] | None = None,
 ) -> RoutedDomainHarness:
     delegate = _create_base_harness(binding)
     resolved_contract = element_contract or binding.element_contract
@@ -708,4 +737,6 @@ def create_domain_harness(
         field_allowed_profiles=field_allowed,
         model_gateway=model_gateway,
         calibration_reports=calibration_reports,
+        system_prompt=system_prompt,
+        hint_field_ids=hint_field_ids,
     )

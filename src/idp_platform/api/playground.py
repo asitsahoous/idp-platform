@@ -114,6 +114,17 @@ def run_detail(request: Request, run_id: UUID) -> JSONResponse:
     if isinstance(manifest, dict) and not manifest.get("error"):
         routing = manifest.get("routing_decisions") or []
     events = state.repository.list_events(principal.tenant_id, run_id) or []
+    hinted_fields = list((manifest or {}).get("hinted_fields") or []) if isinstance(manifest, dict) else []
+    hint_set_sha256 = (manifest.get("execution_context") or {}).get("hint_set_sha256") if isinstance(manifest, dict) else None
+    layout_signature = manifest.get("layout_signature") if isinstance(manifest, dict) else None
+    for event in events:
+        if event.get("event_type") != "REVIEW_CASE_PREPARED":
+            continue
+        payload = event.get("payload") or {}
+        if payload.get("hinted_fields") and not hinted_fields:
+            hinted_fields = list(payload["hinted_fields"])
+        hint_set_sha256 = hint_set_sha256 or payload.get("hint_set_sha256")
+        layout_signature = layout_signature or payload.get("layout_signature")
     detected_segments: list[dict] = []
     if isinstance(manifest, dict) and not manifest.get("error"):
         detected_segments = list(manifest.get("proposed_segments") or [])
@@ -138,6 +149,9 @@ def run_detail(request: Request, run_id: UUID) -> JSONResponse:
         "artifacts": artifacts,
         "manifest": manifest,
         "routing_decisions": routing,
+        "hinted_fields": hinted_fields,
+        "hint_set_sha256": hint_set_sha256 or context.get("hint_set_sha256"),
+        "layout_signature": layout_signature,
         "field_occurrences": occurrences,
         "missing_evidence": missing_evidence,
         "stage_records": stage_records,
@@ -538,13 +552,17 @@ def seed_occurrences(request: Request, run_id: UUID) -> JSONResponse:
             continue
         payload = {"field_id": field_id, "value": result.get("normalized_value"), "evidence": evidence,
                    "manifest_sha256": reference["sha256"]}
+        hinted_fields = manifest.get("hinted_fields") or []
         outcome = state.field_reviews.register_occurrence(FieldOccurrenceSubmission(
             tenant_id=principal.tenant_id, run_id=run_id, idempotency_key=f"manifest:{run_id}:{field_id}",
             request_digest=_digest(payload), document_id=str(run_id), field_id=field_id,
             element_type=kinds.get(field_id, "Unknown"), original_value=result.get("normalized_value"),
             evidence_regions=evidence,
             provenance={"source": "run_manifest", "manifest_artifact_id": reference["artifact_id"],
-                        "manifest_sha256": reference["sha256"]},
+                        "manifest_sha256": reference["sha256"],
+                        "layout_signature": manifest.get("layout_signature"),
+                        "hinted": field_id in hinted_fields,
+                        "hint_set_sha256": (manifest.get("execution_context") or {}).get("hint_set_sha256")},
         ))
         created.append({"field_id": field_id, "occurrence_id": str(outcome.record_id), "created": outcome.created})
     return JSONResponse(status_code=202, content={"occurrences": created, "skipped": skipped})
@@ -607,8 +625,11 @@ _PROPOSAL_CONSENT = {"TENANT_TRAINING_ALLOWED", "PLATFORM_ELEMENT_TRAINING_ALLOW
 def aggregate_patterns(request: Request) -> dict:
     """Append tenant-scoped pattern snapshots; unchanged evidence creates nothing."""
     principal = _principal(request, *_REVIEW_ROLES)
-    return {"snapshots": request.app.state.patterns.aggregate(principal.tenant_id, principal.subject),
-            "runtime_mutation": "none"}
+    snapshots = request.app.state.patterns.aggregate(principal.tenant_id, principal.subject)
+    retired = request.app.state.hints.evaluate_tripwires(
+        principal.tenant_id, retired_by=principal.subject
+    )
+    return {"snapshots": snapshots, "retired_hint_sets": retired, "runtime_mutation": "none"}
 
 
 @router.get("/v1/playground/patterns")

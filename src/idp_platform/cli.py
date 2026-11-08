@@ -137,8 +137,16 @@ def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: 
     run_id = str(uuid4())
     store = LocalFilesystemArtifactStore(settings.artifact_root)
     store.put(f"runs/{run_id}/parse_fixture.json", parse_bytes, "application/json")
+    from idp_platform.runtime.layout_signature import layout_signature
+    from idp_platform.runtime.prompt_assembly import assemble_prompt_set
+    from idp_platform.storage.hint_repository import EMPTY_HINT_CATALOG_SHA256
+
+    prompt_set = assemble_prompt_set(binding)
+    parse_artifact = {**parse_artifact, "layout_signature": layout_signature(parse_artifact)}
     with open_checkpointer(settings.database_url) as checkpointer:
-        graph = build_package_graph(create_domain_harness(binding), checkpointer)
+        graph = build_package_graph(
+            create_domain_harness(binding, system_prompt=prompt_set.text), checkpointer
+        )
         result = graph.invoke(
             {
                 "run_id": run_id,
@@ -168,6 +176,8 @@ def _run_fixture(settings, sector_id: str, document_type_id: str, type_version: 
                     "routing_profile": asdict(routing_profile),
                     "element_skill_snapshots": [asdict(snapshot) for snapshot in element_skill_snapshots],
                     "element_cell_snapshots": [asdict(snapshot) for snapshot in element_cell_snapshots],
+                    "prompt_set_sha256": prompt_set.sha256,
+                    "hint_set_sha256": EMPTY_HINT_CATALOG_SHA256,
                 },
                 "parse_artifact": parse_artifact,
                 "source_artifact_id": f"runs/{run_id}/parse_fixture.json",

@@ -21,6 +21,7 @@ def _digest(value: Any) -> str:
 def compare_fixture_and_local(*, suite_id: str, fixture_manifest: dict[str, Any], expected: dict[str, Any], configuration: dict[str, Any], gateway: ModelGateway | None = None, calibration_digest: str | None = None, confidence: float | None = None, calibration_report: dict[str, Any] | None = None, cost_inputs: dict[str, Any] | None = None) -> dict[str, Any]:
     """Score the fixture baseline and, optionally, a local Ollama proposal."""
     fixture_hashes={"fixture_manifest": _digest(fixture_manifest), "expected": _digest(expected)}
+    configuration = {**configuration, "hints_enabled": False}
     configuration_pins={"evaluation_configuration": _digest(configuration)}
     fixture_eval=build_evaluation_manifest(suite_id=suite_id, fixture_hashes=fixture_hashes, configuration_pins=configuration_pins, route="fixture")
     attempts=[]
