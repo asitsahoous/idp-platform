@@ -48,6 +48,12 @@ function table(columns, rows, onClick) {
 
 function section(title, ...content) { return el("section", {}, el("h2", {}, title), ...content); }
 function fail(error) { view.prepend(el("p", { class: "error", role: "alert" }, error.message)); }
+function setNotice(node, message, isError) {
+  node.className = isError ? "error" : "hint";
+  if (isError) node.setAttribute("role", "alert");
+  else node.removeAttribute("role");
+  node.textContent = message || "";
+}
 function stopPolling() { if (timer) { clearInterval(timer); timer = null; } }
 const tile = (label, value, note) => el("div", { class: "tile" }, el("div", { class: "tile-value" }, value), el("div", { class: "tile-label" }, label), note ? el("small", {}, note) : null);
 
@@ -204,8 +210,8 @@ function uploadCard(contract) {
   const sector = el("select", { name: "sector_id" }, contract.sectors.map((s) => el("option", { value: s.sector_id }, s.sector_id)));
   const type = el("select", { name: "document_type_id" });
   const version = el("select", { name: "type_version" });
-  const file = el("input", { type: "file", name: "file", required: "" });
-  const status = el("p", { class: "hint" });
+  const file = el("input", { type: "file", name: "file" });
+  const status = el("p", { class: "hint", id: "upload-status" });
   const fillTypes = () => {
     const current = contract.sectors.find((s) => s.sector_id === sector.value);
     type.replaceChildren(...current.document_types.map((t) => el("option", { value: t.document_type_id }, t.document_type_id)));
@@ -220,20 +226,24 @@ function uploadCard(contract) {
   fillTypes();
   const limitMb = Math.round(contract.max_upload_bytes / 1048576);
   const drop = el("div", { class: "drop", tabindex: "0" }, "Drop a document here or choose a file");
-  const show = () => { status.textContent = file.files.length ? file.files[0].name + " (" + file.files[0].size + " bytes)" : ""; };
+  const show = () => {
+    if (file.files.length) setNotice(status, file.files[0].name + " (" + file.files[0].size + " bytes)", false);
+    else setNotice(status, "", false);
+  };
   drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("over"));
   drop.addEventListener("drop", (e) => {
     e.preventDefault(); drop.classList.remove("over");
     if (e.dataTransfer.files.length) { file.files = e.dataTransfer.files; show(); }
   });
+  drop.addEventListener("click", () => file.click());
   file.addEventListener("change", show);
   const fixtureOverride = el("input", { type: "checkbox", id: "fixture-override", name: "fixture_override" });
   const form = el("form", { id: "upload", onsubmit: submitUpload },
     el("details", {}, el("summary", {}, "Fixture routing (developer override)"),
       el("label", {}, fixtureOverride, " Force sector / document type / version (skips automatic classify)"),
       el("label", {}, "Sector ", sector), el("label", {}, "Document type ", type), el("label", {}, "Version ", version)),
-    drop, el("label", {}, "File ", file), el("button", { type: "submit" }, "Submit"));
+    drop, el("label", {}, "File ", file), el("button", { type: "submit" }, "Run intake"));
   return section("Upload document or packet", form, status,
     el("p", { class: "hint" }, "Accepted: " + contract.accepted_media_types.join(", ") + ". Maximum " + limitMb + " MB. "
       + contract.tier + " Local-first processing; data stays on this machine."));
@@ -264,7 +274,7 @@ async function submitQuickRun(sampleId, status, lens) {
   sessionStorage.setItem("idp-session-sample", sampleId);
   sessionStorage.setItem("idp-session-run", result.run_id);
   if (lens) sessionStorage.setItem("idp-session-lens", lens);
-  if (status) status.textContent = "Queued " + sampleId;
+  if (status) setNotice(status, "Queued " + sampleId, false);
   const activeLens = lens || sessionStorage.getItem("idp-session-lens") || "parse";
   await showRun(result.run_id, activeLens);
 }
@@ -306,10 +316,10 @@ function tryLocalCards(samples) {
       card("Run intake", "Drop a PDF or image below. No sector or type picker on the default path.", "Try it", () => {
         const drop = document.querySelector(".drop");
         if (drop) drop.scrollIntoView({ behavior: "smooth" });
-        status.textContent = "Use the upload dropzone below.";
+        setNotice(status, "Use the upload dropzone below.", false);
       }),
-      invoice ? card("Invoice fixture", invoice.label, "Try extract sample", () => submitQuickRun(invoice.id, status, "extract").catch((e) => { status.textContent = e.message; })) : null,
-      mixed ? card("Mixed packet", mixed.label, "Try split sample", () => submitQuickRun(mixed.id, status, "split").catch((e) => { status.textContent = e.message; })) : null,
+      invoice ? card("Invoice fixture", invoice.label, "Try extract sample", () => submitQuickRun(invoice.id, status, "extract").catch((e) => { setNotice(status, e.message, true); })) : null,
+      mixed ? card("Mixed packet", mixed.label, "Try split sample", () => submitQuickRun(mixed.id, status, "split").catch((e) => { setNotice(status, e.message, true); })) : null,
       card("Browse types", "Registered types, harnesses, and model profiles (read-only).", "Open Types", () => open("Types")),
     ),
     status);
@@ -320,7 +330,7 @@ function quickRunPanel(samples) {
   const status = el("p", { class: "hint" });
   const row = el("div", { class: "tiles" }, samples.map((sample) => el("button", {
     type: "button",
-    onclick: () => submitQuickRun(sample.id, status).catch((e) => { status.textContent = e.message; }),
+    onclick: () => submitQuickRun(sample.id, status).catch((e) => { setNotice(status, e.message, true); }),
   }, sample.label)));
   return section("Quick test samples", el("p", { class: "hint" }, "One-click governed runs using pinned fixtures (no pipeline editing)."), row, status);
 }
@@ -388,8 +398,10 @@ function workspaceDropzone(onFile) {
   const status = el("p", { class: "hint" });
   const drop = el("div", { class: "drop", tabindex: "0" }, "Drop a document here or choose a file");
   const show = () => {
-    status.textContent = file.files.length ? file.files[0].name + " (" + file.files[0].size + " bytes)" : "";
-    if (file.files.length) sessionStorage.setItem("idp-session-file", file.files[0].name);
+    if (file.files.length) {
+      setNotice(status, file.files[0].name + " (" + file.files[0].size + " bytes)", false);
+      sessionStorage.setItem("idp-session-file", file.files[0].name);
+    } else setNotice(status, "", false);
     onFile(file.files[0] || null);
   };
   drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
@@ -436,7 +448,13 @@ async function showProcessorWorkspace(processor) {
   let pendingFile = null;
   const drop = workspaceDropzone((file) => { pendingFile = file; });
   const runFile = async () => {
-    if (!pendingFile) { status.textContent = "Choose a file on the dropzone first."; return; }
+    if (!pendingFile) {
+      setNotice(status, "Choose a PDF or image on the dropzone first, then click Run.", true);
+      const zone = view.querySelector(".drop");
+      if (zone) zone.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    setNotice(status, "Submitting " + pendingFile.name + "…", false);
     const body = new FormData();
     body.append("file", pendingFile);
     const response = await api("/v1/intake", { method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() } });
@@ -448,9 +466,9 @@ async function showProcessorWorkspace(processor) {
   view.replaceChildren(
     el("p", { class: "breadcrumb" }, "Playground / ", processorTitle(processor)),
     el("p", {},
-      el("button", { type: "button", onclick: () => submitQuickRun(defaultId, status, processor).catch((e) => { status.textContent = e.message; }) }, "Try sample"),
+      el("button", { type: "button", onclick: () => submitQuickRun(defaultId, status, processor).catch((e) => { setNotice(status, e.message, true); }) }, "Try sample"),
       " ",
-      el("button", { type: "button", onclick: () => runFile().catch((e) => { status.textContent = e.message; }) }, "Run"),
+      el("button", { type: "button", onclick: () => runFile().catch((e) => { setNotice(status, e.message, true); }) }, "Run"),
       " ",
       el("button", { type: "button", onclick: () => openApiIntegration(processor === "extract" ? "quick" : "intake", null, defaultId) }, "API Integration"),
       " ",
@@ -464,7 +482,7 @@ async function showProcessorWorkspace(processor) {
           s.label, " ",
           el("button", {
             type: "button",
-            onclick: () => submitQuickRun(s.id, status, processor).catch((e) => { status.textContent = e.message; }),
+            onclick: () => submitQuickRun(s.id, status, processor).catch((e) => { setNotice(status, e.message, true); }),
           }, "Run"))))) : null),
       el("div", { class: "pane" }, result)),
   );
@@ -927,7 +945,13 @@ async function submitUpload(event) {
   event.preventDefault();
   const formEl = event.target;
   const fileInput = formEl.querySelector('input[type="file"]');
-  if (!fileInput || !fileInput.files.length) return;
+  const notice = document.getElementById("upload-status");
+  if (!fileInput || !fileInput.files.length) {
+    if (notice) setNotice(notice, "Choose a PDF or image on the dropzone first, then click Run intake.", true);
+    const zone = formEl.querySelector(".drop");
+    if (zone) zone.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
   const body = new FormData();
   body.append("file", fileInput.files[0]);
   const useFixture = formEl.querySelector("#fixture-override")?.checked;
@@ -946,7 +970,10 @@ async function submitUpload(event) {
     sessionStorage.setItem("idp-session-run", result.run_id);
     const lens = sessionStorage.getItem("idp-session-lens") || "parse";
     await showRun(result.run_id, lens);
-  } catch (error) { fail(error); }
+  } catch (error) {
+    if (notice) setNotice(notice, error.message, true);
+    else fail(error);
+  }
 }
 
 // ---------------------------------------------------------------- run page
