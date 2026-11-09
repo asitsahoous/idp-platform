@@ -1,10 +1,16 @@
 # Continual learning loop corpus
 
-Synthetic parse-text documents used to measure whether **document-type** and **document-element** learning actually raise held-out accuracy.
+Held-out evaluation for the three runtime learning loops:
 
-Layouts are shared across `train` and `heldout`; only values change. Headings are deliberately outside the pinned classifier markers and field regex aliases, so iteration 0 is a weak baseline.
+| Loop | What it learns | Runtime effect |
+|---|---|---|
+| Document type | Consensus heading markers | Classifier recognizes new / variant types |
+| Type × element cell | Label regexes scoped to one type | Fields extract on that type's layout |
+| Platform element | Generic mechanics (`Ship Name`) | Same field works on other types |
 
-Run:
+Training is split into **waves** so accuracy and cost move over time instead of jumping in a single promote.
+
+Cost uses `fully_loaded_cost_per_accepted_page` with the explicit tariff in `idp_platform.learning.loop.COST_TARIFF`. Missed types cost a 4-minute document review; missed fields on a known type cost 1.25 minutes and a small local-model fallback; auto-accepted pages carry compute + overhead only.
 
 ```
 uv run python scripts/run_continual_learning_eval.py

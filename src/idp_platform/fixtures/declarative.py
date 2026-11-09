@@ -75,7 +75,8 @@ def _field_search_patterns(field: dict[str, Any]) -> list[str]:
     patterns.extend(_FIELD_REGEX_ALIASES.get(field_id, ()))
     from idp_platform.learning.overlays import overlay_field_patterns
 
-    patterns.extend(overlay_field_patterns(field_id))
+    doc_type = field.get("document_type_id") if isinstance(field.get("document_type_id"), str) else None
+    patterns.extend(overlay_field_patterns(field_id, document_type_id=doc_type))
     return list(dict.fromkeys(patterns))
 
 

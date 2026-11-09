@@ -1,0 +1,223 @@
+{
+  "tenant_id": "continual-learning-eval",
+  "train_documents": 12,
+  "heldout_documents": 12,
+  "waves": 3,
+  "cost_tariff": {
+    "reviewer_hourly_rate": "45",
+    "compute_cost_per_page": "0.03",
+    "model_cost_per_missed_field": "0.008",
+    "overhead_per_page": "0.12",
+    "type_review_minutes": "4.0",
+    "field_review_minutes": "1.25"
+  },
+  "iterations": [
+    {
+      "iteration": 0,
+      "wave": 0,
+      "type_correct": 0,
+      "type_total": 12,
+      "type_accuracy": 0.0,
+      "element_correct": 4,
+      "element_total": 38,
+      "element_accuracy": 0.1053,
+      "auto_accepted": 0,
+      "review_required": 12,
+      "auto_accept_rate": 0.0,
+      "missed_fields": 34,
+      "pages_processed": 12,
+      "accepted_pages": 0,
+      "review_minutes": 48.0,
+      "model_cost": 0.272,
+      "compute_cost": 0.36,
+      "overhead": 1.44,
+      "total_cost": 38.072,
+      "cost_per_processed_page": 3.172667,
+      "cost_per_accepted_page": null,
+      "promoted_type_markers": 0,
+      "promoted_cell_patterns": 0,
+      "promoted_element_patterns": 0,
+      "trained_document_ids": []
+    },
+    {
+      "iteration": 1,
+      "wave": 1,
+      "type_correct": 4,
+      "type_total": 12,
+      "type_accuracy": 0.3333,
+      "element_correct": 16,
+      "element_total": 38,
+      "element_accuracy": 0.4211,
+      "auto_accepted": 4,
+      "review_required": 8,
+      "auto_accept_rate": 0.3333,
+      "missed_fields": 22,
+      "pages_processed": 12,
+      "accepted_pages": 4,
+      "review_minutes": 32.0,
+      "model_cost": 0.176,
+      "compute_cost": 0.36,
+      "overhead": 1.44,
+      "total_cost": 25.976,
+      "cost_per_processed_page": 2.164667,
+      "cost_per_accepted_page": 6.494,
+      "promoted_type_markers": 7,
+      "promoted_cell_patterns": 6,
+      "promoted_element_patterns": 0,
+      "trained_document_ids": [
+        "wr-t1",
+        "wr-t2",
+        "sa-t1",
+        "sa-t2"
+      ]
+    },
+    {
+      "iteration": 2,
+      "wave": 2,
+      "type_correct": 6,
+      "type_total": 12,
+      "type_accuracy": 0.5,
+      "element_correct": 22,
+      "element_total": 38,
+      "element_accuracy": 0.5789,
+      "auto_accepted": 6,
+      "review_required": 6,
+      "auto_accept_rate": 0.5,
+      "missed_fields": 16,
+      "pages_processed": 12,
+      "accepted_pages": 6,
+      "review_minutes": 24.0,
+      "model_cost": 0.128,
+      "compute_cost": 0.36,
+      "overhead": 1.44,
+      "total_cost": 19.928,
+      "cost_per_processed_page": 1.660667,
+      "cost_per_accepted_page": 3.321333,
+      "promoted_type_markers": 4,
+      "promoted_cell_patterns": 2,
+      "promoted_element_patterns": 1,
+      "trained_document_ids": [
+        "bn-t1",
+        "bn-t2"
+      ]
+    },
+    {
+      "iteration": 3,
+      "wave": 3,
+      "type_correct": 12,
+      "type_total": 12,
+      "type_accuracy": 1.0,
+      "element_correct": 38,
+      "element_total": 38,
+      "element_accuracy": 1.0,
+      "auto_accepted": 12,
+      "review_required": 0,
+      "auto_accept_rate": 1.0,
+      "missed_fields": 0,
+      "pages_processed": 12,
+      "accepted_pages": 12,
+      "review_minutes": 0.0,
+      "model_cost": 0.0,
+      "compute_cost": 0.36,
+      "overhead": 1.44,
+      "total_cost": 1.8,
+      "cost_per_processed_page": 0.15,
+      "cost_per_accepted_page": 0.15,
+      "promoted_type_markers": 10,
+      "promoted_cell_patterns": 8,
+      "promoted_element_patterns": 0,
+      "trained_document_ids": [
+        "ob-t1",
+        "ob-t2",
+        "pk-t1",
+        "pk-t2",
+        "da-t1",
+        "da-t2"
+      ]
+    }
+  ],
+  "overlays": {
+    "markers": {
+      "warehouse_receipt": [
+        "\\bwarehouse\\s+receipt\\b",
+        "\\bstorage\\s+ticket\\b",
+        "\\bbonded\\s+warehouse\\b",
+        "\\bbonded\\s+location\\b"
+      ],
+      "commercial_invoice": [
+        "\\bsales\\s+advice\\b",
+        "\\binv\\s+ref\\b",
+        "\\bgrand\\s+sum\\b",
+        "\\bdebit\\s+advice\\b",
+        "\\bnet\\s+due\\b"
+      ],
+      "berth_note": [
+        "\\bberth\\s+note\\b",
+        "\\balongside\\s+time\\b",
+        "\\bpilot\\s+boarding\\b",
+        "\\bberth\\s+id\\b"
+      ],
+      "bill_of_lading": [
+        "\\bocean\\s+bl\\b",
+        "\\bcarrier\\s+advice\\b",
+        "\\bload\\s+harbour\\b",
+        "\\bdischarge\\s+harbour\\b"
+      ],
+      "packing_list": [
+        "\\bpack\\s+sheet\\b",
+        "\\bcargo\\s+tally\\b",
+        "\\bunit\\s+load\\b",
+        "\\bpack\\s+ref\\b"
+      ]
+    },
+    "field_patterns": {
+      "vessel_name": [
+        "Ship\\s+Name:(.+)"
+      ]
+    },
+    "cell_patterns": {
+      "warehouse_receipt/receipt_number": [
+        "WR\\s+No:(.+)"
+      ],
+      "warehouse_receipt/depositor_name": [
+        "Depositor:(.+)"
+      ],
+      "warehouse_receipt/storage_location": [
+        "Bonded\\s+Location:(.+)"
+      ],
+      "commercial_invoice/invoice_number": [
+        "Inv\\s+Ref:(.+)",
+        "Advice\\s+No:(.+)"
+      ],
+      "commercial_invoice/invoice_total": [
+        "Grand\\s+Sum:(.+)",
+        "Net\\s+Due:(.+)"
+      ],
+      "commercial_invoice/beneficiary_name": [
+        "Vendor:(.+)",
+        "Payee:(.+)"
+      ],
+      "berth_note/berth_id": [
+        "Berth\\s+ID:(.+)"
+      ],
+      "berth_note/vessel_name": [
+        "Ship\\s+Name:(.+)"
+      ],
+      "bill_of_lading/port_of_loading": [
+        "Load\\s+Harbour:(.+)"
+      ],
+      "bill_of_lading/port_of_discharge": [
+        "Discharge\\s+Harbour:(.+)"
+      ],
+      "packing_list/packing_list_number": [
+        "Pack\\s+Ref:(.+)"
+      ],
+      "packing_list/carton_count": [
+        "Units\\s+Count:(.+)"
+      ],
+      "packing_list/gross_weight_kg": [
+        "Cargo\\s+Weight:(.+)"
+      ]
+    }
+  }
+}
