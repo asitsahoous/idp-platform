@@ -451,11 +451,15 @@ async function showProcessorWorkspace(processor) {
     status,
     el("div", { class: "studio-three" },
       el("div", { class: "pane" }, drop),
-      el("div", { class: "pane" }, processorConfigPanel(processor, contract),
+      el("div", { class: "pane" },
+        processorConfigPanel(processor, contract),
         samples.length ? section("Samples", el("ul", {}, samples.map((s) => el("li", {},
           s.label, " ",
-          el("button", { type: "button", onclick: () => submitQuickRun(s.id, status, processor).catch((e) => { status.textContent = e.message; }) }, "Run")))) : null),
-      result),
+          el("button", {
+            type: "button",
+            onclick: () => submitQuickRun(s.id, status, processor).catch((e) => { status.textContent = e.message; }),
+          }, "Run"))))) : null),
+      el("div", { class: "pane" }, result)),
   );
 }
 
