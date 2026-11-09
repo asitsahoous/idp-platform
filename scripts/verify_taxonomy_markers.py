@@ -7,7 +7,11 @@ import sys
 
 
 def main() -> int:
-    from idp_platform.domains.document_types import all_document_types, modeled_document_types
+    from idp_platform.domains.document_types import (
+        all_document_types,
+        classification_markers,
+        modeled_document_types,
+    )
     from idp_platform.runtime.packet_stages import extraction_registered
 
     failures = 0
@@ -19,6 +23,13 @@ def main() -> int:
                 failures += 1
             if not extraction_registered(profile.type_id):
                 print(f"FAIL {profile.type_id}: modeled but not extraction_registered", file=sys.stderr)
+                failures += 1
+        elif profile.family == "review":
+            if profile.markers or profile.type_id in classification_markers():
+                print(f"FAIL {profile.type_id}: review pseudo-type must not be a classifier candidate", file=sys.stderr)
+                failures += 1
+            if profile.status != "recognized" or extraction_registered(profile.type_id):
+                print(f"FAIL {profile.type_id}: review pseudo-type must be recognized-only and unextractable", file=sys.stderr)
                 failures += 1
         elif profile.status == "recognized":
             if not profile.markers:
