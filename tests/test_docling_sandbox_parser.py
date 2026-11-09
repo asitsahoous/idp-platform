@@ -37,6 +37,56 @@ class DoclingSandboxParserTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "(failed safely|timed out)"):
             DoclingSandboxParser(ParserLimits(timeout_seconds=10)).parse(_source(content, "application/pdf"), content)
 
+    def test_split_line_segments_breaks_combined_two_column_labels(self) -> None:
+        from idp_platform.providers.docling_sandbox_worker import _split_line_segments
+
+        segments = _split_line_segments(
+            "Seller: MEDGLOVE MANUFACTURING SDN BHD Port of Loading: VANCOUVER (CAVAN)"
+        )
+        self.assertEqual(
+            segments,
+            [
+                "Seller: MEDGLOVE MANUFACTURING SDN BHD",
+                "Port of Loading: VANCOUVER (CAVAN)",
+            ],
+        )
+
+    def test_declarative_fallback_extracts_docling_elements_without_fixture_ids(self) -> None:
+        from idp_platform.domains.registry import resolve_domain_binding
+        from idp_platform.providers.domain_harness import create_domain_harness
+
+        docling_artifact = {
+            "artifact_id": "parse-docling-0123456789abcdef",
+            "source_artifact_id": "src-1",
+            "source_sha256": "a" * 64,
+            "pages": [
+                {
+                    "page_number": 1,
+                    "width": 600,
+                    "height": 842,
+                    "coordinate_system": "image_pixels",
+                    "rotation": 0,
+                }
+            ],
+            "elements": [
+                {"element_id": "docling-p1-t1", "page": 1, "bbox": [30, 50, 200, 70], "kind": "text_block", "text": "Invoice No: INV-2026-9042"},
+                {"element_id": "docling-p1-t2", "page": 1, "bbox": [30, 80, 300, 100], "kind": "text_block", "text": "Seller: MEDGLOVE MANUFACTURING SDN BHD"},
+                {"element_id": "docling-p1-t3", "page": 1, "bbox": [310, 50, 400, 70], "kind": "text_block", "text": "Currency: USD"},
+                {"element_id": "docling-p1-t4", "page": 1, "bbox": [450, 300, 560, 320], "kind": "text_block", "text": "Total: USD 29,770.00"},
+                {"element_id": "docling-p1-t5", "page": 1, "bbox": [310, 80, 550, 100], "kind": "text_block", "text": "Port of Loading: VANCOUVER (CAVAN)"},
+                {"element_id": "docling-p1-t6", "page": 1, "bbox": [310, 110, 550, 130], "kind": "text_block", "text": "Port of Discharge: SINGAPORE (SGSIN)"},
+            ],
+        }
+        binding = resolve_domain_binding("trade_finance", "commercial_invoice", "v1")
+        extracted = create_domain_harness(binding).extract(docling_artifact)
+        self.assertEqual(extracted["invoice_number"]["normalized_value"], "INV-2026-9042")
+        self.assertEqual(extracted["beneficiary_name"]["normalized_value"], "MEDGLOVE MANUFACTURING SDN BHD")
+        self.assertEqual(extracted["currency"]["normalized_value"], "USD")
+        self.assertEqual(extracted["invoice_total"]["normalized_value"], "29770.00")
+        self.assertEqual(extracted["port_of_loading"]["normalized_value"], "CAVAN")
+        self.assertEqual(extracted["port_of_discharge"]["normalized_value"], "SGSIN")
+        self.assertTrue(all(v["evidence"] and v["null_reason"] is None for v in extracted.values()))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -56,6 +56,22 @@ def _classify_parse_artifact(parse_artifact: dict[str, Any]) -> AutomaticIntakeR
     combined = "\n".join(texts[page] for page in sorted(texts))
     result = classify(combined, candidates)
     if result.disposition is not StageDisposition.KNOWN or result.document_type_id is None:
+        intake = evaluate_worker_intake_stages(
+            parse_artifact, pinned_document_type_id=REVIEW_BINDING[1]
+        )
+        if segments_eligible_for_fanout(intake.proposed_segments):
+            first_type = intake.proposed_segments[0]["document_type_id"]
+            binding = resolve_executable_binding(first_type)
+            return AutomaticIntakeRoute(
+                binding.sector_id,
+                binding.document_type_id,
+                binding.version,
+                StageDisposition.KNOWN,
+                "multiple_document_boundaries_detected",
+                result.scores,
+                "segment_fanout",
+                intake.proposed_segments,
+            )
         return _review_route(result)
     if not extraction_registered(result.document_type_id):
         return _review_route(result)

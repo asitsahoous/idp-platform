@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+import re
 from typing import Any
 
 from idp_platform.contracts.domain import DomainHarness, ElementContract, RetryPolicy
@@ -68,18 +69,21 @@ def _source_elements_for_field(
         if isinstance(item, dict) and "element_id" in item
     }
     wanted_ids: list[str] = []
-    if isinstance(field_decl.get("source_element_id"), str):
-        wanted_ids.append(field_decl["source_element_id"])
+    declared_sid = field_decl.get("source_element_id")
+    if isinstance(declared_sid, str) and declared_sid in elements:
+        wanted_ids.append(declared_sid)
     elif isinstance(field_decl.get("source_element_ids"), list):
         wanted_ids.extend(
-            eid for eid in field_decl["source_element_ids"] if isinstance(eid, str)
+            eid
+            for eid in field_decl["source_element_ids"]
+            if isinstance(eid, str) and eid in elements
         )
     if not wanted_ids:
         prior_ev = (extraction.get(field_decl.get("field_id", ""), {}) or {}).get("evidence", [])
         for region in prior_ev:
             if isinstance(region, dict):
                 eid = region.get("element_id")
-                if isinstance(eid, str) and eid not in wanted_ids:
+                if isinstance(eid, str) and eid in elements and eid not in wanted_ids:
                     wanted_ids.append(eid)
     if not wanted_ids:
         kind = field_decl.get("kind")
@@ -102,7 +106,14 @@ def _source_elements_for_field(
                 eid for eid, el in elements.items() if el.get("kind") == "handwriting_region"
             )
         else:
-            wanted_ids.extend(elements.keys())
+            non_summary_ids = [
+                eid
+                for eid, el in elements.items()
+                if el.get("kind") == "text_block"
+                and not eid.endswith("-summary")
+                and eid != "docling-text-1"
+            ]
+            wanted_ids.extend(non_summary_ids or list(elements.keys()))
 
     snippets: list[dict[str, Any]] = []
     texts: list[str] = []
@@ -134,6 +145,141 @@ def _source_elements_for_field(
             snippet["mark_state"] = el["mark_state"]
         snippets.append(snippet)
     return texts, snippets
+
+
+_MODEL_FIELD_SYSTEM_PROMPT = (
+    "You are a deterministic trade-finance document field extractor. "
+    "Extract only the requested field_id from source_elements. "
+    "Return JSON matching the schema with: "
+    "normalized_value (string, boolean, or null; for decimal/amount fields return digits and decimal point without commas or currency symbols; for port_of_loading/port_of_discharge return the 5-letter UN/LOCODE in parentheses if present), "
+    "confidence (number between 0.0 and 1.0), "
+    "source_element_id (exact element_id from source_elements where the value appears), "
+    "and quote (exact verbatim substring from that element's text)."
+)
+
+_MODEL_FIELD_OUTPUT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "normalized_value": {"type": ["string", "number", "boolean", "null"]},
+        "confidence": {"type": "number"},
+        "source_element_id": {"type": ["string", "null"]},
+        "quote": {"type": ["string", "null"]},
+        "null_reason": {"type": ["string", "null"]},
+    },
+    "required": ["normalized_value", "confidence", "source_element_id", "quote"],
+}
+
+_DECIMAL_FIELD_IDS = frozenset(
+    {"invoice_total", "coverage_amount", "coverage_basis_percent", "gross_weight_kg"}
+)
+
+
+def _normalize_model_field_value(field_id: str, raw_val: Any) -> Any:
+    if raw_val is None or isinstance(raw_val, (bool, list, dict)):
+        return raw_val
+    if isinstance(raw_val, (int, float)):
+        raw_str = str(raw_val)
+    elif isinstance(raw_val, str):
+        raw_str = raw_val.strip()
+    else:
+        return raw_val
+    if not raw_str:
+        return None
+    if field_id in _DECIMAL_FIELD_IDS:
+        m = re.search(r"-?\d[\d,]*(?:\.\d+)?", raw_str)
+        if m:
+            return m.group(0).replace(",", "")
+    if field_id in {"port_of_loading", "port_of_discharge"}:
+        m = re.search(r"\(([A-Z]{5})\)", raw_str)
+        if m:
+            return m.group(1)
+    return raw_str
+
+
+def _resolve_grounded_evidence(
+    parse_artifact: Mapping[str, Any],
+    response_output: Mapping[str, Any],
+    normalized_value: Any,
+    prior_evidence: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    raw_ev = response_output.get("evidence")
+    elements_by_id = {
+        el["element_id"]: el
+        for el in parse_artifact.get("elements", [])
+        if isinstance(el, dict) and isinstance(el.get("element_id"), str)
+    }
+    if isinstance(raw_ev, list) and raw_ev:
+        valid_regions: list[dict[str, Any]] = []
+        for reg in raw_ev:
+            if not isinstance(reg, dict):
+                continue
+            eid = reg.get("element_id")
+            el = elements_by_id.get(eid) if isinstance(eid, str) else None
+            if el is not None:
+                el_text = str(el.get("text", "") or "")
+                q = str(reg.get("quote") or "").strip()
+                if not q or q.casefold() not in el_text.casefold():
+                    q = el_text.splitlines()[0].strip() if el_text.strip() else str(normalized_value or "")
+                if q:
+                    valid_regions.append(
+                        {
+                            "element_id": el["element_id"],
+                            "page": el["page"],
+                            "bbox": el["bbox"],
+                            "quote": q,
+                        }
+                    )
+        if valid_regions:
+            return valid_regions
+
+    src_eid = response_output.get("source_element_id")
+    quote_hint = str(response_output.get("quote") or "").strip()
+    val_str = str(normalized_value).strip() if normalized_value is not None else ""
+
+    candidate_elements: list[dict[str, Any]] = []
+    if isinstance(src_eid, str) and src_eid in elements_by_id:
+        candidate_elements.append(elements_by_id[src_eid])
+    for el in elements_by_id.values():
+        if el not in candidate_elements and el.get("kind") == "text_block":
+            candidate_elements.append(el)
+
+    for el in candidate_elements:
+        el_text = str(el.get("text", "") or "")
+        if not el_text.strip():
+            continue
+        if quote_hint and quote_hint.casefold() in el_text.casefold():
+            return [
+                {
+                    "element_id": el["element_id"],
+                    "page": el["page"],
+                    "bbox": el["bbox"],
+                    "quote": quote_hint,
+                }
+            ]
+        if val_str and val_str.casefold() in el_text.casefold():
+            for line in el_text.splitlines() or [el_text]:
+                if val_str.casefold() in line.casefold():
+                    return [
+                        {
+                            "element_id": el["element_id"],
+                            "page": el["page"],
+                            "bbox": el["bbox"],
+                            "quote": line.strip(),
+                        }
+                    ]
+    if isinstance(src_eid, str) and src_eid in elements_by_id:
+        el = elements_by_id[src_eid]
+        el_text = str(el.get("text", "") or "").strip()
+        if el_text:
+            return [
+                {
+                    "element_id": el["element_id"],
+                    "page": el["page"],
+                    "bbox": el["bbox"],
+                    "quote": el_text.splitlines()[0].strip(),
+                }
+            ]
+    return prior_evidence
 
 
 class RoutedDomainHarness:
@@ -173,7 +319,17 @@ class RoutedDomainHarness:
         doc_id = str(parse_artifact.get("artifact_id") or "document")
         signals = signals_from_parse_artifact(parse_artifact)
         budget = self.routing_profile.max_document_budget_units
-        if budget <= 0:
+        is_docling_artifact = doc_id.startswith("parse-docling-")
+        if budget <= 0 and self.model_gateway is not None and is_docling_artifact:
+            budget = max(len(self.element_contract["fields"]) * 2, 12)
+            if (
+                signals.scan_quality_score is None
+                and signals.has_native_text_layer is None
+                and signals.classifier_margin is None
+            ):
+                signals = ComplexitySignals(has_native_text_layer=False)
+            starting_tier = max(self.routing_profile.baseline_tier, 1)
+        elif budget <= 0:
             starting_tier = 0
         else:
             if (
@@ -342,7 +498,8 @@ class RoutedDomainHarness:
                     "source_elements": snippets,
                     "evidence_errors": list(evidence_errors),
                 },
-                output_schema={"type": "object"},
+                output_schema=_MODEL_FIELD_OUTPUT_SCHEMA,
+                system_prompt=_MODEL_FIELD_SYSTEM_PROMPT,
             )
             response = self.model_gateway.invoke(request)
             provider_ref = response.provider_reference
@@ -354,13 +511,25 @@ class RoutedDomainHarness:
                 del self._field_confidences[field_id]
             if "normalized_value" in response.output:
                 prior = extraction.get(field_id, {})
+                prior_ev = list(prior.get("evidence", []))
+                raw_norm = response.output["normalized_value"]
+                norm_val = _normalize_model_field_value(field_id, raw_norm)
+                if norm_val is None and prior.get("normalized_value") is not None and prior_ev:
+                    norm_val = prior["normalized_value"]
+                    resolved_ev = prior_ev
+                else:
+                    resolved_ev = _resolve_grounded_evidence(
+                        parse_artifact, response.output, norm_val, prior_ev
+                    )
                 extraction[field_id] = {
-                    "normalized_value": response.output["normalized_value"],
+                    "normalized_value": norm_val,
                     "null_reason": response.output.get(
                         "null_reason",
-                        None if response.output["normalized_value"] is not None else prior.get("null_reason"),
-                    ),
-                    "evidence": response.output.get("evidence", prior.get("evidence", [])),
+                        None if norm_val is not None else (prior.get("null_reason") or "not_present"),
+                    )
+                    if norm_val is None
+                    else None,
+                    "evidence": resolved_ev,
                 }
             elif field_id not in extraction:
                 extraction[field_id] = {
