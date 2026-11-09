@@ -33,6 +33,8 @@ class PlaygroundUiAcceptanceTests(_playground.PlaygroundAcceptanceTests):
         self.assertIn("sessionStorage", script)
         self.assertIn("idp-session-lens", script)
         self.assertIn("sourceDocumentPane", script)
+        self.assertIn("Run intake", script)
+        self.assertIn("setNotice", script)
         self.assertIn("Playground", script)
         self.assertIn("Types", script)
         self.assertIn("Integrate", script)

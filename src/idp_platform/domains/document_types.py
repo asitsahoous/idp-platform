@@ -252,6 +252,9 @@ _PROFILES: tuple[DocumentTypeProfile, ...] = (
     _p("fax_copy", "Fax Copy", "recognized",
        (r"\bfax copy\b", r"\bfax transmission\b"),
        aliases=("fax copy", "fax transmission"), family="transmittal"),
+    # Catch-all pin for Journey D (unknown/unextractable uploads). No markers, so it never wins classify.
+    _p("unclassified", "Unclassified (review)", "recognized",
+       (), aliases=("unknown", "unclassified"), family="review"),
 )
 
 _BY_ID: dict[str, DocumentTypeProfile] = {p.type_id: p for p in _PROFILES}

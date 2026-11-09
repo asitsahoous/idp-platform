@@ -186,6 +186,45 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
             finally:
                 get_settings.cache_clear()
 
+    def test_unknown_parse_intake_queues_review_job(self):
+        unknown = json.dumps({
+            "artifact_id": "parse-unknown-resume",
+            "source_artifact_id": "source-unknown-resume",
+            "source_sha256": "c" * 64,
+            "pages": [{"page_number": 1, "width": 1000, "height": 1200, "coordinate_system": "image_pixels", "rotation": 0}],
+            "elements": [{"element_id": "r1", "page": 1, "bbox": [50, 50, 500, 90], "kind": "text_block",
+                          "text": "Curriculum Vitae Jane Doe software engineer"}],
+        }).encode()
+        tenant = f"unk-{uuid4().hex[:8]}"
+        with psycopg.connect(self.database_url, autocommit=True) as connection:
+            connection.execute("UPDATE outbox_events SET published_at=now() WHERE published_at IS NULL")
+        with patch.dict(os.environ, self._environment()):
+            get_settings.cache_clear()
+            try:
+                with TestClient(app) as client:
+                    response = client.post(
+                        "/v1/intake",
+                        headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
+                        files={"file": ("resume.json", unknown, "application/vnd.idp.parse+json")},
+                    )
+                    self.assertEqual(response.status_code, 202, response.text)
+                    body = response.json()
+                    self.assertEqual(body["intake"]["execution_plan"], "review_required")
+                    self.assertEqual(body["type_snapshot"]["document_type_id"], "unclassified")
+                    worker = LocalWorker(get_settings(), owner_id="unk-worker")
+                    self.assertEqual(worker.run_once(), 1)
+                    detail = client.get(f"/v1/playground/runs/{body['run_id']}", headers=self._headers(tenant))
+                    self.assertEqual(detail.status_code, 200, detail.text)
+                    self.assertEqual(detail.json()["run"]["status"], "WAITING_REVIEW")
+                    docx = client.post(
+                        "/v1/intake",
+                        headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
+                        files={"file": ("cv.docx", b"PK\x03\x04not-a-pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+                    )
+                    self.assertEqual(docx.status_code, 415, docx.text)
+            finally:
+                get_settings.cache_clear()
+
     def test_worker_fanout_routes_mixed_parse_segments_separately(self):
         """Mixed uploads fan out to one child run per recognized segment."""
         tenant = f"wk-intake-{uuid4().hex[:8]}"

@@ -144,12 +144,12 @@ def run_detail(request: Request, run_id: UUID) -> JSONResponse:
         "field_occurrences": occurrences,
         "missing_evidence": missing_evidence,
         "stage_records": stage_records,
-        "stages": _stage_bar(stage_records, manifest_ref, extraction, occurrences),
+        "stages": _stage_bar(stage_records, manifest_ref, extraction, occurrences, parse_ref),
         "packets": state.playground.packet_links(principal.tenant_id, run_id),
     }))
 
 
-def _stage_bar(stage_records: list[dict], manifest_ref: Any, extraction: Any, occurrences: list[dict]) -> list[dict]:
+def _stage_bar(stage_records: list[dict], manifest_ref: Any, extraction: Any, occurrences: list[dict], parse_ref: Any = None) -> list[dict]:
     """Derive stage states only from recorded evidence; anything unrecorded is 'not executed'."""
     def latest(stage: str) -> dict | None:
         rows = [r for r in stage_records if r["stage"] == stage]
@@ -164,7 +164,7 @@ def _stage_bar(stage_records: list[dict], manifest_ref: Any, extraction: Any, oc
          "detail": classification["document_type_id"] or classification["reason_code"] if classification else None},
         {"stage": "split", "state": segmentation["disposition"] if segmentation else "not executed",
          "detail": segmentation["reason_code"] if segmentation else None},
-        {"stage": "parse", "state": "recorded" if manifest_ref else "not executed", "detail": None},
+        {"stage": "parse", "state": "recorded" if (manifest_ref or parse_ref) else "not executed", "detail": None},
         {"stage": "extract", "state": "recorded" if extraction is not None else "not executed", "detail": None},
         {"stage": "review", "state": ("in progress" if decided < len(occurrences) else "complete") if occurrences else "not executed",
          "detail": f"{decided}/{len(occurrences)} fields decided" if occurrences else None},
@@ -303,7 +303,10 @@ def playground_quick_run(
         from idp_platform.api.app import _register_package
         from idp_platform.runtime.intake_router import route_automatic_intake
 
-        route, _ = route_automatic_intake(media_type=media_type, content=content)
+        try:
+            route, _ = route_automatic_intake(media_type=media_type, content=content)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
         return _register_package(
             request,
             tenant=principal.tenant_id,
@@ -317,6 +320,8 @@ def playground_quick_run(
                 "mode": "automatic",
                 "quick_sample_id": body.sample_id,
                 "execution_plan": route.execution_plan,
+                "disposition": route.disposition.value,
+                "reason_code": route.reason_code,
                 "document_type_id": route.document_type_id,
                 **(
                     {

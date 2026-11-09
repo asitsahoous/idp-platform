@@ -146,12 +146,18 @@ _BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
         "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
         "element_contract.json",
     ),
+    ("trade_finance", "unclassified", "v1"): DomainBinding(
+        "trade_finance", "unclassified", "v1", "declarative.fixture.v1",
+        "unclassified-review-v1", "fixture-v1", "declarative-fixture-v1",
+        "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
+        "element_contract.json",
+    ),
 }
 
 
 def registered_document_types() -> frozenset[str]:
     """Document type IDs that have an executable (extraction-capable) binding in any sector."""
-    return frozenset(document_type for _, document_type, _ in _BINDINGS)
+    return frozenset(document_type for _, document_type, _ in _BINDINGS if document_type != "unclassified")
 
 
 def resolve_type_snapshot(

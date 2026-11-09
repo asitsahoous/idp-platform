@@ -1,0 +1,1 @@
+Review-only catch-all pin for documents that classify as UNKNOWN or AMBIGUOUS, or as a recognized type with no extraction pack. This is not a resume or customer document type. The worker parks at WAITING_REVIEW; extraction fields are empty.

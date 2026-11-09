@@ -29,11 +29,12 @@ class RegistryIntegrityTests(unittest.TestCase):
     def test_type_ids_are_unique_and_every_marker_is_nonempty(self):
         ids = [p.type_id for p in dt.all_document_types()]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(ids), 69)
+        self.assertEqual(len(ids), 70)
         self.assertEqual(len(dt.modeled_document_types()), 6)
-        self.assertEqual(len(dt.recognized_only_document_types()), 63)
+        self.assertEqual(len(dt.recognized_only_document_types()), 64)
         for p in dt.all_document_types():
-            self.assertTrue(p.markers, p.type_id)
+            if p.type_id != "unclassified":
+                self.assertTrue(p.markers, p.type_id)
             self.assertIn(p.status, {"modeled", "recognized"}, p.type_id)
 
     def test_markers_drive_the_classifier_universe(self):

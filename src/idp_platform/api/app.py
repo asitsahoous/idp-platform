@@ -434,6 +434,8 @@ def submit_intake(
         route, _parse = route_automatic_intake(media_type=media_type, content=content)
     except IntakeRoutingError as exc:
         raise HTTPException(422, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     assert isinstance(route, AutomaticIntakeRoute)
     return _register_package(
         request,

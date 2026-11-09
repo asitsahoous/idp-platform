@@ -16,10 +16,13 @@ class IntakeRouterTests(unittest.TestCase):
         self.assertEqual(route.document_type_id, "certificate_of_insurance")
         self.assertEqual(route.sector_id, "insurance")
 
-    def test_unknown_text_fails_closed(self) -> None:
+    def test_unknown_text_queues_review_required(self) -> None:
         blob = json.dumps({"pages": [{"page_number": 1}], "elements": [{"page": 1, "text": "unrelated note"}]}).encode()
-        with self.assertRaises(IntakeRoutingError):
-            route_automatic_intake(media_type="application/json", content=blob)
+        route, artifact = route_automatic_intake(media_type="application/json", content=blob)
+        self.assertEqual(route.execution_plan, "review_required")
+        self.assertEqual(route.document_type_id, "unclassified")
+        self.assertEqual(route.disposition.value, "UNKNOWN")
+        self.assertIsInstance(artifact, dict)
 
     def test_mixed_trade_finance_parse_declares_segment_fanout(self) -> None:
         mixed = Path(__file__).resolve().parents[1] / "samples" / "trade_finance" / "tf_mixed_invoice_packing.json"

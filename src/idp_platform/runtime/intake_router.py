@@ -33,19 +33,32 @@ class AutomaticIntakeRoute:
     proposed_segments: tuple[dict[str, Any], ...]
 
 
+REVIEW_BINDING = ("trade_finance", "unclassified", "v1")
+
+
+def _review_route(result: Any) -> AutomaticIntakeRoute:
+    """Queue UNKNOWN / recognized-only documents as review jobs (Journey D)."""
+    return AutomaticIntakeRoute(
+        REVIEW_BINDING[0],
+        REVIEW_BINDING[1],
+        REVIEW_BINDING[2],
+        result.disposition,
+        result.reason_code,
+        result.scores,
+        "review_required",
+        (),
+    )
+
+
 def _classify_parse_artifact(parse_artifact: dict[str, Any]) -> AutomaticIntakeRoute:
     candidates = tuple(sorted(classification_markers().keys()))
     texts = page_texts(parse_artifact)
     combined = "\n".join(texts[page] for page in sorted(texts))
     result = classify(combined, candidates)
     if result.disposition is not StageDisposition.KNOWN or result.document_type_id is None:
-        raise IntakeRoutingError(
-            f"Document type is {result.disposition.value} ({result.reason_code or 'no route'})"
-        )
+        return _review_route(result)
     if not extraction_registered(result.document_type_id):
-        raise IntakeRoutingError(
-            f"Type {result.document_type_id} is recognized but not extractable locally; review is required"
-        )
+        return _review_route(result)
     binding = resolve_executable_binding(result.document_type_id)
     intake = evaluate_worker_intake_stages(
         parse_artifact, pinned_document_type_id=result.document_type_id
