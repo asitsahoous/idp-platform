@@ -706,7 +706,7 @@ function sourceDocumentPane(runId, data) {
 }
 
 function runWorkspace(runId, data, lens) {
-  let active = lens === "extract" ? "workspace" : (lens === "classify" || lens === "split" ? "config" : "result");
+  let active = "workspace";
   const host = el("div", {});
   const tabRow = el("div", { class: "tiles" });
   const names = { workspace: "Workspace", config: "Configuration", result: "Result", timeline: "Timeline", api: "API" };
