@@ -74,7 +74,7 @@ def route_automatic_intake(*, media_type: str, content: bytes) -> tuple[Automati
         return _classify_parse_artifact(parse_artifact), parse_artifact
     if media_type in binary_sources:
         from idp_platform.contracts.base import ArtifactRef
-        from idp_platform.providers.docling_sandbox_parser import DoclingSandboxParser
+        from idp_platform.providers.parser_gateway import DoclingSandboxParser
 
         digest = __import__("hashlib").sha256(content).hexdigest()
         ref = ArtifactRef(

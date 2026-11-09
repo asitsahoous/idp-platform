@@ -63,22 +63,17 @@ class DoclingSandboxParser:
             source_path, output_path = root / f"source{suffix}", root / "result.json"
             source_path.write_bytes(content)
             def constrain_child() -> None:
-                # This local reference stack targets POSIX/macOS.  Limits are
-                # set only in the isolated child and never affect the worker.
+                # POSIX/macOS only. Docling model import can spike above a tight
+                # RLIMIT_AS; the child is still bounded by wall-clock timeout and
+                # output byte/page limits after it returns.
                 import resource
-                for limit, soft_target, hard_target in (
-                    (resource.RLIMIT_AS, self.limits.max_memory_bytes, self.limits.max_memory_bytes),
-                    (resource.RLIMIT_CPU, self.limits.timeout_seconds, self.limits.timeout_seconds + 1),
-                ):
-                    try:
-                        _, hard = resource.getrlimit(limit)
-                        target_hard = min(hard_target, hard) if hard != resource.RLIM_INFINITY else hard_target
-                        resource.setrlimit(limit, (min(soft_target, target_hard), target_hard))
-                    except (OSError, ValueError):
-                        # Some macOS/Python combinations disallow an address
-                        # space rlimit. The isolated process and timeout stay
-                        # in force; callers do not receive a false success.
-                        continue
+                try:
+                    _, hard = resource.getrlimit(resource.RLIMIT_CPU)
+                    target = self.limits.timeout_seconds + 1
+                    cpu_hard = min(target, hard) if hard != resource.RLIM_INFINITY else target
+                    resource.setrlimit(resource.RLIMIT_CPU, (min(self.limits.timeout_seconds, cpu_hard), cpu_hard))
+                except (OSError, ValueError):
+                    pass
             child_environment = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": os.environ.get("PYTHONPATH", "")}
             if os.name == "nt":
                 child_environment["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")

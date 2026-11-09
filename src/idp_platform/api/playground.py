@@ -98,6 +98,9 @@ def run_detail(request: Request, run_id: UUID) -> JSONResponse:
     source = run.pop("source_artifact")
     artifacts = [{"role": "source", "artifact_id": source["artifact_id"], "sha256": source["sha256"],
                   "media_type": source["media_type"], "byte_length": source["byte_length"]}]
+    parse_ref = state.playground.parse_reference(run_id)
+    if parse_ref:
+        artifacts.append({"role": "parse", **parse_ref, "media_type": "application/vnd.idp.parse+json"})
     manifest, manifest_ref = None, state.playground.manifest_reference(run_id)
     if manifest_ref:
         artifacts.append({"role": "manifest", **manifest_ref, "media_type": "application/json"})
@@ -416,8 +419,11 @@ def run_artifact(request: Request, run_id: UUID, artifact_id: str) -> Response:
         raise HTTPException(404, "Package not found")
     source = run["source_artifact"]
     manifest = state.playground.manifest_reference(run_id)
+    parse_ref = state.playground.parse_reference(run_id)
     if artifact_id == source["artifact_id"]:
         sha256, media_type = source["sha256"], source["media_type"]
+    elif parse_ref and artifact_id == parse_ref["artifact_id"]:
+        sha256, media_type = parse_ref["sha256"], "application/vnd.idp.parse+json"
     elif manifest and artifact_id == manifest["artifact_id"]:
         sha256, media_type = manifest["sha256"], "application/json"
     else:
