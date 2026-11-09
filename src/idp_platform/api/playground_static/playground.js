@@ -97,9 +97,16 @@ function parseHash() {
   const raw = (location.hash || "#/process").replace(/^#\/?/, "");
   const q = raw.indexOf("?");
   const path = q >= 0 ? raw.slice(0, q) : raw;
+  const parts = path.split("/").filter(Boolean);
   const params = new URLSearchParams(q >= 0 ? raw.slice(q + 1) : "");
-  const lens = params.get("lens") || sessionStorage.getItem("idp-session-lens") || "parse";
-  return { path, parts: path.split("/").filter(Boolean), lens: LENSES.includes(lens) ? lens : "parse" };
+  const lensParam = params.get("lens");
+  let lens = "parse";
+  if (lensParam && LENSES.includes(lensParam)) lens = lensParam;
+  else if (parts[0] !== "jobs" || parts.length < 2) {
+    const stored = sessionStorage.getItem("idp-session-lens");
+    if (stored && LENSES.includes(stored)) lens = stored;
+  }
+  return { path, parts, lens };
 }
 
 function renderTabs(active) {
@@ -630,6 +637,74 @@ function lensFocusNote(lens) {
   return el("p", { class: "hint" }, "Lens: ", chip(processorTitle(lens), "teal"), " — ", notes[lens] || "");
 }
 
+const documentUi = {};
+
+function sourceDocumentPane(runId, data) {
+  const source = (data.artifacts || []).find((a) => a.role === "source");
+  const ui = (documentUi[runId] = documentUi[runId] || { page: 1, maxPage: 1 });
+  const stage = el("div", { class: "stage" });
+  const pageLabel = el("span", {});
+  const pageNote = el("p", { class: "hint" });
+  const ctx = { image: null, pageW: 0, pageH: 0, pdfFailed: false };
+  const parseArt = (data.artifacts || []).find((a) => a.role === "parse");
+  const isImage = !!(source && source.media_type.startsWith("image/"));
+  const isPdf = !!(source && source.media_type === "application/pdf");
+
+  const renderNav = () => {
+    pageLabel.textContent = "Page " + ui.page + " of " + ui.maxPage;
+    const viewable = isImage ? ui.page === 1 : (isPdf && !ctx.pdfFailed);
+    pageNote.textContent = viewable ? "" : (source
+      ? (isImage ? "Single image source; page 1 only." : (isPdf ? "PDF page could not be rendered." : "Preview not available for this media type."))
+      : "No source artifact on this run.");
+  };
+
+  if (parseArt) {
+    api(artifactUrl(runId, parseArt.artifact_id)).then((r) => r.json()).then((body) => {
+      ui.maxPage = Math.max(1, (body.pages || []).length);
+      renderNav();
+    }).catch(() => {});
+  }
+
+  let pdfRequest = 0;
+  const loadPdfPage = () => {
+    const ticket = ++pdfRequest;
+    api("/v1/playground/runs/" + runId + "/pages/" + ui.page + "/image").then(async (r) => {
+      if (!r.ok) throw new Error("render " + r.status);
+      const blob = await r.blob();
+      if (ticket !== pdfRequest) return;
+      const width = parseFloat(r.headers.get("X-Page-Width"));
+      const height = parseFloat(r.headers.get("X-Page-Height"));
+      if (!(width > 0 && height > 0)) throw new Error("render size");
+      const image = el("img", { alt: "Source page " + ui.page, src: URL.createObjectURL(blob) });
+      image.addEventListener("load", () => { ctx.image = image; ctx.pageW = width; ctx.pageH = height; ctx.pdfFailed = false; });
+      stage.replaceChildren(image);
+      ctx.pdfFailed = false;
+      renderNav();
+    }).catch(() => {
+      if (ticket === pdfRequest) { ctx.pdfFailed = true; ctx.image = null; stage.replaceChildren(); renderNav(); }
+    });
+  };
+
+  const nav = el("div", { class: "pagenav" },
+    el("button", { type: "button", onclick: () => { ui.page = Math.max(1, ui.page - 1); renderNav(); if (isPdf) loadPdfPage(); } }, "Previous page"),
+    pageLabel,
+    el("button", { type: "button", onclick: () => { ui.page = Math.min(ui.maxPage, ui.page + 1); renderNav(); if (isPdf) loadPdfPage(); } }, "Next page"));
+
+  if (!source) return section("Source document", el("p", { class: "hint" }, "No source artifact on this run."));
+  if (isImage) {
+    api(artifactUrl(runId, source.artifact_id)).then((r) => r.blob()).then((blob) => {
+      const image = el("img", { alt: "Source", src: URL.createObjectURL(blob) });
+      stage.append(image);
+    }).catch((e) => { pageNote.textContent = e.message; });
+  } else if (isPdf) {
+    loadPdfPage();
+  } else {
+    pageNote.textContent = "Preview not available for " + source.media_type + ".";
+  }
+  renderNav();
+  return section("Source document", nav, stage, pageNote);
+}
+
 function runWorkspace(runId, data, lens) {
   let active = lens === "extract" ? "workspace" : (lens === "classify" || lens === "split" ? "config" : "result");
   const host = el("div", {});
@@ -637,12 +712,27 @@ function runWorkspace(runId, data, lens) {
   const names = { workspace: "Workspace", config: "Configuration", result: "Result", timeline: "Timeline", api: "API" };
   const redraw = () => {
     if (active === "workspace") {
-      const center = lens === "extract" ? reviewPanel(runId, data) : lanePane(data);
-      const right = lens === "parse" ? resultsPane(runId, data, "parse") : (lens === "extract" ? resultsPane(runId, data, "fields") : segmentCards(data));
-      host.replaceChildren(el("div", { class: "studio-three" },
-        el("div", { class: "pane" }, lanePane(data)),
-        el("div", { class: "pane" }, center),
-        el("div", { class: "pane" }, right)));
+      if (lens === "extract") {
+        host.replaceChildren(el("div", { class: "studio-three" },
+          el("div", { class: "pane" }, lanePane(data)),
+          el("div", { class: "pane" }, reviewPanel(runId, data)),
+          el("div", { class: "pane" }, resultsPane(runId, data, "fields"))));
+      } else if (lens === "parse") {
+        host.replaceChildren(el("div", { class: "studio-three" },
+          el("div", { class: "pane" }, sourceDocumentPane(runId, data)),
+          el("div", { class: "pane" }, lanePane(data)),
+          el("div", { class: "pane" }, resultsPane(runId, data, "parse"))));
+      } else if (lens === "classify") {
+        host.replaceChildren(el("div", { class: "studio-three" },
+          el("div", { class: "pane" }, sourceDocumentPane(runId, data)),
+          el("div", { class: "pane" }, lanePane(data)),
+          el("div", { class: "pane" }, segmentCards(data))));
+      } else {
+        host.replaceChildren(el("div", { class: "studio-three" },
+          el("div", { class: "pane" }, sourceDocumentPane(runId, data)),
+          el("div", { class: "pane" }, segmentCards(data), lanePane(data)),
+          el("div", { class: "pane" }, el("p", { class: "hint" }, "Child runs open from segment cards."))));
+      }
       return;
     }
     if (active === "api") {
@@ -894,9 +984,17 @@ function pinsTable(pins) {
 
 const reviewUi = {}; // per-run UI state that survives redraws: selected field, page, last receipt
 
+function resolveRunLens(runId, lens) {
+  if (lens && LENSES.includes(lens)) return lens;
+  const hash = parseHash();
+  if (hash.parts[0] === "jobs" && hash.parts[1] === String(runId)) return hash.lens;
+  const stored = sessionStorage.getItem("idp-session-lens");
+  return stored && LENSES.includes(stored) ? stored : "parse";
+}
+
 async function showRun(runId, lens) {
   stopPolling();
-  const activeLens = LENSES.includes(lens) ? lens : (sessionStorage.getItem("idp-session-lens") || "parse");
+  const activeLens = resolveRunLens(runId, lens);
   sessionStorage.setItem("idp-session-lens", activeLens);
   sessionStorage.setItem("idp-session-run", runId);
   setHash("jobs/" + runId + "?lens=" + activeLens);
