@@ -11,6 +11,7 @@ from idp_platform.domains import document_types as dt
 from idp_platform.domains.registry import registered_document_types
 from idp_platform.runtime.packet_stages import (
     MARKERS,
+    best_effort_extraction,
     classify,
     observed_element_kinds,
     page_texts,
@@ -119,6 +120,23 @@ class NewTypeLearningTests(unittest.TestCase):
         self.assertIsNotNone(proposal)
         self.assertEqual(proposal["observed_element_kinds"], ["Text", "Table", "Presence"])
         self.assertIn("warehouse", proposal["salient_terms"])
+        self.assertEqual(proposal["stack"], "non_identified_idp")
+        self.assertEqual(proposal["runtime_mutation"], "none")
+        self.assertTrue(proposal["proposed_type_id"])
+
+    def test_best_effort_extraction_is_review_only(self):
+        artifact = {
+            "pages": [{"page_number": 1}],
+            "elements": [
+                {"element_id": "e1", "page": 1, "kind": "text_block", "text": "Curriculum Vitae Jane Doe"},
+            ],
+        }
+        effort = best_effort_extraction(artifact)
+        self.assertEqual(effort["stack"], "non_identified_idp")
+        self.assertEqual(effort["acceptance_state"], "REVIEW_REQUIRED")
+        self.assertFalse(effort["auto_accepted"])
+        self.assertIn("curriculum", effort["reading_order_text"])
+        self.assertEqual(effort["element_count"], 1)
 
     def test_known_document_yields_no_proposal(self):
         text = "invoice no: 1\ninvoice total: usd 5\nseller: acme"

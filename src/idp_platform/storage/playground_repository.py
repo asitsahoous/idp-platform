@@ -166,6 +166,61 @@ class PlaygroundRepository:
             )
         return derived
 
+    def onboarding_loop(self, run_id: UUID) -> dict[str, Any]:
+        with self.pool.connection() as conn:
+            events = conn.execute(
+                """SELECT event_type,payload,occurred_at FROM execution_events
+                   WHERE run_id=%s AND event_type IN (
+                       'TYPE_ONBOARDING_PROPOSED','BEST_EFFORT_EXTRACTION_RECORDED','INTAKE_STAGE_REVIEW_REQUIRED'
+                   )
+                   ORDER BY event_id""",
+                (run_id,),
+            ).fetchall()
+        proposal = None
+        best_effort = None
+        parked = False
+        for row in events:
+            payload = dict(row["payload"] or {})
+            payload["recorded_at"] = row["occurred_at"]
+            if row["event_type"] == "TYPE_ONBOARDING_PROPOSED":
+                proposal = payload
+            elif row["event_type"] == "BEST_EFFORT_EXTRACTION_RECORDED":
+                best_effort = payload
+            elif row["event_type"] == "INTAKE_STAGE_REVIEW_REQUIRED":
+                parked = True
+        return {
+            "proposal": proposal,
+            "best_effort_extraction": best_effort,
+            "parked_for_review": parked,
+            "auto_registered": False,
+        }
+
+    def list_onboarding_proposals(self, tenant_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        with self.pool.connection() as conn:
+            rows = conn.execute(
+                """SELECT r.run_id, r.status, e.payload, e.occurred_at
+                   FROM execution_events e
+                   JOIN package_runs r ON r.run_id = e.run_id
+                   WHERE r.tenant_id=%s AND e.event_type='TYPE_ONBOARDING_PROPOSED'
+                   ORDER BY e.event_id DESC
+                   LIMIT %s""",
+                (tenant_id, limit),
+            ).fetchall()
+        items = []
+        for row in rows:
+            payload = dict(row["payload"] or {})
+            items.append({
+                "run_id": str(row["run_id"]),
+                "status": row["status"],
+                "proposed_type_id": payload.get("proposed_type_id"),
+                "reason_code": payload.get("reason_code"),
+                "disposition": payload.get("disposition"),
+                "salient_terms": payload.get("salient_terms") or [],
+                "runtime_mutation": payload.get("runtime_mutation") or "none",
+                "recorded_at": row["occurred_at"],
+            })
+        return items
+
     def packet_document(self, tenant_id: str, packet_id: UUID, packet_document_id: UUID) -> dict[str, Any] | None:
         with self.pool.connection() as conn:
             return conn.execute(

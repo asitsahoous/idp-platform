@@ -16,6 +16,7 @@ class WorkerIntakeStageOutcome:
     classification_disposition: StageDisposition
     classification_document_type_id: str | None
     classification_reason_code: str | None
+    classification_candidates: tuple[str, ...]
     pinned_type_matches: bool
     proposed_segments: tuple[dict[str, Any], ...]
     segmentation_reason_code: str | None
@@ -50,6 +51,7 @@ def evaluate_worker_intake_stages(
         classification_disposition=classification.disposition,
         classification_document_type_id=classification.document_type_id,
         classification_reason_code=classification.reason_code,
+        classification_candidates=classification.candidates,
         pinned_type_matches=pinned_matches,
         proposed_segments=tuple(segments),
         segmentation_reason_code=seg_reason,
@@ -78,6 +80,7 @@ def record_worker_intake_stages(
             "disposition": outcome.classification_disposition.value,
             "document_type_id": outcome.classification_document_type_id,
             "reason_code": outcome.classification_reason_code,
+            "candidates": list(outcome.classification_candidates),
             "pinned_document_type_id": pinned_document_type_id,
             "pinned_type_matches": outcome.pinned_type_matches,
         },

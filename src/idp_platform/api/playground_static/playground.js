@@ -596,6 +596,8 @@ function intakeBanner(intake) {
       lines.push(el("ul", { class: "timeline" }, intake.proposed_segments.map((s) =>
         el("li", {}, "p", (s.pages || []).join("–"), " · ", s.document_type_id || "?"))));
     }
+  } else if (intake.execution_plan === "review_required") {
+    lines.push(" · ", chip("Non-Identified stack", "amber"), " · ", intake.document_type_id || "unclassified");
   } else {
     lines.push(" · ", chip(intake.document_type_id || "classified", "teal"));
   }
@@ -744,7 +746,7 @@ function runWorkspace(runId, data, lens) {
         host.replaceChildren(el("div", { class: "studio-three" },
           el("div", { class: "pane" }, sourceDocumentPane(runId, data)),
           el("div", { class: "pane" }, lanePane(data)),
-          el("div", { class: "pane" }, segmentCards(data))));
+          el("div", { class: "pane" }, onboardingLoopPane(data), segmentCards(data))));
       } else {
         host.replaceChildren(el("div", { class: "studio-three" },
           el("div", { class: "pane" }, sourceDocumentPane(runId, data)),
@@ -816,10 +818,15 @@ function resultsPane(runId, data, mode) {
     api("/v1/playground/runs/" + runId + "/artifacts/" + parseArt.artifact_id.split("/").map(encodeURIComponent).join("/"))
       .then((r) => r.json()).then((body) => { parseHolder.textContent = pretty(body); }).catch((e) => { parseHolder.textContent = e.message; });
   };
+  const effort = data.onboarding_loop && data.onboarding_loop.best_effort_extraction;
   const body = el("div", {}, summary, fields);
   const show = (next) => {
     body.replaceChildren(summary);
-    if (next === "fields") body.append(fields || el("p", {}, "No extraction yet."));
+    if (next === "fields") {
+      if (fields) body.append(fields);
+      else if (effort) body.append(bestEffortExtractPane(effort));
+      else body.append(el("p", {}, "No extraction yet."));
+    }
     if (next === "parse") { body.append(parseHolder); loadParse(); }
     if (next === "manifest") body.append(el("pre", {}, manifest ? pretty(manifest) : "—"));
   };
@@ -852,6 +859,41 @@ function routingSection(decisions) {
     { label: "Attempt", render: (r) => String(r.attempt ?? "") },
     { label: "Reason", key: "reason_code" },
   ], decisions));
+}
+
+function onboardingLoopPane(data) {
+  const loop = data.onboarding_loop || {};
+  const proposal = loop.proposal;
+  const effort = loop.best_effort_extraction;
+  if (!proposal && !effort) {
+    return el("p", { class: "hint" }, "Trade Finance identification did not match. No Non-Identified stack recorded yet.");
+  }
+  const items = [
+    el("p", {}, chip("Non-Identified IDP", "amber"), " ", chip("runtime unchanged", "neutral"),
+      loop.auto_registered ? chip("auto-registered", "red") : chip("not registered", "teal")),
+  ];
+  if (proposal) {
+    items.push(
+      el("p", {}, "Proposed type ", el("code", {}, proposal.proposed_type_id || "unidentified_document"),
+        " · ", proposal.reason_code || proposal.disposition || ""),
+      el("p", { class: "hint" }, "Salient terms: ", (proposal.salient_terms || []).join(", ") || "none"),
+      el("p", { class: "hint" }, "Observed elements: ", (proposal.observed_element_kinds || []).join(", ") || "none"),
+    );
+  }
+  if (effort) items.push(bestEffortExtractPane(effort));
+  items.push(el("p", { class: "hint" }, "This proposal is reviewable evidence only. It does not create a document type or change pins."));
+  return section("Onboarding loop", ...items);
+}
+
+function bestEffortExtractPane(effort) {
+  const preview = (effort.reading_order_text || "").slice(0, 1200);
+  return el("div", { class: "card" },
+    el("strong", {}, "Best-effort extraction"),
+    el("p", {}, chip(effort.acceptance_state || "REVIEW_REQUIRED", "amber"),
+      " · pages ", String(effort.page_count ?? "—"),
+      " · elements ", String(effort.element_count ?? "—")),
+    el("p", { class: "hint" }, (effort.observed_element_kinds || []).join(", ") || "no mapped element kinds"),
+    preview ? el("pre", {}, preview) : el("p", {}, "No reading-order text."));
 }
 
 function packageResumePanel(runId, status) {
@@ -1499,8 +1541,19 @@ const NOT_REPORTED = chip("not reported", "neutral");
 
 async function showCandidates() {
   renderTabs("Govern");
-  const rows = await json("/v1/learning-candidates");
+  const [rows, onboard] = await Promise.all([
+    json("/v1/learning-candidates"),
+    json("/v1/playground/onboarding-proposals").catch(() => []),
+  ]);
   view.replaceChildren(el("button", { onclick: () => open("Govern") }, "Back to govern"),
+    section("Non-Identified type proposals (not auto-registered)", onboard.length ? table([
+      { label: "Run", render: (r) => el("button", { type: "button", onclick: () => showRun(r.run_id, "classify") }, short(r.run_id)) },
+      { label: "Proposed type", key: "proposed_type_id" },
+      { label: "Disposition", key: "disposition" },
+      { label: "Reason", key: "reason_code" },
+      { label: "Mutation", key: "runtime_mutation" },
+      { label: "When", key: "recorded_at" },
+    ], onboard) : el("p", {}, "No Non-Identified onboarding proposals for this tenant.")),
     section("Learning candidates (draft only, read-only gate view)", rows.length ? table([
     { label: "Candidate", render: (r) => short(r.candidate_id) }, { label: "Kind", key: "candidate_kind" },
     { label: "Element", key: "element_kind" }, { label: "Status", render: (r) => chip(r.status, "amber") },
@@ -1553,7 +1606,8 @@ async function showPromotion() {
   renderTabs("Govern");
   const [status, releases] = await Promise.all([json("/v1/playground/promotion"), json("/v1/releases").catch(() => null)]);
   const shortcuts = el("p", {}, el("button", { onclick: () => showCandidates() }, "Candidates"),
-    " ", el("button", { onclick: () => showPatterns() }, "Patterns"));
+    " ", el("button", { onclick: () => showPatterns() }, "Patterns"),
+    " ", el("button", { onclick: () => showCandidates() }, "Onboarding proposals"));
   if (releases === null) {
     view.replaceChildren(section("Govern", shortcuts,
       el("p", {}, "Freeze: " + (status.learning_frozen ? "frozen" : "not frozen") + ". The release list needs a reviewer or administrator token.")));

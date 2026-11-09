@@ -146,6 +146,7 @@ def run_detail(request: Request, run_id: UUID) -> JSONResponse:
         "stage_records": stage_records,
         "stages": _stage_bar(stage_records, manifest_ref, extraction, occurrences, parse_ref),
         "packets": state.playground.packet_links(principal.tenant_id, run_id),
+        "onboarding_loop": state.playground.onboarding_loop(run_id),
     }))
 
 
@@ -679,6 +680,13 @@ def list_pattern_proposals(request: Request) -> list[dict]:
 def improvement_ledger(request: Request, limit: int = 50) -> list[dict]:
     principal = _principal(request, "admin")
     return _jsonable(request.app.state.ledger.list_entries(principal.tenant_id, limit))
+
+
+@router.get("/v1/playground/onboarding-proposals")
+def list_onboarding_proposals(request: Request, limit: int = 50) -> JSONResponse:
+    """Non-Identified IDP stack: reviewable type proposals. They never register a document type."""
+    principal = _principal(request, *_READ_ROLES)
+    return JSONResponse(_jsonable(request.app.state.playground.list_onboarding_proposals(principal.tenant_id, min(max(limit, 1), 100))))
 
 
 @router.get("/v1/playground/promotion")

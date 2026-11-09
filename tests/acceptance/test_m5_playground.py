@@ -215,7 +215,22 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
                     self.assertEqual(worker.run_once(), 1)
                     detail = client.get(f"/v1/playground/runs/{body['run_id']}", headers=self._headers(tenant))
                     self.assertEqual(detail.status_code, 200, detail.text)
-                    self.assertEqual(detail.json()["run"]["status"], "WAITING_REVIEW")
+                    payload = detail.json()
+                    self.assertEqual(payload["run"]["status"], "WAITING_REVIEW")
+                    loop = payload["onboarding_loop"]
+                    self.assertFalse(loop["auto_registered"])
+                    self.assertTrue(loop["parked_for_review"])
+                    self.assertEqual(loop["proposal"]["stack"], "non_identified_idp")
+                    self.assertEqual(loop["proposal"]["runtime_mutation"], "none")
+                    self.assertIn("vitae", " ".join(loop["proposal"]["salient_terms"]))
+                    self.assertEqual(loop["best_effort_extraction"]["acceptance_state"], "REVIEW_REQUIRED")
+                    self.assertIn("curriculum", loop["best_effort_extraction"]["reading_order_text"])
+                    types = {event["event_type"] for event in payload["events"]}
+                    self.assertIn("TYPE_ONBOARDING_PROPOSED", types)
+                    self.assertIn("BEST_EFFORT_EXTRACTION_RECORDED", types)
+                    proposals = client.get("/v1/playground/onboarding-proposals", headers=self._headers(tenant))
+                    self.assertEqual(proposals.status_code, 200, proposals.text)
+                    self.assertTrue(any(row["run_id"] == body["run_id"] for row in proposals.json()))
                     docx = client.post(
                         "/v1/intake",
                         headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
