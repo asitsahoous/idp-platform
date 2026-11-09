@@ -72,6 +72,7 @@ class OllamaModelGateway:
     vision_model: str | None = None
     base_url: str = "http://localhost:11434"
     timeout_seconds: float = 180.0
+    num_predict: int = 1024
 
     def __post_init__(self) -> None:
         host = urlsplit(self.base_url).hostname
@@ -99,7 +100,7 @@ class OllamaModelGateway:
             "messages": messages,
             "stream": False,
             "think": False,
-            "options": {"temperature": 0},
+            "options": {"temperature": 0, "num_predict": self.num_predict},
             "format": request.output_schema or "json",
         }
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -121,10 +122,15 @@ class OllamaModelGateway:
                 f"Could not reach local Ollama at {endpoint}: {exc.reason}"
             ) from exc
 
+        done_reason = result.get("done_reason")
         content = result.get("message", {}).get("content", "")
         try:
             output = json.loads(content)
         except (TypeError, json.JSONDecodeError) as exc:
+            if done_reason == "length":
+                raise ValueError(
+                    "Ollama response truncated at token limit (done_reason=length)"
+                ) from exc
             raise ValueError("Ollama returned content that is not valid JSON") from exc
         if not isinstance(output, dict):
             raise ValueError("Ollama output must be a JSON object")

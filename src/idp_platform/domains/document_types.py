@@ -51,7 +51,7 @@ def _p(type_id, display_name, status, markers, *, sector_id="trade_finance",
 _PROFILES: tuple[DocumentTypeProfile, ...] = (
     # ---- Modeled (extraction packs exist) ----
     _p("commercial_invoice", "Commercial Invoice", "modeled",
-       (r"invoice no", r"invoice total", r"\bseller\b"),
+       (r"invoice no", r"invoice total", r"\bseller\b", r"commercial invoice"),
        aliases=("commercial invoice", "tax invoice", "final invoice", "invoice"),
        typical_elements=("Text", "Table", "Derived"), family="commercial"),
     _p("bill_of_lading", "Bill of Lading", "modeled",
@@ -63,7 +63,7 @@ _PROFILES: tuple[DocumentTypeProfile, ...] = (
        aliases=("packing list", "packing & weight list", "container packing list"),
        typical_elements=("Text", "Table", "Derived"), family="packing"),
     _p("certificate_of_origin", "Certificate of Origin", "modeled",
-       (r"country of origin", r"certificate no", r"origin criterion", r"\bexporter\b"),
+       (r"country of origin", r"certificate no", r"origin criterion", r"\bexporter\b", r"certificate of origin", r"\bcoo\b"),
        aliases=("certificate of origin", "certificate of origion", "coo", "ccvo"),
        typical_elements=("Text", "CheckboxMarks", "Presence"), family="origin"),
     _p("insurance_document", "Insurance Document", "modeled",

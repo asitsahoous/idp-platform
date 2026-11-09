@@ -13,6 +13,109 @@ from idp_platform.elements.executors import (
     transcribe_handwriting,
 )
 
+_FIELD_REGEX_ALIASES: dict[str, tuple[str, ...]] = {
+    "invoice_number": (r"Invoice\s+No:\s*([^\n\r]+)",),
+    "beneficiary_name": (
+        r"Seller\s*/\s*Beneficiary:\s*([^\n\r]+)",
+        r"Exporter\s*/\s*Beneficiary:\s*([^\n\r]+)",
+        r"Beneficiary:\s*([^\n\r]+)",
+        r"Seller:\s*([^\n\r]+)",
+        r"Exporter:\s*([^\n\r]+)",
+    ),
+    "currency": (r"Currency:\s*([A-Z]{3})\b",),
+    "invoice_total": (
+        r"Invoice\s+Total:\s*(?:[A-Z]{3}\s*)?([0-9][0-9,]*(?:\.\d+)?)",
+        r"(?:^|\b)Total:\s*(?:[A-Z]{3}\s*)?([0-9][0-9,]*(?:\.\d+)?)",
+    ),
+    "port_of_loading": (
+        r"Port\s+of\s+Loading:\s*[^\n\r]*\(([A-Z]{5})\)",
+        r"Port\s+of\s+Loading:\s*([^\n\r]+)",
+    ),
+    "port_of_discharge": (
+        r"Port\s+of\s+Discharge:\s*[^\n\r]*\(([A-Z]{5})\)",
+        r"Port\s+of\s+Discharge:\s*([^\n\r]+)",
+    ),
+    "certificate_number": (
+        r"Certificate\s+(?:No|Number):\s*([^\n\r]+)",
+        r"COO\s+Ref:\s*([^\n\r]+)",
+    ),
+    "country_of_origin": (r"Country\s+of\s+[Oo]rigin:\s*([^\n\r]+)",),
+    "insurance_document_number": (
+        r"Policy\s*/\s*Certificate\s+No:\s*([^\n\r]+)",
+        r"Policy\s+[Nn]umber:\s*([^\n\r]+)",
+    ),
+    "insurer_name": (r"Insurer:\s*([^\n\r]+)",),
+    "insured_name": (
+        r"Insured\s*/\s*Beneficiary:\s*([^\n\r]+)",
+        r"Policy\s+[Hh]older:\s*([^\n\r]+)",
+        r"Insured:\s*([^\n\r]+)",
+    ),
+    "coverage_amount": (
+        r"Sum\s+Insured:\s*(?:[A-Z]{3}\s*)?([0-9][0-9,]*(?:\.\d+)?)",
+        r"Insured\s+[Vv]alue(?:\s*\([A-Z]{3}\))?:\s*(?:[A-Z]{3}\s*)?([0-9][0-9,]*(?:\.\d+)?)",
+    ),
+    "coverage_basis_percent": (r"Coverage\s+Basis:\s*([0-9]+(?:\.\d+)?)%\s*of\s+invoice\s+value",),
+}
+
+_DECIMAL_FIELDS = frozenset({"invoice_total", "coverage_amount", "coverage_basis_percent"})
+
+
+def _normalize_extracted_value(field_id: str, raw_value: str) -> str:
+    cleaned = raw_value.strip()
+    if field_id in _DECIMAL_FIELDS:
+        cleaned = cleaned.replace(",", "")
+    return cleaned
+
+
+def _fallback_text_search(
+    parse_artifact: dict[str, Any], field: dict[str, Any]
+) -> tuple[str | None, list[dict[str, Any]], str | None]:
+    """Scan Docling/non-fixture text elements in reading order when synthetic IDs are absent."""
+    field_id = field["field_id"]
+    patterns: list[str] = []
+    if isinstance(field.get("regex"), str):
+        patterns.append(field["regex"])
+    patterns.extend(_FIELD_REGEX_ALIASES.get(field_id, ()))
+    text_elements = [
+        el
+        for el in parse_artifact.get("elements", [])
+        if isinstance(el, dict)
+        and el.get("kind") == "text_block"
+        and isinstance(el.get("text"), str)
+        and el.get("text", "").strip()
+    ]
+    non_summary = [
+        el
+        for el in text_elements
+        if not str(el.get("element_id", "")).endswith("-summary")
+        and el.get("element_id") != "docling-text-1"
+    ]
+    ordered = non_summary + [el for el in text_elements if el not in non_summary]
+    for pattern in patterns:
+        for el in ordered:
+            text = el["text"]
+            for line in text.splitlines() or [text]:
+                line_s = line.strip()
+                if not line_s:
+                    continue
+                match = re.search(pattern, line_s, flags=re.IGNORECASE)
+                if match and match.lastindex and match.group(1) is not None:
+                    val = _normalize_extracted_value(field_id, match.group(1))
+                    if val:
+                        return (
+                            val,
+                            [
+                                {
+                                    "element_id": el["element_id"],
+                                    "page": el["page"],
+                                    "bbox": el["bbox"],
+                                    "quote": line_s,
+                                }
+                            ],
+                            None,
+                        )
+    return None, [], "missing_source_element"
+
 
 class DeclarativeFixtureHarness:
     def __init__(self, contract: ElementContract, element_configs: dict[str, dict[str, Any]]) -> None:
@@ -83,9 +186,12 @@ class DeclarativeFixtureHarness:
             else:
                 element = elements.get(field["source_element_id"])
                 if element is None:
-                    value = None
-                    evidence = []
-                    null_reason = "missing_source_element"
+                    if field["kind"] == "Text":
+                        value, evidence, null_reason = _fallback_text_search(parse_artifact, field)
+                    else:
+                        value = None
+                        evidence = []
+                        null_reason = "missing_source_element"
                 else:
                     text = element.get("text", "")
                     if field["kind"] == "CheckboxMarks":

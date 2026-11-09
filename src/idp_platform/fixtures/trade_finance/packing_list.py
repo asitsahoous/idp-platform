@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 from typing import Any
 
 from idp_platform.elements.executors import ElementExecutionError, TableColumn, derive_decimal_sum, extract_table
@@ -31,21 +32,69 @@ class PackingListFixtureHarness:
             weight_val = None
             weight_ev = []
 
-        def text(key: str, pattern: str) -> dict[str, Any]:
+        text_blocks = [
+            el
+            for el in parse_artifact.get("elements", [])
+            if isinstance(el, dict)
+            and el.get("kind") == "text_block"
+            and isinstance(el.get("text"), str)
+        ]
+        non_summary = [
+            el
+            for el in text_blocks
+            if not str(el.get("element_id", "")).endswith("-summary")
+            and el.get("element_id") != "docling-text-1"
+        ]
+        ordered = non_summary + [el for el in text_blocks if el not in non_summary]
+
+        def text(key: str, patterns: tuple[str, ...]) -> dict[str, Any]:
             e = elements.get(key)
-            if e is None:
-                return {"normalized_value": None, "null_reason": "missing_source_element", "evidence": []}
-            m = re.search(pattern, e.get("text", ""))
-            val = m.group(1).strip() if m and m.group(1) is not None else None
-            return {
-                "normalized_value": val,
-                "null_reason": None if val is not None else "pattern_not_matched",
-                "evidence": [{"element_id": key, "page": e["page"], "bbox": e["bbox"], "quote": e.get("text", "")}],
-            }
+            if e is not None:
+                m = re.search(patterns[0], e.get("text", ""))
+                val = m.group(1).strip() if m and m.group(1) is not None else None
+                return {
+                    "normalized_value": val,
+                    "null_reason": None if val is not None else "pattern_not_matched",
+                    "evidence": [{"element_id": key, "page": e["page"], "bbox": e["bbox"], "quote": e.get("text", "")}],
+                }
+            for pat in patterns:
+                for cand in ordered:
+                    for line in cand.get("text", "").splitlines() or [cand.get("text", "")]:
+                        line_s = line.strip()
+                        m = re.search(pat, line_s, flags=re.IGNORECASE)
+                        if m and m.lastindex and m.group(1) is not None and m.group(1).strip():
+                            return {
+                                "normalized_value": m.group(1).strip(),
+                                "null_reason": None,
+                                "evidence": [{
+                                    "element_id": cand["element_id"],
+                                    "page": cand["page"],
+                                    "bbox": cand["bbox"],
+                                    "quote": line_s,
+                                }],
+                            }
+            return {"normalized_value": None, "null_reason": "missing_source_element", "evidence": []}
+
+        if weight_val is None:
+            for cand in ordered:
+                for line in cand.get("text", "").splitlines() or [cand.get("text", "")]:
+                    line_s = line.strip()
+                    m = re.search(r"Gross\s+weight:\s*([0-9][0-9,]*(?:\.\d+)?)", line_s, flags=re.IGNORECASE)
+                    if m:
+                        weight_val = format(Decimal(m.group(1).replace(",", "")), f".{self.scale}f")
+                        weight_ev = [{
+                            "element_id": cand["element_id"],
+                            "page": cand["page"],
+                            "bbox": cand["bbox"],
+                            "quote": line_s,
+                        }]
+                        break
+                if weight_val is not None:
+                    break
 
         return {
-            "packing_list_number": text("pl_e01", r"Packing List No:\s*(.+)$"),
-            "beneficiary_name": text("pl_e02", r"Beneficiary:\s*(.+)$"),
+            "packing_list_number": text("pl_e01", (r"Packing List No:\s*(.+)$", r"Shipment\s+ref:\s*([^\n\r]+)")),
+            "beneficiary_name": text("pl_e02", (r"Beneficiary:\s*(.+)$", r"Seller:\s*([^\n\r]+)")),
             "goods_lines": {
                 "normalized_value": rows or None,
                 "null_reason": None if rows else "missing_source_element",

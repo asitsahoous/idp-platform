@@ -32,14 +32,63 @@ class EvaluationScoringTests(unittest.TestCase):
         self.assertTrue(metrics["critical_escape"]["escaped"])
 
     def test_uncalibrated_local_comparison_has_no_decision_authority(self) -> None:
+        captured = []
+
         class Gateway:
             def invoke(self, request):
-                return ModelResponse(request.request_id, request.model_profile, {"proposal": True}, {"eval_count": "2"}, "ollama:test")
-        expected = {"fixture_for": "x", "fields": [], "document_outcome_after_first_pass": {"acceptance_state": "AUTO_ACCEPTED"}}
-        fixture = {"extraction": {}, "parse_element_ids": [], "acceptance_state": "AUTO_ACCEPTED", "exception_fields": []}
-        result = compare_fixture_and_local(suite_id="held-out", fixture_manifest=fixture, expected=expected, configuration={"model": "local"}, gateway=Gateway())
+                captured.append(request)
+                return ModelResponse(
+                    request.request_id,
+                    request.model_profile,
+                    {
+                        "fields": {
+                            "invoice_number": {
+                                "normalized_value": "INV-2026-1001",
+                                "evidence_element_ids": ["inv_e01"],
+                            }
+                        }
+                    },
+                    {"eval_count": "2"},
+                    "ollama:test",
+                )
+
+        expected = {
+            "fixture_for": "x",
+            "fields": [
+                {
+                    "field_id": "invoice_number",
+                    "normalized_value": "INV-2026-1001",
+                    "null_reason": None,
+                    "evidence_element_ids": ["inv_e01"],
+                    "disposition": "accepted",
+                }
+            ],
+            "document_outcome_after_first_pass": {"acceptance_state": "AUTO_ACCEPTED"},
+        }
+        fixture = {
+            "extraction": {
+                "invoice_number": {
+                    "normalized_value": "INV-2026-1001",
+                    "null_reason": None,
+                    "evidence": [{"element_id": "inv_e01", "page": 1, "quote": "Invoice No: INV-2026-1001"}],
+                }
+            },
+            "parse_element_ids": ["inv_e01"],
+            "acceptance_state": "AUTO_ACCEPTED",
+            "exception_fields": [],
+        }
+        result = compare_fixture_and_local(
+            suite_id="held-out",
+            fixture_manifest=fixture,
+            expected=expected,
+            configuration={"model": "local"},
+            gateway=Gateway(),
+        )
         self.assertEqual(result["local"]["route"], "REVIEW_REQUIRED")
         self.assertEqual(result["local"]["decision_authority"], "none")
+        self.assertEqual(result["local"]["result"]["metrics"]["field_exact_match"]["rate"], 1.0)
+        self.assertNotIn("expected_schema", captured[0].input)
+        self.assertNotIn("fixture_manifest", captured[0].input)
 
 
 if __name__ == "__main__":
