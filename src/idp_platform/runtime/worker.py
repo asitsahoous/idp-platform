@@ -397,6 +397,7 @@ class LocalWorker:
                 generation=lease["generation"],
                 parse_artifact=parse_artifact,
                 pinned_document_type_id=row["document_type_id"],
+                tenant_id=row["tenant_id"],
             )
             fanout_children: list[dict[str, Any]] = []
             if repository.event_exists(run_id, "INTAKE_SEGMENT_FANOUT"):

@@ -50,8 +50,22 @@ def page_texts(parse_artifact: dict[str, Any]) -> dict[int, str]:
     return {number: "\n".join(parts).lower() for number, parts in pages.items()}
 
 
-def _scores(text: str, candidates: tuple[str, ...]) -> dict[str, int]:
-    return {type_id: sum(1 for marker in MARKERS.get(type_id, ()) if re.search(marker, text)) for type_id in candidates}
+def _merged_markers(extra_markers: dict[str, tuple[str, ...]] | None = None) -> dict[str, tuple[str, ...]]:
+    if not extra_markers:
+        return MARKERS
+    merged = {key: tuple(value) for key, value in MARKERS.items()}
+    for type_id, markers in extra_markers.items():
+        merged[type_id] = tuple(dict.fromkeys((*merged.get(type_id, ()), *markers)))
+    return merged
+
+
+def _scores(
+    text: str,
+    candidates: tuple[str, ...],
+    markers: dict[str, tuple[str, ...]] | None = None,
+) -> dict[str, int]:
+    table = markers or MARKERS
+    return {type_id: sum(1 for marker in table.get(type_id, ()) if re.search(marker, text)) for type_id in candidates}
 
 
 @dataclass(frozen=True)
@@ -63,8 +77,12 @@ class Classification:
     scores: dict[str, int]
 
 
-def classify(text: str, candidates: tuple[str, ...]) -> Classification:
-    scores = _scores(text, candidates)
+def classify(
+    text: str,
+    candidates: tuple[str, ...],
+    extra_markers: dict[str, tuple[str, ...]] | None = None,
+) -> Classification:
+    scores = _scores(text, candidates, _merged_markers(extra_markers))
     ranked = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
     top = ranked[0][1] if ranked else 0
     tied = tuple(type_id for type_id, score in ranked if score == top and score > 0)
@@ -159,12 +177,16 @@ def best_effort_extraction(parse_artifact: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def split_pages(texts: dict[int, str], candidates: tuple[str, ...]) -> tuple[list[dict[str, Any]], str | None]:
+def split_pages(
+    texts: dict[int, str],
+    candidates: tuple[str, ...],
+    extra_markers: dict[str, tuple[str, ...]] | None = None,
+) -> tuple[list[dict[str, Any]], str | None]:
     """Propose contiguous segments. A page opens a new document only on KNOWN evidence of a type;
     pages without evidence continue the current document. Returns (segments, failure_reason)."""
     segments: list[dict[str, Any]] = []
     for number in sorted(texts):
-        result = classify(texts[number], candidates)
+        result = classify(texts[number], candidates, extra_markers=extra_markers)
         if result.disposition == StageDisposition.AMBIGUOUS:
             return segments, "ambiguous_boundary_page"
         starts = result.disposition == StageDisposition.KNOWN
@@ -183,9 +205,13 @@ def _provenance(parse_artifact: dict[str, Any], detail: dict[str, Any]) -> dict[
             "model_call": False, **detail}
 
 
-def _key(stage: str, packet_document_id: UUID, parse_artifact: dict[str, Any], candidates: tuple[str, ...], pages: tuple[int, ...]) -> str:
-    material = json.dumps([stage, str(packet_document_id), parse_artifact.get("source_sha256"), sorted(candidates), pages,
-                           CLASSIFIER_VERSION], sort_keys=True)
+def _key(stage: str, packet_document_id: UUID, parse_artifact: dict[str, Any], candidates: tuple[str, ...],
+         pages: tuple[int, ...], overlay_digest: str = "") -> str:
+    payload = [stage, str(packet_document_id), parse_artifact.get("source_sha256"), sorted(candidates), pages,
+               CLASSIFIER_VERSION]
+    if overlay_digest:
+        payload.append(overlay_digest)
+    material = json.dumps(payload, sort_keys=True)
     return f"{stage.lower()}-{hashlib.sha256(material.encode()).hexdigest()[:40]}"
 
 
@@ -193,16 +219,27 @@ def execute_stages(repository: Any, *, tenant_id: str, packet_id: UUID, packet_d
                    parse_artifact: dict[str, Any], original_pages: tuple[int, ...],
                    candidates: tuple[str, ...]) -> dict[str, Any]:
     """Classify, then confirm segmentation, appending both stage records idempotently."""
+    from idp_platform.learning.overlays import overlay_digest_for, overlay_markers_for, tenant_scope
+
+    extra_markers = overlay_markers_for(tenant_id)
+    overlay_digest = overlay_digest_for(tenant_id)
+    if extra_markers:
+        candidates = tuple(sorted(set(candidates) | set(extra_markers)))
     texts = {page: text for page, text in page_texts(parse_artifact).items() if page in set(original_pages)}
-    classification = classify("\n".join(texts[page] for page in sorted(texts)), candidates)
+    with tenant_scope(tenant_id):
+        classification = classify(
+            "\n".join(texts[page] for page in sorted(texts)), candidates, extra_markers=extra_markers
+        )
     class_result = repository.record_document_stage(DocumentStageSubmission(
         tenant_id=tenant_id, packet_id=packet_id, packet_document_id=packet_document_id,
-        idempotency_key=_key("CLASSIFICATION", packet_document_id, parse_artifact, candidates, original_pages),
+        idempotency_key=_key(
+            "CLASSIFICATION", packet_document_id, parse_artifact, candidates, original_pages, overlay_digest
+        ),
         stage=DocumentStage.CLASSIFICATION, disposition=classification.disposition,
-        provenance=_provenance(parse_artifact, {"scores": classification.scores}),
+        provenance=_provenance(parse_artifact, {"scores": classification.scores, "overlay_digest": overlay_digest}),
         reason_code=classification.reason_code, document_type_id=classification.document_type_id,
         candidate_document_types=classification.candidates))
-    segments, failure = split_pages(texts, candidates)
+    segments, failure = split_pages(texts, candidates, extra_markers=extra_markers)
     single = failure is None and len(segments) == 1 and tuple(segments[0]["pages"]) == tuple(sorted(original_pages))
     if single:
         seg = dict(disposition=StageDisposition.KNOWN, resolved_pages=tuple(sorted(original_pages)), reason_code=None)
@@ -211,7 +248,9 @@ def execute_stages(repository: Any, *, tenant_id: str, packet_id: UUID, packet_d
                    reason_code=failure or "multiple_document_boundaries_detected")
     seg_result = repository.record_document_stage(DocumentStageSubmission(
         tenant_id=tenant_id, packet_id=packet_id, packet_document_id=packet_document_id,
-        idempotency_key=_key("SEGMENTATION", packet_document_id, parse_artifact, candidates, original_pages),
+        idempotency_key=_key(
+            "SEGMENTATION", packet_document_id, parse_artifact, candidates, original_pages, overlay_digest
+        ),
         stage=DocumentStage.SEGMENTATION, provenance=_provenance(parse_artifact, {"proposed_segments": segments}), **seg))
     return {"classification": classification, "classification_record": class_result.stage_record_id,
             "segmentation_confirmed": single, "proposed_segments": segments,

@@ -305,7 +305,9 @@ def playground_quick_run(
         from idp_platform.runtime.intake_router import route_automatic_intake
 
         try:
-            route, _ = route_automatic_intake(media_type=media_type, content=content)
+            route, _ = route_automatic_intake(
+                media_type=media_type, content=content, tenant_id=principal.tenant_id
+            )
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         return _register_package(

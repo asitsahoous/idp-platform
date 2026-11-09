@@ -431,7 +431,7 @@ def submit_intake(
     settings = request.app.state.settings
     content, media_type = _read_upload(settings, file)
     try:
-        route, _parse = route_automatic_intake(media_type=media_type, content=content)
+        route, _parse = route_automatic_intake(media_type=media_type, content=content, tenant_id=tenant)
     except IntakeRoutingError as exc:
         raise HTTPException(422, str(exc)) from exc
     except ValueError as exc:
