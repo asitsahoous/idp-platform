@@ -51,27 +51,102 @@ function fail(error) { view.prepend(el("p", { class: "error", role: "alert" }, e
 function stopPolling() { if (timer) { clearInterval(timer); timer = null; } }
 const tile = (label, value, note) => el("div", { class: "tile" }, el("div", { class: "tile-value" }, value), el("div", { class: "tile-label" }, label), note ? el("small", {}, note) : null);
 
+const LENSES = ["parse", "classify", "split", "extract"];
+const PROCESSOR_DEFAULT_SAMPLE = {
+  parse: "parse_simple_invoice",
+  classify: "parse_simple_invoice",
+  split: "mixed_lc",
+  extract: "commercial_invoice",
+};
+const TAB_HASH = {
+  Process: "process",
+  Playground: "playground",
+  Jobs: "jobs",
+  Types: "types",
+  Packets: "packets",
+  Review: "review",
+  Evaluate: "evaluate",
+  Govern: "govern",
+  Integrate: "integrate",
+};
+
 const TABS = {
-  Process: showRuns,
-  Registry: showRegistry,
+  Process: showProcess,
+  Playground: showPlaygroundHub,
+  Jobs: showAllRuns,
+  Types: showRegistry,
   Packets: showPackets,
   Review: showReviewQueue,
   Evaluate: showEvaluations,
   Govern: showGovern,
-  Developer: showDeveloper,
-  Ledger: showLedger,
+  Integrate: showIntegrate,
 };
+
+let ignoreNextHash = false;
+
+function setHash(path) {
+  const next = path.startsWith("/") ? path.slice(1) : path;
+  const current = (location.hash || "").replace(/^#\/?/, "");
+  if (current !== next) {
+    ignoreNextHash = true;
+    location.hash = next;
+  }
+}
+
+function parseHash() {
+  const raw = (location.hash || "#/process").replace(/^#\/?/, "");
+  const q = raw.indexOf("?");
+  const path = q >= 0 ? raw.slice(0, q) : raw;
+  const params = new URLSearchParams(q >= 0 ? raw.slice(q + 1) : "");
+  const lens = params.get("lens") || sessionStorage.getItem("idp-session-lens") || "parse";
+  return { path, parts: path.split("/").filter(Boolean), lens: LENSES.includes(lens) ? lens : "parse" };
+}
 
 function renderTabs(active) {
   tabs.replaceChildren(...Object.keys(TABS).map((name) =>
     el("button", { class: name === active ? "active" : "", onclick: () => open(name) }, name)));
 }
 
-async function open(name) {
+async function open(name, updateHash = true) {
   stopPolling();
   renderTabs(name);
   view.replaceChildren(el("p", {}, "Loading…"));
+  if (updateHash && TAB_HASH[name]) setHash(TAB_HASH[name]);
   try { await TABS[name](); } catch (error) { view.replaceChildren(); fail(error); }
+}
+
+async function routeFromHash() {
+  if (!token()) return;
+  const { parts, lens } = parseHash();
+  const head = parts[0] || "process";
+  if (head === "jobs" && parts[1]) {
+    await showRun(parts[1], lens);
+    return;
+  }
+  if (head === "playground" && parts[1] && LENSES.includes(parts[1])) {
+    await showProcessorWorkspace(parts[1]);
+    return;
+  }
+  if (head === "playground") {
+    await showPlaygroundHub();
+    return;
+  }
+  if (head === "types") {
+    await showRegistry(parts[1] || "");
+    return;
+  }
+  const tabByPath = {
+    process: "Process",
+    jobs: "Jobs",
+    types: "Types",
+    integrate: "Integrate",
+    packets: "Packets",
+    review: "Review",
+    evaluate: "Evaluate",
+    govern: "Govern",
+  };
+  const tab = tabByPath[head] || "Process";
+  await open(tab, false);
 }
 
 // ---------------------------------------------------------------- queue landing (items 7, 9)
@@ -81,6 +156,30 @@ const REVIEW_STATES = ["PARKED", "WAITING_REVIEW"];
 function duration(ms) {
   const minutes = Math.max(0, Math.round(ms / 60000));
   return minutes < 60 ? minutes + " min" : Math.floor(minutes / 60) + " h " + (minutes % 60) + " min";
+}
+
+function elapsedLabel(row) {
+  const start = Date.parse(row.created_at);
+  const end = Date.parse(row.updated_at);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return "—";
+  const sec = Math.max(0, Math.round((end - start) / 1000));
+  if (sec < 60) return sec + "s";
+  return Math.floor(sec / 60) + "m " + (sec % 60) + "s";
+}
+
+function statusChip(status) {
+  const kind = REVIEW_STATES.includes(status) ? "amber" : status === "FAILED" ? "red" : status === "COMPLETED" ? "teal" : "neutral";
+  return chip(status, kind);
+}
+
+function copyText(text, notice) {
+  navigator.clipboard.writeText(text).then(() => { if (notice) notice.textContent = "Copied."; }).catch(() => {
+    if (notice) notice.textContent = "Copy failed; select the snippet manually.";
+  });
+}
+
+function originBase() {
+  return window.location.origin || "http://127.0.0.1:8000";
 }
 
 function kpis(runs) {
@@ -147,30 +246,221 @@ async function showReviewQueue() {
   );
 }
 
+async function submitQuickRun(sampleId, status, lens) {
+  const response = await api("/v1/playground/quick-run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+    body: JSON.stringify({ sample_id: sampleId }),
+  });
+  const result = await response.json();
+  if (result.intake) sessionStorage.setItem("idp-last-intake", JSON.stringify(result.intake));
+  sessionStorage.setItem("idp-session-sample", sampleId);
+  sessionStorage.setItem("idp-session-run", result.run_id);
+  if (lens) sessionStorage.setItem("idp-session-lens", lens);
+  if (status) status.textContent = "Queued " + sampleId;
+  const activeLens = lens || sessionStorage.getItem("idp-session-lens") || "parse";
+  await showRun(result.run_id, activeLens);
+}
+
+function howItWorksStrip() {
+  const steps = ["Parse artifact", "Classify against taxonomy", "Split pages", "Pin harness", "Extract or review"];
+  return section("How it works", el("ol", { class: "stagebar" },
+    steps.map((label) => el("li", { class: "stage-step neutral" }, el("strong", {}, label)))));
+}
+
+function processorTitle(processor) {
+  return processor.charAt(0).toUpperCase() + processor.slice(1);
+}
+
+function playgroundProcessorCards() {
+  const openWs = (processor) => {
+    setHash("playground/" + processor);
+    showProcessorWorkspace(processor).catch(fail);
+  };
+  return section("Open Playground",
+    el("p", { class: "hint" }, "Test one processor. The same run is a Job."),
+    el("div", { class: "try-grid" }, LENSES.map((processor) => el("div", { class: "try-card" },
+      el("h3", {}, processorTitle(processor)),
+      el("p", {}, "Workspace for ", processor, " results on a governed run."),
+      el("button", { type: "button", onclick: () => openWs(processor) }, "Open workspace")))));
+}
+
+function tryLocalCards(samples) {
+  const status = el("p", { class: "hint" });
+  const byId = Object.fromEntries((samples || []).map((s) => [s.id, s]));
+  const card = (title, body, actionLabel, onclick) => el("div", { class: "try-card" },
+    el("h3", {}, title), el("p", {}, body),
+    el("button", { type: "button", onclick }, actionLabel));
+  const invoice = byId.commercial_invoice;
+  const mixed = byId.mixed_lc;
+  return section("Shortcuts",
+    el("p", { class: "hint" }, "One governed pipeline — these jump to common fixtures without leaving the product."),
+    el("div", { class: "try-grid" },
+      card("Run intake", "Drop a PDF or image below. No sector or type picker on the default path.", "Try it", () => {
+        const drop = document.querySelector(".drop");
+        if (drop) drop.scrollIntoView({ behavior: "smooth" });
+        status.textContent = "Use the upload dropzone below.";
+      }),
+      invoice ? card("Invoice fixture", invoice.label, "Try extract sample", () => submitQuickRun(invoice.id, status, "extract").catch((e) => { status.textContent = e.message; })) : null,
+      mixed ? card("Mixed packet", mixed.label, "Try split sample", () => submitQuickRun(mixed.id, status, "split").catch((e) => { status.textContent = e.message; })) : null,
+      card("Browse types", "Registered types, harnesses, and model profiles (read-only).", "Open Types", () => open("Types")),
+    ),
+    status);
+}
+
 function quickRunPanel(samples) {
   if (!samples || !samples.length) return null;
   const status = el("p", { class: "hint" });
   const row = el("div", { class: "tiles" }, samples.map((sample) => el("button", {
     type: "button",
-    onclick: async () => {
-      try {
-        const response = await api("/v1/playground/quick-run", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
-          body: JSON.stringify({ sample_id: sample.id }),
-        });
-        const result = await response.json();
-        if (result.intake) sessionStorage.setItem("idp-last-intake", JSON.stringify(result.intake));
-        status.textContent = "Queued " + sample.label;
-        await showRun(result.run_id);
-      } catch (error) { status.textContent = error.message; }
-    },
+    onclick: () => submitQuickRun(sample.id, status).catch((e) => { status.textContent = e.message; }),
   }, sample.label)));
   return section("Quick test samples", el("p", { class: "hint" }, "One-click governed runs using pinned fixtures (no pipeline editing)."), row, status);
 }
 
-async function showRegistry() {
-  renderTabs("Registry");
+function apiSnippets(kind, runId, sampleId) {
+  const base = originBase();
+  const tokenPh = "<token>";
+  const keyPh = "<idempotency-key>";
+  const rid = runId || "<run_id>";
+  const sid = sampleId || sessionStorage.getItem("idp-session-sample") || "commercial_invoice";
+  const curlIntake = "curl -X POST " + base + "/v1/intake \\\n  -H \"Authorization: Bearer " + tokenPh + "\" \\\n  -H \"Idempotency-Key: " + keyPh + "\" \\\n  -F file=@document.pdf";
+  const curlQuick = "curl -X POST " + base + "/v1/playground/quick-run \\\n  -H \"Authorization: Bearer " + tokenPh + "\" \\\n  -H \"Idempotency-Key: " + keyPh + "\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"sample_id\":\"" + sid + "\"}'";
+  const curlPoll = "curl -X GET " + base + "/v1/playground/runs/" + rid + " \\\n  -H \"Authorization: Bearer " + tokenPh + "\"";
+  const pyPoll = "import time, requests\nbase = " + JSON.stringify(base) + "\nheaders = {\"Authorization\": \"Bearer " + tokenPh + "\"}\nrun_id = " + JSON.stringify(rid) + "\nwhile True:\n    r = requests.get(base + \"/v1/playground/runs/\" + run_id, headers=headers)\n    r.raise_for_status()\n    status = r.json()[\"run\"][\"status\"]\n    print(status)\n    if status not in (\"PENDING\", \"RUNNING\"):\n        break\n    time.sleep(1)";
+  const jsPoll = "const base = " + JSON.stringify(base) + ";\nconst headers = { Authorization: \"Bearer " + tokenPh + "\" };\nconst runId = " + JSON.stringify(rid) + ";\nasync function poll() {\n  for (;;) {\n    const r = await fetch(base + \"/v1/playground/runs/\" + runId, { headers });\n    const body = await r.json();\n    const status = body.run.status;\n    if (![\"PENDING\", \"RUNNING\"].includes(status)) return body;\n    await new Promise((ok) => setTimeout(ok, 1000));\n  }\n}";
+  const pySubmit = kind === "quick"
+    ? "import requests, uuid\nbase = " + JSON.stringify(base) + "\nheaders = {\"Authorization\": \"Bearer " + tokenPh + "\", \"Idempotency-Key\": str(uuid.uuid4())}\nr = requests.post(base + \"/v1/playground/quick-run\", headers=headers, json={\"sample_id\": \"" + sid + "\"})\nprint(r.json()[\"run_id\"])"
+    : "import requests, uuid\nbase = " + JSON.stringify(base) + "\nheaders = {\"Authorization\": \"Bearer " + tokenPh + "\", \"Idempotency-Key\": str(uuid.uuid4())}\nfiles = {\"file\": open(\"document.pdf\", \"rb\")}\nr = requests.post(base + \"/v1/intake\", headers=headers, files=files)\nprint(r.json()[\"run_id\"])";
+  const jsSubmit = kind === "quick"
+    ? "const headers = { Authorization: \"Bearer " + tokenPh + "\", \"Content-Type\": \"application/json\", \"Idempotency-Key\": crypto.randomUUID() };\nconst r = await fetch(" + JSON.stringify(base + "/v1/playground/quick-run") + ", { method: \"POST\", headers, body: JSON.stringify({ sample_id: \"" + sid + "\" }) });\nconsole.log((await r.json()).run_id);"
+    : "const body = new FormData();\nbody.append(\"file\", fileInput.files[0]);\nconst r = await fetch(" + JSON.stringify(base + "/v1/intake") + ", { method: \"POST\", headers: { Authorization: \"Bearer " + tokenPh + "\", \"Idempotency-Key\": crypto.randomUUID() }, body });\nconsole.log((await r.json()).run_id);";
+  return {
+    curl: { submit: kind === "poll" ? curlPoll : (kind === "quick" ? curlQuick : curlIntake), poll: curlPoll },
+    python: { submit: kind === "poll" ? pyPoll : pySubmit, poll: pyPoll },
+    javascript: { submit: kind === "poll" ? jsPoll : jsSubmit, poll: jsPoll },
+  };
+}
+
+function openApiIntegration(kind, runId, sampleId) {
+  document.getElementById("api-overlay")?.remove();
+  let lang = "curl";
+  const notice = el("p", { class: "hint" });
+  const submitPre = el("pre", {});
+  const pollPre = el("pre", {});
+  const sidOrDefault = () => sampleId || sessionStorage.getItem("idp-session-sample") || "commercial_invoice";
+  const context = kind === "quick" ? ("Fixture " + sidOrDefault()) : kind === "poll" ? "This run" : "Automatic intake";
+  const paint = () => {
+    const snip = apiSnippets(kind, runId, sidOrDefault());
+    submitPre.textContent = snip[lang].submit;
+    pollPre.textContent = snip[lang].poll;
+  };
+  const langBtn = (id, label) => el("button", { type: "button", class: "lang-btn", onclick: () => { lang = id; paint(); } }, label);
+  const overlay = el("div", { id: "api-overlay", class: "modal-backdrop", onclick: (e) => { if (e.target === overlay) overlay.remove(); } },
+    el("div", { class: "modal", role: "dialog", "aria-labelledby": "api-title" },
+      el("div", { class: "modal-head" },
+        el("h2", { id: "api-title" }, "API Integration"),
+        el("span", { class: "chip teal" }, context),
+        el("button", { type: "button", onclick: () => overlay.remove() }, "Close")),
+      el("p", { class: "hint" }, "Bearer JWT on this origin. Replace <token> with the token stored for this tab. New submits need a new Idempotency-Key."),
+      el("div", { class: "lang-tabs" }, langBtn("curl", "cURL"), langBtn("python", "Python"), langBtn("javascript", "JavaScript")),
+      el("h3", {}, "1. Submit"),
+      el("button", { type: "button", onclick: () => copyText(submitPre.textContent, notice) }, "Copy"),
+      submitPre,
+      el("h3", {}, "2. Poll until terminal status"),
+      el("button", { type: "button", onclick: () => copyText(pollPre.textContent, notice) }, "Copy"),
+      pollPre,
+      el("p", { class: "hint" }, "Terminal: COMPLETED, WAITING_REVIEW, PARKED, or FAILED. Fan-out parents list child run ids; poll each."),
+      notice));
+  document.body.append(overlay);
+  paint();
+}
+
+function workspaceDropzone(onFile) {
+  const file = el("input", { type: "file", name: "file" });
+  const status = el("p", { class: "hint" });
+  const drop = el("div", { class: "drop", tabindex: "0" }, "Drop a document here or choose a file");
+  const show = () => {
+    status.textContent = file.files.length ? file.files[0].name + " (" + file.files[0].size + " bytes)" : "";
+    if (file.files.length) sessionStorage.setItem("idp-session-file", file.files[0].name);
+    onFile(file.files[0] || null);
+  };
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault(); drop.classList.remove("over");
+    if (e.dataTransfer.files.length) { file.files = e.dataTransfer.files; show(); }
+  });
+  file.addEventListener("change", show);
+  drop.addEventListener("click", () => file.click());
+  return el("div", {}, drop, el("label", {}, "File ", file), status);
+}
+
+function processorConfigPanel(processor, contract) {
+  const hints = {
+    parse: "Accepted: " + contract.accepted_media_types.join(", ") + ". Sandboxed parser; source SHA-256 once known.",
+    classify: "marker-rules/2 · MIN_EVIDENCE=2 · disposition KNOWN vs review.",
+    split: "Original 1-based pages; fan-out when two or more extractable segments.",
+    extract: "Pinned sector/type/version from harness; routing tiers are policy, not controls here.",
+  };
+  return section("Configuration (read-only)", el("p", { class: "hint" }, hints[processor] || ""));
+}
+
+async function showPlaygroundHub() {
+  renderTabs("Playground");
+  view.replaceChildren(
+    el("p", { class: "hint" }, "Test one processor. The same run is a Job."),
+    playgroundProcessorCards(),
+  );
+}
+
+async function showProcessorWorkspace(processor) {
+  if (!LENSES.includes(processor)) {
+    await showPlaygroundHub();
+    return;
+  }
+  renderTabs("Playground");
+  sessionStorage.setItem("idp-session-lens", processor);
+  const contract = await json("/v1/playground/contract");
+  const samples = (contract.quick_samples || []).filter((s) => s.processor === processor);
+  const defaultId = PROCESSOR_DEFAULT_SAMPLE[processor];
+  const status = el("p", { class: "hint" });
+  const result = el("div", { class: "pane" }, el("p", { class: "hint" }, "Result appears after Run or Try sample."));
+  let pendingFile = null;
+  const drop = workspaceDropzone((file) => { pendingFile = file; });
+  const runFile = async () => {
+    if (!pendingFile) { status.textContent = "Choose a file on the dropzone first."; return; }
+    const body = new FormData();
+    body.append("file", pendingFile);
+    const response = await api("/v1/intake", { method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() } });
+    const intake = await response.json();
+    if (intake.intake) sessionStorage.setItem("idp-last-intake", JSON.stringify(intake.intake));
+    sessionStorage.setItem("idp-session-run", intake.run_id);
+    await showRun(intake.run_id, processor);
+  };
+  view.replaceChildren(
+    el("p", { class: "breadcrumb" }, "Playground / ", processorTitle(processor)),
+    el("p", {},
+      el("button", { type: "button", onclick: () => submitQuickRun(defaultId, status, processor).catch((e) => { status.textContent = e.message; }) }, "Try sample"),
+      " ",
+      el("button", { type: "button", onclick: () => runFile().catch((e) => { status.textContent = e.message; }) }, "Run"),
+      " ",
+      el("button", { type: "button", onclick: () => openApiIntegration(processor === "extract" ? "quick" : "intake", null, defaultId) }, "API Integration"),
+      " ",
+      el("button", { type: "button", onclick: () => open("Jobs") }, "Open in Jobs")),
+    status,
+    el("div", { class: "studio-three" },
+      el("div", { class: "pane" }, drop),
+      el("div", { class: "pane" }, processorConfigPanel(processor, contract),
+        samples.length ? section("Samples", el("ul", {}, samples.map((s) => el("li", {},
+          s.label, " ",
+          el("button", { type: "button", onclick: () => submitQuickRun(s.id, status, processor).catch((e) => { status.textContent = e.message; }) }, "Run")))) : null),
+      result),
+  );
+}
+
+async function showRegistry(typeId) {
+  renderTabs("Types");
   const registry = await json("/v1/playground/registry");
   const familyFilter = el("select", {}, el("option", { value: "" }, "All families"),
     ...[...new Set(registry.types.map((t) => t.family || "other"))].sort().map((f) => el("option", { value: f }, f)));
@@ -217,15 +507,15 @@ async function showRegistry() {
     section("Model tiers", el("pre", {}, pretty(registry.tier_catalog))),
     holder,
   );
-  await render("");
+  await render(typeId || "");
 }
 
 async function showGovern() {
   await showPromotion();
 }
 
-async function showDeveloper() {
-  renderTabs("Developer");
+async function showIntegrate() {
+  renderTabs("Integrate");
   const patterns = {
     upload: { method: "POST", path: "/v1/intake", headers: ["Authorization: Bearer …", "Idempotency-Key: …"], body: "multipart file" },
     poll: { method: "GET", path: "/v1/runs/{run_id}" },
@@ -234,7 +524,17 @@ async function showDeveloper() {
     review: { method: "POST", path: "/v1/packages/{run_id}/review-decision", note: "human or authorized agent only" },
   };
   view.replaceChildren(
-    section("Agent-safe local patterns", el("p", { class: "hint" }, "Read-only polling plus explicit review mutations. No runtime configuration endpoints."),
+    section("Processor recipes", el("p", { class: "hint" }, "Bearer JWT on this origin. Read-only polling plus explicit review mutations."),
+      el("div", { class: "try-grid" },
+        LENSES.map((processor) => el("div", { class: "try-card" },
+          el("h3", {}, processorTitle(processor)),
+          el("button", {
+            type: "button",
+            onclick: () => openApiIntegration(processor === "extract" ? "quick" : "intake", null, PROCESSOR_DEFAULT_SAMPLE[processor]),
+          }, "API snippets")))),
+      el("p", {},
+        el("button", { type: "button", onclick: () => openApiIntegration("intake") }, "Automatic intake"), " ",
+        el("button", { type: "button", onclick: () => openApiIntegration("quick", null, "commercial_invoice") }, "Extract fixture")),
       el("pre", {}, pretty(patterns))),
     section("Immutable learning", el("p", {}, "Candidates and patterns are DRAFT-only until held-out evaluation and approval."),
       el("button", { onclick: () => open("Govern") }, "Open govern tab")),
@@ -250,9 +550,10 @@ function segmentCards(data) {
     const pageLabel = pages.length ? "p" + pages.join("–p") : "pages unknown";
     const dtype = segment.document_type_id || "unknown";
     const review = dtype === "unknown" || !segment.document_type_id;
+    const child = childIds[index];
     return el("div", { class: "card segment-card" + (review ? " review" : "") },
       pageLabel, " · ", dtype,
-      childIds[index] ? el("div", {}, el("small", {}, "Child run ", short(childIds[index]))) : null,
+      child ? el("div", {}, el("button", { type: "button", onclick: () => showRun(child) }, "Open child " + short(child))) : null,
       review ? chip("review required", "amber") : chip("routed", "teal"));
   }));
 }
@@ -296,65 +597,127 @@ function childIdsText(ids) {
 function runsTable(rows, onClick) {
   return table([
     { label: "Run", render: (r) => short(r.run_id) },
-    { label: "Status", render: (r) => chip(r.status, REVIEW_STATES.includes(r.status) ? "amber" : r.status === "FAILED" ? "red" : "neutral") },
+    { label: "Status", render: (r) => statusChip(r.status) },
     { label: "Type", render: (r) => r.sector_id + "/" + r.document_type_id },
+    { label: "Duration", render: (r) => elapsedLabel(r) },
     { label: "Updated", key: "updated_at" },
   ], rows, onClick);
 }
 
-function runWorkspace(runId, data) {
-  let active = "workspace";
+function lensSwitcher(runId, activeLens, onPick) {
+  return el("div", { class: "pagenav lens-bar" }, LENSES.map((lens) => el("button", {
+    type: "button",
+    class: lens === activeLens ? "active" : "",
+    onclick: () => {
+      sessionStorage.setItem("idp-session-lens", lens);
+      setHash("jobs/" + runId + "?lens=" + lens);
+      onPick(lens);
+    },
+  }, processorTitle(lens))));
+}
+
+function lensFocusNote(lens) {
+  const notes = {
+    parse: "Parse JSON and page structure.",
+    classify: "Stage records and disposition.",
+    split: "Detected segments and fan-out children.",
+    extract: "Fields, routing, and review.",
+  };
+  return el("p", { class: "hint" }, "Lens: ", chip(processorTitle(lens), "teal"), " — ", notes[lens] || "");
+}
+
+function runWorkspace(runId, data, lens) {
+  let active = lens === "extract" ? "workspace" : (lens === "classify" || lens === "split" ? "config" : "result");
   const host = el("div", {});
-  const tabs = el("div", { class: "tiles" });
-  const names = { workspace: "Workspace", config: "Configuration", timeline: "Timeline", api: "API" };
+  const tabRow = el("div", { class: "tiles" });
+  const names = { workspace: "Workspace", config: "Configuration", result: "Result", timeline: "Timeline", api: "API" };
   const redraw = () => {
     if (active === "workspace") {
+      const center = lens === "extract" ? reviewPanel(runId, data) : lanePane(data);
+      const right = lens === "parse" ? resultsPane(runId, data, "parse") : (lens === "extract" ? resultsPane(runId, data, "fields") : segmentCards(data));
       host.replaceChildren(el("div", { class: "studio-three" },
         el("div", { class: "pane" }, lanePane(data)),
-        el("div", { class: "pane" }, reviewPanel(runId, data)),
-        el("div", { class: "pane" }, resultsPane(data))));
+        el("div", { class: "pane" }, center),
+        el("div", { class: "pane" }, right)));
+      return;
+    }
+    if (active === "api") {
+      host.replaceChildren(el("div", { class: "pane full-pane" },
+        el("p", {}, el("button", { type: "button", onclick: () => openApiIntegration("poll", runId) }, "Open API Integration")),
+        el("pre", {}, pretty({
+          submit: "POST /v1/intake",
+          poll: "GET /v1/playground/runs/" + runId,
+          artifacts: "GET /v1/playground/runs/" + runId + "/artifacts/{id}",
+        }))));
       return;
     }
     host.replaceChildren(
       el("div", { class: "studio-three" },
-        active === "config" ? el("div", { class: "pane full-pane" }, section("Immutable pins", pinsTable(data.pins)), routingSection(data.routing_decisions)) : null,
+        active === "config" ? el("div", { class: "pane full-pane" },
+          routingTierStrip(data.routing_decisions),
+          section("Immutable pins", pinsTable(data.pins)),
+          routingSection(data.routing_decisions)) : null,
+        active === "result" ? el("div", { class: "pane full-pane" }, resultsPane(runId, data)) : null,
         active === "timeline" ? el("div", { class: "pane full-pane" }, el("pre", {}, pretty(data.events || []))) : null,
-        active === "api" ? el("div", { class: "pane full-pane" }, el("pre", {}, pretty({
-          intake: { method: "POST", path: "/v1/intake" },
-          run: "GET /v1/playground/runs/" + runId,
-          events: "GET /v1/runs/{run_id}/events",
-        }))) : null,
       ),
     );
   };
   Object.keys(names).forEach((key) => {
-    tabs.append(el("button", {
+    tabRow.append(el("button", {
       type: "button",
       onclick: () => { active = key; redraw(); },
     }, names[key]));
   });
   redraw();
-  return el("div", {}, tabs, host);
+  return el("div", {}, lensFocusNote(lens), tabRow, host);
 }
 
-function resultsPane(data) {
+function routingTierStrip(decisions) {
+  const used = new Set((decisions || []).map((d) => String(d.tier ?? "")));
+  const pill = (label, on) => el("span", { class: "chip " + (on ? "teal" : "neutral") }, label);
+  return section("Routing (read-only)",
+    el("p", {}, pill("Deterministic", used.has("0")), " ", pill("Structured", used.has("1")), " ", pill("Vision", used.has("2"))),
+    el("p", { class: "hint" }, "Selected by policy for this run. Changing a tier requires a new pinned release, not this screen."));
+}
+
+function resultsPane(runId, data, mode) {
   const manifest = data.manifest;
+  const parseArt = (data.artifacts || []).find((a) => a.role === "parse");
   const summary = manifest && !manifest.error
     ? el("p", {}, "Acceptance ", chip(manifest.acceptance_state || "unknown"), "; exceptions: ", (manifest.exception_fields || []).join(", ") || "none")
     : el("p", {}, "No verified manifest yet.");
+  const routeByField = Object.fromEntries((data.routing_decisions || []).map((d) => [d.field_id, d]));
   const fields = manifest && manifest.extraction
-    ? el("div", { class: "cards" }, Object.entries(manifest.extraction).map(([fid, val]) =>
-      el("div", { class: "card" }, el("strong", {}, fid), el("pre", {}, pretty(val)))))
+    ? el("div", { class: "cards" }, Object.entries(manifest.extraction).map(([fid, val]) => {
+      const route = routeByField[fid];
+      const ev = val && typeof val === "object" ? val.evidence : null;
+      return el("div", { class: "card" },
+        el("strong", {}, fid),
+        el("pre", {}, pretty(val)),
+        route ? el("small", {}, "routing: ", route.model_profile || "", " · tier ", String(route.tier ?? ""), " · attempt ", String(route.attempt ?? "")) : null,
+        ev && ev.page ? el("small", {}, " evidence page ", String(ev.page)) : null);
+    }))
     : null;
-  const apiSnippet = el("pre", {}, pretty({
-    poll: "GET /v1/playground/runs/" + (data.run && data.run.run_id),
-    events: "GET /v1/runs/{run_id}/events",
-    intake: "POST /v1/intake",
-  }));
-  return el("div", {}, summary, fields,
-    el("details", {}, el("summary", {}, "Local API patterns"), apiSnippet),
-    el("details", {}, el("summary", {}, "Raw manifest JSON"),
-    el("pre", {}, manifest ? pretty(manifest) : "—")));
+  const parseHolder = el("pre", {}, parseArt ? "Open Parse JSON to load." : "No parse artifact on this run.");
+  const loadParse = () => {
+    if (!parseArt) return;
+    api("/v1/playground/runs/" + runId + "/artifacts/" + parseArt.artifact_id.split("/").map(encodeURIComponent).join("/"))
+      .then((r) => r.json()).then((body) => { parseHolder.textContent = pretty(body); }).catch((e) => { parseHolder.textContent = e.message; });
+  };
+  const body = el("div", {}, summary, fields);
+  const show = (next) => {
+    body.replaceChildren(summary);
+    if (next === "fields") body.append(fields || el("p", {}, "No extraction yet."));
+    if (next === "parse") { body.append(parseHolder); loadParse(); }
+    if (next === "manifest") body.append(el("pre", {}, manifest ? pretty(manifest) : "—"));
+  };
+  if (mode) show(mode);
+  return el("div", {},
+    el("div", { class: "pagenav" },
+      el("button", { type: "button", onclick: () => show("fields") }, "Fields"),
+      el("button", { type: "button", onclick: () => show("parse") }, "Parse JSON"),
+      el("button", { type: "button", onclick: () => show("manifest") }, "Manifest")),
+    body);
 }
 
 async function showLedger() {
@@ -403,7 +766,8 @@ function packageResumePanel(runId, status) {
     } }, "Accept exceptions and queue resume"), note);
 }
 
-async function showRuns() {
+async function showProcess() {
+  renderTabs("Process");
   const [runs, contract] = await Promise.all([json("/v1/playground/runs"), json("/v1/playground/contract")]);
   const sorted = runs.slice().sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   const recent = sorted.slice(0, 8);
@@ -416,18 +780,53 @@ async function showRuns() {
       ? runsTable(needs, (r) => showRun(r.run_id))
       : el("p", {}, "No runs waiting for review.")));
   view.replaceChildren(
-    el("p", { class: "hint" }, "Local-first processing · upload without choosing document type"),
+    howItWorksStrip(),
+    el("p", {}, el("button", { type: "button", onclick: () => openApiIntegration("intake") }, "API Integration")),
     section("Queue", kpis(runs)),
-    quickRunPanel(contract.quick_samples),
+    playgroundProcessorCards(),
+    tryLocalCards(contract.quick_samples),
     uploadCard(contract),
     home,
-    section("All runs", runs.length ? table([
+    section("Activity",
+      el("p", {}, el("button", { type: "button", onclick: () => open("Jobs") }, "View all jobs")),
+      sorted.length ? runsTable(sorted.slice(0, 12), (r) => showRun(r.run_id)) : el("p", {}, "No runs yet.")));
+}
+
+async function showAllRuns() {
+  renderTabs("Jobs");
+  const runs = await json("/v1/playground/runs");
+  const query = el("input", { type: "search", placeholder: "Search run id or type", "aria-label": "Search runs" });
+  const filter = el("select", { "aria-label": "Status filter" },
+    el("option", { value: "all" }, "All"),
+    el("option", { value: "open" }, "In progress"),
+    el("option", { value: "completed" }, "Completed"),
+    el("option", { value: "failed" }, "Failed"),
+    el("option", { value: "review" }, "Needs review"));
+  const holder = el("div");
+  const paint = () => {
+    const q = query.value.trim().toLowerCase();
+    const f = filter.value;
+    const rows = runs.filter((r) => {
+      if (f === "open" && !OPEN_STATES.includes(r.status)) return false;
+      if (f === "completed" && r.status !== "COMPLETED") return false;
+      if (f === "failed" && r.status !== "FAILED") return false;
+      if (f === "review" && !REVIEW_STATES.includes(r.status)) return false;
+      if (!q) return true;
+      return String(r.run_id).toLowerCase().includes(q) || String(r.document_type_id || "").toLowerCase().includes(q);
+    });
+    holder.replaceChildren(rows.length ? table([
       { label: "Run", render: (r) => short(r.run_id) },
-      { label: "Status", render: (r) => chip(r.status, REVIEW_STATES.includes(r.status) ? "amber" : r.status === "FAILED" ? "red" : "neutral") },
-      { label: "Node", key: "current_node" }, { label: "Document type", render: (r) => r.sector_id + "/" + r.document_type_id },
-      { label: "Reasons", render: (r) => { const entries = Object.entries(r.reason_counts || {}); return entries.length ? el("span", {}, entries.map(([code, n]) => [chip(code + " × " + n, "reason"), " "])) : "-"; } },
-      { label: "Updated", key: "updated_at" },
-    ], runs, (r) => showRun(r.run_id)) : el("p", {}, "No runs yet.")));
+      { label: "Status", render: (r) => statusChip(r.status) },
+      { label: "Type", render: (r) => r.sector_id + "/" + r.document_type_id },
+      { label: "Duration", render: (r) => elapsedLabel(r) },
+      { label: "Created", key: "created_at" },
+      { label: "Open", render: (r) => el("button", { type: "button", onclick: () => showRun(r.run_id) }, "Open") },
+    ], rows) : el("p", {}, "No matching runs."));
+  };
+  query.addEventListener("input", paint);
+  filter.addEventListener("change", paint);
+  paint();
+  view.replaceChildren(section("Jobs", el("p", { class: "hint" }, "Durable job console for this tenant."), el("div", { class: "pagenav" }, filter, query), holder));
 }
 
 async function submitUpload(event) {
@@ -450,7 +849,9 @@ async function submitUpload(event) {
     });
     const result = await response.json();
     if (result.intake) sessionStorage.setItem("idp-last-intake", JSON.stringify(result.intake));
-    await showRun(result.run_id);
+    sessionStorage.setItem("idp-session-run", result.run_id);
+    const lens = sessionStorage.getItem("idp-session-lens") || "parse";
+    await showRun(result.run_id, lens);
   } catch (error) { fail(error); }
 }
 
@@ -489,9 +890,14 @@ function pinsTable(pins) {
 
 const reviewUi = {}; // per-run UI state that survives redraws: selected field, page, last receipt
 
-async function showRun(runId) {
+async function showRun(runId, lens) {
   stopPolling();
-  renderTabs("Process");
+  const activeLens = LENSES.includes(lens) ? lens : (sessionStorage.getItem("idp-session-lens") || "parse");
+  sessionStorage.setItem("idp-session-lens", activeLens);
+  sessionStorage.setItem("idp-session-run", runId);
+  setHash("jobs/" + runId + "?lens=" + activeLens);
+  renderTabs("Jobs");
+  let currentLens = activeLens;
   const draw = async () => {
     const data = await json("/v1/playground/runs/" + runId);
     let intakeMeta = null;
@@ -499,15 +905,27 @@ async function showRun(runId) {
       const raw = sessionStorage.getItem("idp-last-intake");
       if (raw) intakeMeta = JSON.parse(raw);
     } catch (e) { /* ignore */ }
+    const copyNote = el("span", { class: "hint" });
+    const typeLabel = (data.run.sector_id && data.run.document_type_id)
+      ? data.run.sector_id + "/" + data.run.document_type_id
+      : "Classifying…";
+    const switchLens = (next) => { currentLens = next; draw().catch(fail); };
     view.replaceChildren(
       ...[
-        el("button", { onclick: () => open("Process") }, "Back to process"),
+        el("p", { class: "breadcrumb" }, "Jobs / ", short(data.run.run_id), " / ", typeLabel),
+        lensSwitcher(runId, currentLens, switchLens),
+        el("p", {},
+          el("button", { onclick: () => open("Process") }, "Back to Process"), " ",
+          el("button", { type: "button", onclick: () => open("Jobs") }, "All jobs"), " ",
+          el("button", { type: "button", onclick: () => copyText(String(data.run.run_id), copyNote) }, "Copy run id"), " ",
+          el("button", { type: "button", onclick: () => openApiIntegration("poll", data.run.run_id) }, "API Integration"),
+          " ", copyNote),
         intakeBanner(intakeMeta),
-        section("Run " + data.run.run_id, el("p", {}, "Status: ", chip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
+        section("Run " + data.run.run_id, el("p", {}, "Status: ", statusChip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
         packageResumePanel(runId, data.run.status),
       section("Immutable pins", pinsTable(data.pins)),
       routingSection(data.routing_decisions),
-      section("Run workspace", runWorkspace(runId, data)),
+      section("Run canvas", runWorkspace(runId, data, currentLens)),
       section("Artifacts", artifactList(runId, data.artifacts)),
       section("Packets", packetLinks(runId, data)),
         section("Events", table([
@@ -620,7 +1038,7 @@ function receiptPanel(occurrence, ui) {
 function reviewPanel(runId, data) {
   const occurrences = data.field_occurrences;
   const source = data.artifacts.find((a) => a.role === "source");
-  const ui = (reviewUi[runId] = reviewUi[runId] || { selected: null, page: 1, receipt: null });
+  const ui = (reviewUi[runId] = reviewUi[runId] || { selected: null, page: 1, receipt: null, showBoxes: true });
   const root = el("div", {});
   const ctx = { image: null, drawing: false, start: null, drawn: null, drawEnabled: false };
 
@@ -665,7 +1083,7 @@ function reviewPanel(runId, data) {
       g.strokeRect(b[0] * scale, b[1] * scale, (b[2] - b[0]) * scale, (b[3] - b[1]) * scale);
       if (label) { g.fillStyle = color; g.fillText(label, b[0] * scale + 2, Math.max(12, b[1] * scale - 3)); }
     };
-    occurrences.forEach((o, index) => {
+    if (ui.showBoxes !== false) occurrences.forEach((o, index) => {
       const isSel = o.occurrence_id === ui.selected;
       for (const region of o.evidence_regions || []) {
         if (region.bbox && (region.page || 1) === ui.page) box(region.bbox, isSel ? "#174A7E" : "#9aa8b8", isSel ? 3 : 1, String(index + 1));
@@ -719,7 +1137,8 @@ function reviewPanel(runId, data) {
   };
   const nav = el("div", { class: "pagenav" },
     el("button", { type: "button", onclick: () => { ui.page = Math.max(1, ui.page - 1); renderPageNav(); if (isPdf) loadPdfPage(); } }, "Previous page"), pageLabel,
-    el("button", { type: "button", onclick: () => { ui.page = Math.min(maxPage, ui.page + 1); renderPageNav(); if (isPdf) loadPdfPage(); } }, "Next page"));
+    el("button", { type: "button", onclick: () => { ui.page = Math.min(maxPage, ui.page + 1); renderPageNav(); if (isPdf) loadPdfPage(); } }, "Next page"),
+    el("button", { type: "button", onclick: () => { ui.showBoxes = ui.showBoxes === false; redraw(); } }, "Show evidence boxes"));
 
   if (isImage) {
     api(artifactUrl(runId, source.artifact_id)).then((r) => r.blob()).then((blob) => {
@@ -791,7 +1210,12 @@ function reviewPanel(runId, data) {
       el("span", { class: "marker" }, index + 1), " ", el("strong", {}, o.field_id), " ", stateChip(o),
       el("div", {}, "machine-proposed: ", el("code", {}, textOf(o.original_value))),
       el("small", {}, "confidence: " + textOf(confidenceOf(o)) + " · " + o.element_type), " ",
-      d ? chip(d.reason_code, "reason") : null);
+      d ? chip(d.reason_code, "reason") : null,
+      el("div", {}, el("button", { type: "button", onclick: (e) => {
+        e.stopPropagation();
+        const region = (o.evidence_regions || []).find((reg) => reg.page);
+        if (region && region.page) { ui.page = region.page; ui.selected = o.occurrence_id; select(o.occurrence_id); if (isPdf) loadPdfPage(); else renderPageNav(); }
+      } }, "Jump to box")));
   }));
 
   function renderDetail() {
@@ -1050,5 +1474,13 @@ document.getElementById("token-form").addEventListener("submit", async (event) =
   await open("Process");
 });
 
+window.addEventListener("hashchange", () => {
+  if (ignoreNextHash) { ignoreNextHash = false; return; }
+  routeFromHash().catch(fail);
+});
+
 refreshDevTokenButton();
-if (token()) { who.textContent = "Token stored for this tab only."; open("Process"); }
+if (token()) {
+  who.textContent = "Token stored for this tab only.";
+  routeFromHash().catch(() => open("Process"));
+}
