@@ -67,20 +67,36 @@ def _normalize_extracted_value(field_id: str, raw_value: str) -> str:
     return cleaned
 
 
-def _fallback_text_search(
-    parse_artifact: dict[str, Any], field: dict[str, Any]
-) -> tuple[str | None, list[dict[str, Any]], str | None]:
-    """Scan Docling/non-fixture text elements in reading order when synthetic IDs are absent."""
+def _field_search_patterns(field: dict[str, Any]) -> list[str]:
     field_id = field["field_id"]
     patterns: list[str] = []
     if isinstance(field.get("regex"), str):
         patterns.append(field["regex"])
     patterns.extend(_FIELD_REGEX_ALIASES.get(field_id, ()))
+    from idp_platform.learning.overlays import overlay_field_patterns
+
+    patterns.extend(overlay_field_patterns(field_id))
+    return list(dict.fromkeys(patterns))
+
+
+def search_text_field(
+    parse_artifact: dict[str, Any], field: dict[str, Any]
+) -> tuple[str | None, list[dict[str, Any]], str | None]:
+    """Scan text elements with contract regex, aliases, and promoted learning overlays."""
+    return _fallback_text_search(parse_artifact, field)
+
+
+def _fallback_text_search(
+    parse_artifact: dict[str, Any], field: dict[str, Any]
+) -> tuple[str | None, list[dict[str, Any]], str | None]:
+    """Scan Docling/non-fixture text elements in reading order when synthetic IDs are absent."""
+    field_id = field["field_id"]
+    patterns = _field_search_patterns(field)
     text_elements = [
         el
         for el in parse_artifact.get("elements", [])
         if isinstance(el, dict)
-        and el.get("kind") == "text_block"
+        and (el.get("kind") in {None, "text_block"} or isinstance(el.get("text"), str))
         and isinstance(el.get("text"), str)
         and el.get("text", "").strip()
     ]
@@ -210,10 +226,11 @@ class DeclarativeFixtureHarness:
                     elif "regex" in field:
                         match = re.search(field["regex"], text)
                         if match is None or match.group(1) is None:
-                            value = None
-                            evidence = [{"element_id": element["element_id"], "page": element["page"],
-                                         "bbox": element["bbox"], "quote": text}]
-                            null_reason = "pattern_not_matched"
+                            value, evidence, null_reason = _fallback_text_search(parse_artifact, field)
+                            if value is None:
+                                evidence = [{"element_id": element["element_id"], "page": element["page"],
+                                             "bbox": element["bbox"], "quote": text}]
+                                null_reason = "pattern_not_matched"
                         else:
                             value = match.group(1).strip()
                             evidence = [{"element_id": element["element_id"], "page": element["page"],

@@ -1,0 +1,230 @@
+{
+  "name": "continual-learning-loop-corpus",
+  "description": "Held-out accuracy corpus for document-type and element learning. Layouts share headings across train/heldout; values differ. Baseline pinned markers and field aliases intentionally miss these variants.",
+  "documents": [
+    {
+      "id": "wr-train-01",
+      "split": "train",
+      "document_type_id": "warehouse_receipt",
+      "text": "WAREHOUSE RECEIPT\nStorage Ticket\nBonded Warehouse\nWR No: WR-1001\nDepositor: Acme Coldstore Ltd\nBonded Location: Bay 12-A",
+      "fields": {"receipt_number": "WR-1001", "depositor_name": "Acme Coldstore Ltd", "storage_location": "Bay 12-A"}
+    },
+    {
+      "id": "wr-train-02",
+      "split": "train",
+      "document_type_id": "warehouse_receipt",
+      "text": "WAREHOUSE RECEIPT\nStorage Ticket\nBonded Warehouse\nWR No: WR-1002\nDepositor: Polar Goods NV\nBonded Location: Bay 4-C",
+      "fields": {"receipt_number": "WR-1002", "depositor_name": "Polar Goods NV", "storage_location": "Bay 4-C"}
+    },
+    {
+      "id": "wr-train-03",
+      "split": "train",
+      "document_type_id": "warehouse_receipt",
+      "text": "WAREHOUSE RECEIPT\nStorage Ticket\nBonded Warehouse\nWR No: WR-1003\nDepositor: Mekong Rice Co\nBonded Location: Dock 9",
+      "fields": {"receipt_number": "WR-1003", "depositor_name": "Mekong Rice Co", "storage_location": "Dock 9"}
+    },
+    {
+      "id": "wr-train-04",
+      "split": "train",
+      "document_type_id": "warehouse_receipt",
+      "text": "WAREHOUSE RECEIPT\nStorage Ticket\nBonded Warehouse\nWR No: WR-1004\nDepositor: Sahara Dates LLC\nBonded Location: Yard West",
+      "fields": {"receipt_number": "WR-1004", "depositor_name": "Sahara Dates LLC", "storage_location": "Yard West"}
+    },
+    {
+      "id": "wr-hold-01",
+      "split": "heldout",
+      "document_type_id": "warehouse_receipt",
+      "text": "WAREHOUSE RECEIPT\nStorage Ticket\nBonded Warehouse\nWR No: WR-2001\nDepositor: Baltic Timber Oy\nBonded Location: Bay 1-D",
+      "fields": {"receipt_number": "WR-2001", "depositor_name": "Baltic Timber Oy", "storage_location": "Bay 1-D"}
+    },
+    {
+      "id": "wr-hold-02",
+      "split": "heldout",
+      "document_type_id": "warehouse_receipt",
+      "text": "WAREHOUSE RECEIPT\nStorage Ticket\nBonded Warehouse\nWR No: WR-2002\nDepositor: Andes Coffee SA\nBonded Location: Silo 3",
+      "fields": {"receipt_number": "WR-2002", "depositor_name": "Andes Coffee SA", "storage_location": "Silo 3"}
+    },
+    {
+      "id": "wr-hold-03",
+      "split": "heldout",
+      "document_type_id": "warehouse_receipt",
+      "text": "WAREHOUSE RECEIPT\nStorage Ticket\nBonded Warehouse\nWR No: WR-2003\nDepositor: Nile Cotton SAE\nBonded Location: Shed 8",
+      "fields": {"receipt_number": "WR-2003", "depositor_name": "Nile Cotton SAE", "storage_location": "Shed 8"}
+    },
+    {
+      "id": "wr-hold-04",
+      "split": "heldout",
+      "document_type_id": "warehouse_receipt",
+      "text": "WAREHOUSE RECEIPT\nStorage Ticket\nBonded Warehouse\nWR No: WR-2004\nDepositor: Pacific Kelp Ltd\nBonded Location: Bay 22-B",
+      "fields": {"receipt_number": "WR-2004", "depositor_name": "Pacific Kelp Ltd", "storage_location": "Bay 22-B"}
+    },
+    {
+      "id": "bn-train-01",
+      "split": "train",
+      "document_type_id": "berth_note",
+      "text": "BERTH NOTE\nAlongside Time 08:00\nPilot Boarding 07:15\nBerth ID: B-14\nShip Name: NORTHERN STAR",
+      "fields": {"berth_id": "B-14", "vessel_name": "NORTHERN STAR"}
+    },
+    {
+      "id": "bn-train-02",
+      "split": "train",
+      "document_type_id": "berth_note",
+      "text": "BERTH NOTE\nAlongside Time 11:20\nPilot Boarding 10:40\nBerth ID: B-02\nShip Name: RED HERRING",
+      "fields": {"berth_id": "B-02", "vessel_name": "RED HERRING"}
+    },
+    {
+      "id": "bn-train-03",
+      "split": "train",
+      "document_type_id": "berth_note",
+      "text": "BERTH NOTE\nAlongside Time 16:05\nPilot Boarding 15:30\nBerth ID: C-09\nShip Name: MAPLE LEAF",
+      "fields": {"berth_id": "C-09", "vessel_name": "MAPLE LEAF"}
+    },
+    {
+      "id": "bn-train-04",
+      "split": "train",
+      "document_type_id": "berth_note",
+      "text": "BERTH NOTE\nAlongside Time 21:10\nPilot Boarding 20:45\nBerth ID: A-01\nShip Name: CORAL QUEEN",
+      "fields": {"berth_id": "A-01", "vessel_name": "CORAL QUEEN"}
+    },
+    {
+      "id": "bn-hold-01",
+      "split": "heldout",
+      "document_type_id": "berth_note",
+      "text": "BERTH NOTE\nAlongside Time 09:40\nPilot Boarding 09:05\nBerth ID: D-18\nShip Name: IRONBOUND",
+      "fields": {"berth_id": "D-18", "vessel_name": "IRONBOUND"}
+    },
+    {
+      "id": "bn-hold-02",
+      "split": "heldout",
+      "document_type_id": "berth_note",
+      "text": "BERTH NOTE\nAlongside Time 13:00\nPilot Boarding 12:20\nBerth ID: B-21\nShip Name: SILVER CURRENT",
+      "fields": {"berth_id": "B-21", "vessel_name": "SILVER CURRENT"}
+    },
+    {
+      "id": "bn-hold-03",
+      "split": "heldout",
+      "document_type_id": "berth_note",
+      "text": "BERTH NOTE\nAlongside Time 18:45\nPilot Boarding 18:10\nBerth ID: C-03\nShip Name: GREEN ISTHMUS",
+      "fields": {"berth_id": "C-03", "vessel_name": "GREEN ISTHMUS"}
+    },
+    {
+      "id": "bn-hold-04",
+      "split": "heldout",
+      "document_type_id": "berth_note",
+      "text": "BERTH NOTE\nAlongside Time 06:15\nPilot Boarding 05:50\nBerth ID: A-11\nShip Name: BLUE HORIZON",
+      "fields": {"berth_id": "A-11", "vessel_name": "BLUE HORIZON"}
+    },
+    {
+      "id": "sa-train-01",
+      "split": "train",
+      "document_type_id": "commercial_invoice",
+      "text": "SALES ADVICE\nInv Ref: SA-1001\nGrand Sum: 4200.00\nVendor: Northwind Trading Ltd\nCurrency: USD",
+      "fields": {"invoice_number": "SA-1001", "invoice_total": "4200.00", "beneficiary_name": "Northwind Trading Ltd", "currency": "USD"}
+    },
+    {
+      "id": "sa-train-02",
+      "split": "train",
+      "document_type_id": "commercial_invoice",
+      "text": "SALES ADVICE\nInv Ref: SA-1002\nGrand Sum: 880.50\nVendor: Contoso Exports GmbH\nCurrency: EUR",
+      "fields": {"invoice_number": "SA-1002", "invoice_total": "880.50", "beneficiary_name": "Contoso Exports GmbH", "currency": "EUR"}
+    },
+    {
+      "id": "sa-train-03",
+      "split": "train",
+      "document_type_id": "commercial_invoice",
+      "text": "SALES ADVICE\nInv Ref: SA-1003\nGrand Sum: 15500.00\nVendor: Fabrikam Metals SA\nCurrency: USD",
+      "fields": {"invoice_number": "SA-1003", "invoice_total": "15500.00", "beneficiary_name": "Fabrikam Metals SA", "currency": "USD"}
+    },
+    {
+      "id": "sa-train-04",
+      "split": "train",
+      "document_type_id": "commercial_invoice",
+      "text": "SALES ADVICE\nInv Ref: SA-1004\nGrand Sum: 99.10\nVendor: Wide World Importers\nCurrency: GBP",
+      "fields": {"invoice_number": "SA-1004", "invoice_total": "99.10", "beneficiary_name": "Wide World Importers", "currency": "GBP"}
+    },
+    {
+      "id": "sa-hold-01",
+      "split": "heldout",
+      "document_type_id": "commercial_invoice",
+      "text": "SALES ADVICE\nInv Ref: SA-2001\nGrand Sum: 310.00\nVendor: Alpine Dairy AG\nCurrency: CHF",
+      "fields": {"invoice_number": "SA-2001", "invoice_total": "310.00", "beneficiary_name": "Alpine Dairy AG", "currency": "CHF"}
+    },
+    {
+      "id": "sa-hold-02",
+      "split": "heldout",
+      "document_type_id": "commercial_invoice",
+      "text": "SALES ADVICE\nInv Ref: SA-2002\nGrand Sum: 6400.75\nVendor: Harbor Spices Pte\nCurrency: SGD",
+      "fields": {"invoice_number": "SA-2002", "invoice_total": "6400.75", "beneficiary_name": "Harbor Spices Pte", "currency": "SGD"}
+    },
+    {
+      "id": "sa-hold-03",
+      "split": "heldout",
+      "document_type_id": "commercial_invoice",
+      "text": "SALES ADVICE\nInv Ref: SA-2003\nGrand Sum: 1200.00\nVendor: Prairie Grain Co\nCurrency: CAD",
+      "fields": {"invoice_number": "SA-2003", "invoice_total": "1200.00", "beneficiary_name": "Prairie Grain Co", "currency": "CAD"}
+    },
+    {
+      "id": "sa-hold-04",
+      "split": "heldout",
+      "document_type_id": "commercial_invoice",
+      "text": "SALES ADVICE\nInv Ref: SA-2004\nGrand Sum: 2750.25\nVendor: Nile Cotton SAE\nCurrency: USD",
+      "fields": {"invoice_number": "SA-2004", "invoice_total": "2750.25", "beneficiary_name": "Nile Cotton SAE", "currency": "USD"}
+    },
+    {
+      "id": "ob-train-01",
+      "split": "train",
+      "document_type_id": "bill_of_lading",
+      "text": "OCEAN BL\nCarrier Advice\nShip To Party: Globex Import GmbH\nLoad Harbour: Hamburg (DEHAM)\nDischarge Harbour: Singapore (SGSIN)\nShip Name: NORTHERN STAR",
+      "fields": {"port_of_loading": "DEHAM", "port_of_discharge": "SGSIN"}
+    },
+    {
+      "id": "ob-train-02",
+      "split": "train",
+      "document_type_id": "bill_of_lading",
+      "text": "OCEAN BL\nCarrier Advice\nShip To Party: Initech Logistics\nLoad Harbour: Rotterdam (NLRTM)\nDischarge Harbour: New York (USNYC)\nShip Name: RED HERRING",
+      "fields": {"port_of_loading": "NLRTM", "port_of_discharge": "USNYC"}
+    },
+    {
+      "id": "ob-train-03",
+      "split": "train",
+      "document_type_id": "bill_of_lading",
+      "text": "OCEAN BL\nCarrier Advice\nShip To Party: Umbrella Freight\nLoad Harbour: Shanghai (CNSHA)\nDischarge Harbour: Santos (BRSSZ)\nShip Name: MAPLE LEAF",
+      "fields": {"port_of_loading": "CNSHA", "port_of_discharge": "BRSSZ"}
+    },
+    {
+      "id": "ob-train-04",
+      "split": "train",
+      "document_type_id": "bill_of_lading",
+      "text": "OCEAN BL\nCarrier Advice\nShip To Party: Stark Cargo LLC\nLoad Harbour: Antwerp (BEANR)\nDischarge Harbour: Durban (ZADUR)\nShip Name: CORAL QUEEN",
+      "fields": {"port_of_loading": "BEANR", "port_of_discharge": "ZADUR"}
+    },
+    {
+      "id": "ob-hold-01",
+      "split": "heldout",
+      "document_type_id": "bill_of_lading",
+      "text": "OCEAN BL\nCarrier Advice\nShip To Party: Wayne Imports\nLoad Harbour: Le Havre (FRLEH)\nDischarge Harbour: Houston (USHOU)\nShip Name: IRONBOUND",
+      "fields": {"port_of_loading": "FRLEH", "port_of_discharge": "USHOU"}
+    },
+    {
+      "id": "ob-hold-02",
+      "split": "heldout",
+      "document_type_id": "bill_of_lading",
+      "text": "OCEAN BL\nCarrier Advice\nShip To Party: Oscorp Marine\nLoad Harbour: Busan (KRPUS)\nDischarge Harbour: Felixstowe (GBFXT)\nShip Name: SILVER CURRENT",
+      "fields": {"port_of_loading": "KRPUS", "port_of_discharge": "GBFXT"}
+    },
+    {
+      "id": "ob-hold-03",
+      "split": "heldout",
+      "document_type_id": "bill_of_lading",
+      "text": "OCEAN BL\nCarrier Advice\nShip To Party: Pym Freight\nLoad Harbour: Valencia (ESVLC)\nDischarge Harbour: Lagos (NGLOS)\nShip Name: GREEN ISTHMUS",
+      "fields": {"port_of_loading": "ESVLC", "port_of_discharge": "NGLOS"}
+    },
+    {
+      "id": "ob-hold-04",
+      "split": "heldout",
+      "document_type_id": "bill_of_lading",
+      "text": "OCEAN BL\nCarrier Advice\nShip To Party: Nakatomi Trading\nLoad Harbour: Tokyo (JPTYO)\nDischarge Harbour: Vancouver (CAVAN)\nShip Name: BLUE HORIZON",
+      "fields": {"port_of_loading": "JPTYO", "port_of_discharge": "CAVAN"}
+    }
+  ]
+}

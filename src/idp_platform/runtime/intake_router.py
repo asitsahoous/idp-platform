@@ -50,14 +50,20 @@ def _review_route(result: Any) -> AutomaticIntakeRoute:
     )
 
 
-def _classify_parse_artifact(parse_artifact: dict[str, Any]) -> AutomaticIntakeRoute:
-    candidates = tuple(sorted(classification_markers().keys()))
+def _classify_parse_artifact(
+    parse_artifact: dict[str, Any], *, tenant_id: str | None = None
+) -> AutomaticIntakeRoute:
+    from idp_platform.learning.overlays import overlay_markers_for, tenant_scope
+
+    extra_markers = overlay_markers_for(tenant_id)
+    candidates = tuple(sorted(set(classification_markers()) | set(extra_markers)))
     texts = page_texts(parse_artifact)
     combined = "\n".join(texts[page] for page in sorted(texts))
-    result = classify(combined, candidates)
+    with tenant_scope(tenant_id):
+        result = classify(combined, candidates, extra_markers=extra_markers)
     if result.disposition is not StageDisposition.KNOWN or result.document_type_id is None:
         intake = evaluate_worker_intake_stages(
-            parse_artifact, pinned_document_type_id=REVIEW_BINDING[1]
+            parse_artifact, pinned_document_type_id=REVIEW_BINDING[1], tenant_id=tenant_id
         )
         if segments_eligible_for_fanout(intake.proposed_segments):
             first_type = intake.proposed_segments[0]["document_type_id"]
@@ -77,7 +83,7 @@ def _classify_parse_artifact(parse_artifact: dict[str, Any]) -> AutomaticIntakeR
         return _review_route(result)
     binding = resolve_executable_binding(result.document_type_id)
     intake = evaluate_worker_intake_stages(
-        parse_artifact, pinned_document_type_id=result.document_type_id
+        parse_artifact, pinned_document_type_id=result.document_type_id, tenant_id=tenant_id
     )
     segment_fanout = segments_eligible_for_fanout(intake.proposed_segments)
     return AutomaticIntakeRoute(
@@ -92,7 +98,9 @@ def _classify_parse_artifact(parse_artifact: dict[str, Any]) -> AutomaticIntakeR
     )
 
 
-def route_automatic_intake(*, media_type: str, content: bytes) -> tuple[AutomaticIntakeRoute, dict[str, Any] | None]:
+def route_automatic_intake(
+    *, media_type: str, content: bytes, tenant_id: str | None = None
+) -> tuple[AutomaticIntakeRoute, dict[str, Any] | None]:
     """Return an extractable binding after classification, or raise IntakeRoutingError."""
     parse_sources = {"application/vnd.idp.parse+json", "application/json"}
     binary_sources = {"application/pdf", "image/png", "image/jpeg", "image/tiff"}
@@ -100,7 +108,7 @@ def route_automatic_intake(*, media_type: str, content: bytes) -> tuple[Automati
         parse_artifact = json.loads(content)
         if not isinstance(parse_artifact, dict):
             raise IntakeRoutingError("Saved parse artifact must be a JSON object")
-        return _classify_parse_artifact(parse_artifact), parse_artifact
+        return _classify_parse_artifact(parse_artifact, tenant_id=tenant_id), parse_artifact
     if media_type in binary_sources:
         from idp_platform.contracts.base import ArtifactRef
         from idp_platform.providers.parser_gateway import DoclingSandboxParser
@@ -113,5 +121,5 @@ def route_automatic_intake(*, media_type: str, content: bytes) -> tuple[Automati
             byte_length=len(content),
         )
         parse_artifact = DoclingSandboxParser().parse(ref, content)
-        return _classify_parse_artifact(parse_artifact), parse_artifact
+        return _classify_parse_artifact(parse_artifact, tenant_id=tenant_id), parse_artifact
     raise IntakeRoutingError("Unsupported media type for automatic intake")

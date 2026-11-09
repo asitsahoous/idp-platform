@@ -28,14 +28,22 @@ def _sorted_pages(parse_artifact: dict[str, Any]) -> tuple[int, ...]:
 
 
 def evaluate_worker_intake_stages(
-    parse_artifact: dict[str, Any], *, pinned_document_type_id: str
+    parse_artifact: dict[str, Any], *, pinned_document_type_id: str, tenant_id: str | None = None
 ) -> WorkerIntakeStageOutcome:
-    candidates = tuple(sorted(classification_markers().keys()))
+    from idp_platform.learning.overlays import overlay_markers_for, tenant_scope
+
+    extra_markers = overlay_markers_for(tenant_id)
+    candidates = tuple(sorted(set(classification_markers()) | set(extra_markers)))
     pages = _sorted_pages(parse_artifact)
     texts = page_texts(parse_artifact)
     scoped = {page: texts[page] for page in pages if page in texts}
-    classification = classify("\n".join(scoped[page] for page in pages if page in scoped), candidates)
-    segments, failure = split_pages(scoped, candidates)
+    with tenant_scope(tenant_id):
+        classification = classify(
+            "\n".join(scoped[page] for page in pages if page in scoped),
+            candidates,
+            extra_markers=extra_markers,
+        )
+        segments, failure = split_pages(scoped, candidates, extra_markers=extra_markers)
     single = (
         failure is None
         and len(segments) == 1
@@ -66,11 +74,16 @@ def record_worker_intake_stages(
     generation: int,
     parse_artifact: dict[str, Any],
     pinned_document_type_id: str,
+    tenant_id: str | None = None,
 ) -> WorkerIntakeStageOutcome:
     """Append durable classify/split evidence before extraction when not already recorded."""
     if repository.event_exists(run_id, "WORKER_SEGMENTATION_RECORDED"):
-        return evaluate_worker_intake_stages(parse_artifact, pinned_document_type_id=pinned_document_type_id)
-    outcome = evaluate_worker_intake_stages(parse_artifact, pinned_document_type_id=pinned_document_type_id)
+        return evaluate_worker_intake_stages(
+            parse_artifact, pinned_document_type_id=pinned_document_type_id, tenant_id=tenant_id
+        )
+    outcome = evaluate_worker_intake_stages(
+        parse_artifact, pinned_document_type_id=pinned_document_type_id, tenant_id=tenant_id
+    )
     repository.append_fenced_event(
         run_id,
         fencing_token,
