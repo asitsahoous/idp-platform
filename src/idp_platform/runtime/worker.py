@@ -34,6 +34,7 @@ from idp_platform.runtime.segment_fanout import (
     register_fanout_packet,
     segments_eligible_for_fanout,
 )
+from idp_platform.runtime.packet_stages import Classification, best_effort_extraction, propose_document_type
 from idp_platform.runtime.worker_intake_stages import record_worker_intake_stages
 from idp_platform.storage.artifact_store import ArtifactRef, LocalFilesystemArtifactStore
 from idp_platform.storage.database import create_pool
@@ -442,6 +443,25 @@ class LocalWorker:
                     "packet_id": packet_id,
                 }
             if not intake_outcome.segmentation_confirmed or not intake_outcome.pinned_type_matches:
+                classification = Classification(
+                    intake_outcome.classification_disposition,
+                    intake_outcome.classification_document_type_id,
+                    intake_outcome.classification_candidates,
+                    intake_outcome.classification_reason_code,
+                    {},
+                )
+                proposal = propose_document_type(parse_artifact, classification)
+                if proposal and not repository.event_exists(run_id, "TYPE_ONBOARDING_PROPOSED"):
+                    repository.append_fenced_event(
+                        run_id, lease["fencing_token"], lease["generation"],
+                        "TYPE_ONBOARDING_PROPOSED", proposal,
+                    )
+                effort = best_effort_extraction(parse_artifact)
+                if not repository.event_exists(run_id, "BEST_EFFORT_EXTRACTION_RECORDED"):
+                    repository.append_fenced_event(
+                        run_id, lease["fencing_token"], lease["generation"],
+                        "BEST_EFFORT_EXTRACTION_RECORDED", effort,
+                    )
                 repository.append_fenced_event(
                     run_id,
                     lease["fencing_token"],
@@ -452,6 +472,7 @@ class LocalWorker:
                         "segmentation_confirmed": intake_outcome.segmentation_confirmed,
                         "pinned_type_matches": intake_outcome.pinned_type_matches,
                         "proposed_segments": [dict(item) for item in intake_outcome.proposed_segments],
+                        "non_identified_stack": True,
                     },
                     status="WAITING_REVIEW",
                     current_node="classify_split",
