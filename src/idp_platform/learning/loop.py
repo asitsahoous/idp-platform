@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 
 from idp_platform.contracts.packet import StageDisposition
@@ -27,7 +28,8 @@ CORPUS_PATH = Path(__file__).resolve().parents[3] / "samples" / "continual_learn
 # Platform-element mechanics that may transfer across document types.
 _ELEMENT_SKILL_FIELDS = frozenset({"vessel_name"})
 
-# Explicit evaluation tariff. The cost function never invents rates; these are the run's inputs.
+# ASSUMED tariff, not measured. Review minutes and rates are planning inputs; only
+# accuracy, auto-accept counts and measured_seconds are observed in the run.
 COST_TARIFF = {
     "reviewer_hourly_rate": "45",
     "compute_cost_per_page": "0.03",
@@ -120,6 +122,7 @@ class LoopMetrics:
     total_cost: float
     cost_per_processed_page: float
     cost_per_accepted_page: float | None
+    measured_seconds: float = 0.0
     promoted_type_markers: int = 0
     promoted_cell_patterns: int = 0
     promoted_element_patterns: int = 0
@@ -162,6 +165,9 @@ class LoopMetrics:
             "cost_per_accepted_page": (
                 round(self.cost_per_accepted_page, 6) if self.cost_per_accepted_page is not None else None
             ),
+            "measured_seconds": round(self.measured_seconds, 6),
+            "measured_seconds_per_page": round(self.measured_seconds / self.pages_processed, 6)
+            if self.pages_processed else 0.0,
             "promoted_type_markers": self.promoted_type_markers,
             "promoted_cell_patterns": self.promoted_cell_patterns,
             "promoted_element_patterns": self.promoted_element_patterns,
@@ -205,16 +211,19 @@ class ContinualLearningLoop:
         missed_fields = 0
         auto_accepted = 0
         review_minutes = 0.0
+        measured_seconds = 0.0
         type_review = float(COST_TARIFF["type_review_minutes"])
         field_review = float(COST_TARIFF["field_review_minutes"])
         model_unit = float(COST_TARIFF["model_cost_per_missed_field"])
         for doc in docs:
+            started = perf_counter()
             predicted = classify_document(doc, self.tenant_id)
             type_ok = predicted == doc["document_type_id"]
             if type_ok:
                 type_correct += 1
             expected_fields = doc.get("fields") or {}
             extracted = extract_fields(doc, self.tenant_id) if expected_fields else {}
+            measured_seconds += perf_counter() - started
             field_misses = 0
             for field_id, expected in expected_fields.items():
                 element_total += 1
@@ -265,6 +274,7 @@ class ContinualLearningLoop:
             total_cost=total,
             cost_per_processed_page=total / pages if pages else 0.0,
             cost_per_accepted_page=per_accepted,
+            measured_seconds=measured_seconds,
         )
 
     def capture_corrections(self, documents: list[dict[str, Any]] | None = None) -> dict[str, int]:

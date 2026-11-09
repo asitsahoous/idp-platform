@@ -22,6 +22,12 @@ def main() -> int:
         "train_documents": len(loop.split("train")),
         "heldout_documents": len(loop.split("heldout")),
         "waves": len(loop.waves()),
+        "cost_basis": (
+            "MODELED. Review minutes, reviewer rate, compute, overhead and model fallback rates are "
+            "assumed planning inputs (cost_tariff). Accuracy, auto-accept counts and measured_seconds "
+            "are observed by running the classifier and extractors on the held-out pages. No LLM or "
+            "Docling call is made in this eval."
+        ),
         "cost_tariff": COST_TARIFF,
         "iterations": [item.as_dict() for item in history],
         "overlays": REGISTRY.snapshot(tenant),
