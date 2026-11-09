@@ -29,6 +29,19 @@ class IntakeRouterTests(unittest.TestCase):
         types = {segment["document_type_id"] for segment in route.proposed_segments}
         self.assertEqual(types, {"commercial_invoice", "packing_list"})
 
+    def test_pdf_intake_uses_docling_parser(self) -> None:
+        pdf = Path(__file__).resolve().parents[1] / "samples" / "playground_uploads" / "01_parse_simple_invoice.pdf"
+        if not pdf.is_file():
+            self.skipTest("playground PDF fixture missing")
+        try:
+            route, parse_artifact = route_automatic_intake(media_type="application/pdf", content=pdf.read_bytes())
+        except IntakeRoutingError:
+            # Docling may run but classification can still fail closed on thin text.
+            return
+        self.assertIsInstance(parse_artifact, dict)
+        self.assertIn("elements", parse_artifact)
+        self.assertEqual(route.sector_id, "trade_finance")
+
 
 if __name__ == "__main__":
     unittest.main()

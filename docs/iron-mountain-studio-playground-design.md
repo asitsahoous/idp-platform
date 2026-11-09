@@ -1,10 +1,10 @@
 # Iron Mountain IDP Studio — complete playground design
 
-**Status:** product design for rebuild · 2026-11-08 (America/Los_Angeles)  
+**Status:** index · 2026-11-08 (America/Los_Angeles)  
+**Split:** product [`iron-mountain-idp-studio-product.md`](iron-mountain-idp-studio-product.md) · lab [`iron-mountain-idp-playground-lab.md`](iron-mountain-idp-playground-lab.md) · screens [`iron-mountain-idp-screen-inventory.md`](iron-mountain-idp-screen-inventory.md) · journeys [`iron-mountain-idp-user-journeys.md`](iron-mountain-idp-user-journeys.md) · recipes [`iron-mountain-idp-api-recipes.md`](iron-mountain-idp-api-recipes.md) · copy [`iron-mountain-idp-copy-deck.md`](iron-mountain-idp-copy-deck.md) · samples [`iron-mountain-idp-samples-map.md`](iron-mountain-idp-samples-map.md)  
 **Product name in UI:** **Iron Mountain IDP Studio**  
 **Safety source of truth:** [`iron-mountain-studio-build-plan.md`](iron-mountain-studio-build-plan.md)  
-**Taxonomy:** [`document-type-taxonomy.md`](document-type-taxonomy.md) (69 types: 6 modeled, 63 recognized)  
-**This document supersedes** the home-card layout in [`iron-mountain-playground-ux-plan.md`](iron-mountain-playground-ux-plan.md). Keep that file’s CSP, JWT, and refuse-list. Replace its four “Try locally” cards with the **processor row** below.
+**Taxonomy:** [`document-type-taxonomy.md`](document-type-taxonomy.md) (69 types: 6 modeled, 63 recognized)
 
 Study other document-AI consoles for **layout and click rhythm only**. Do not put competitor names, domains, pink chrome, `api-key` headers, billing, or live schema editors in Studio.
 

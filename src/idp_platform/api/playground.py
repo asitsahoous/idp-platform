@@ -57,7 +57,7 @@ _SHELL = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Iron Mountain IDP Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/playground/assets/playground.css"></head>
-<body><header><h1>Iron Mountain IDP Studio</h1><p class="sub">Local-first processing · governed continual learning</p>
+<body><header><h1>Iron Mountain IDP Studio</h1><p class="sub">Processing stays on this machine</p>
 <form id="token-form"><label>Bearer token <input id="token" type="password" autocomplete="off"></label>
 <button type="submit">Use token</button>
 <button type="button" id="dev-token" class="hidden">Mint dev token</button><span id="who"></span></form></header>
@@ -98,6 +98,9 @@ def run_detail(request: Request, run_id: UUID) -> JSONResponse:
     source = run.pop("source_artifact")
     artifacts = [{"role": "source", "artifact_id": source["artifact_id"], "sha256": source["sha256"],
                   "media_type": source["media_type"], "byte_length": source["byte_length"]}]
+    parse_ref = state.playground.parse_reference(run_id)
+    if parse_ref:
+        artifacts.append({"role": "parse", **parse_ref, "media_type": "application/vnd.idp.parse+json"})
     manifest, manifest_ref = None, state.playground.manifest_reference(run_id)
     if manifest_ref:
         artifacts.append({"role": "manifest", **manifest_ref, "media_type": "application/json"})
@@ -206,12 +209,25 @@ def upload_contract(request: Request) -> dict:
 
 
 _QUICK_SAMPLES = (
-    {"id": "mixed_lc", "label": "Mixed invoice + packing (fan-out)", "path": "samples/trade_finance/tf_mixed_invoice_packing.json",
+    {"id": "parse_simple_invoice", "label": "Simple invoice PDF", "processor": "parse",
+     "path": "samples/playground_uploads/01_parse_simple_invoice.pdf", "media_type": "application/pdf", "mode": "intake"},
+    {"id": "parse_multipage_report", "label": "Multipage report PDF", "processor": "parse",
+     "path": "samples/playground_uploads/02_parse_multipage_report.pdf", "media_type": "application/pdf", "mode": "intake"},
+    {"id": "parse_scanned_style", "label": "Scanned-style PDF", "processor": "parse",
+     "path": "samples/playground_uploads/03_parse_scanned_style.pdf", "media_type": "application/pdf", "mode": "intake"},
+    {"id": "extract_fields_table", "label": "Fields and table PDF", "processor": "extract",
+     "path": "samples/playground_uploads/04_extract_fields_and_table.pdf", "media_type": "application/pdf", "mode": "intake"},
+    {"id": "extract_citations", "label": "Citations PDF", "processor": "extract",
+     "path": "samples/playground_uploads/05_extract_citations.pdf", "media_type": "application/pdf", "mode": "intake"},
+    {"id": "split_lc_packet", "label": "LC packet PDF", "processor": "split",
+     "path": "samples/playground_uploads/06_split_lc_packet.pdf", "media_type": "application/pdf", "mode": "intake"},
+    {"id": "mixed_lc", "label": "Mixed invoice + packing (fan-out)", "processor": "split",
+     "path": "samples/trade_finance/tf_mixed_invoice_packing.json",
      "media_type": "application/vnd.idp.parse+json", "mode": "intake"},
-    {"id": "commercial_invoice", "label": "Commercial invoice fixture", "sector_id": "trade_finance",
-     "document_type_id": "commercial_invoice", "type_version": "v1", "mode": "fixture"},
-    {"id": "insurance_coi", "label": "Certificate of insurance fixture", "sector_id": "insurance",
-     "document_type_id": "certificate_of_insurance", "type_version": "v1", "mode": "fixture"},
+    {"id": "commercial_invoice", "label": "Commercial invoice fixture", "processor": "extract",
+     "sector_id": "trade_finance", "document_type_id": "commercial_invoice", "type_version": "v1", "mode": "fixture"},
+    {"id": "insurance_coi", "label": "Certificate of insurance fixture", "processor": "extract",
+     "sector_id": "insurance", "document_type_id": "certificate_of_insurance", "type_version": "v1", "mode": "fixture"},
 )
 
 
@@ -403,8 +419,11 @@ def run_artifact(request: Request, run_id: UUID, artifact_id: str) -> Response:
         raise HTTPException(404, "Package not found")
     source = run["source_artifact"]
     manifest = state.playground.manifest_reference(run_id)
+    parse_ref = state.playground.parse_reference(run_id)
     if artifact_id == source["artifact_id"]:
         sha256, media_type = source["sha256"], source["media_type"]
+    elif parse_ref and artifact_id == parse_ref["artifact_id"]:
+        sha256, media_type = parse_ref["sha256"], "application/vnd.idp.parse+json"
     elif manifest and artifact_id == manifest["artifact_id"]:
         sha256, media_type = manifest["sha256"], "application/json"
     else:

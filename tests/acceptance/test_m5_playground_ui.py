@@ -31,6 +31,15 @@ class PlaygroundUiAcceptanceTests(_playground.PlaygroundAcceptanceTests):
                           "setAttribute(\"style\"", "auto-accepted", "X-Tenant-ID", "tenant_id", "reviewer_id:"):
             self.assertNotIn(forbidden, script, forbidden)
         self.assertIn("sessionStorage", script)
+        self.assertIn("idp-session-lens", script)
+        self.assertIn("sourceDocumentPane", script)
+        self.assertIn("Playground", script)
+        self.assertIn("Types", script)
+        self.assertIn("Integrate", script)
+        self.assertIn("parse", script)
+        self.assertIn("classify", script)
+        self.assertIn("split", script)
+        self.assertIn("extract", script)
         self.assertIn("machine-proposed", script)
         self.assertNotRegex(script, r"\bstyle\s*[:=]\s*[\"']")
         for colour in ("#0F2440", "#174A7E", "#0E9B8B"):
