@@ -1,40 +1,40 @@
 # Drive UX alignment — completion checklist
 
-**Last updated:** 2026-11-09 (America/New_York)  
 **Plan:** [drive-ux-alignment-final-plan.md](drive-ux-alignment-final-plan.md)  
-**Implementation PRs:** [#30](https://github.com/asitsahoous/idp-platform/pull/30) (merged), follow-up on `cursor/drive-ux-complete-7580`
+**Status:** **COMPLETE** on `main` (PRs [#30](https://github.com/asitsahoous/idp-platform/pull/30), [#31](https://github.com/asitsahoous/idp-platform/pull/31))  
+**Goal-seek:** [decisions/ux-alignment-goal-seek.md](decisions/ux-alignment-goal-seek.md)
 
-## Phases
+## Phases (§10)
 
-| Phase | Scope | Status |
-|-------|--------|--------|
-| 0 | Design tokens + shell + 2-column Process | Done |
-| 1 | Stories 6.4 + 09 + journeys A–E entry points | Done (UI guide + `iron-mountain-idp-user-journeys.md`) |
-| 2 | Epic 01 stories 1.1–1.3, 1.6–1.8 | Done (queue KPIs, reason chips, workspace + receipt copy) |
-| 3 | Evaluate + Govern layouts (03, 05, 11) | Done |
-| 4 | Packets vertical polish | Done (mixed_lc CTA, packet KPIs) |
-| 5 | Parked epic preview drawer | Done (Drive links only) |
+| Phase | Exit criterion | Evidence |
+|-------|----------------|----------|
+| 0 | Tokens + Process grid; tests green | `playground.css`, `m0-acceptance` on `main` |
+| 1 | 6.4 + 09; Journey A + E | [journey-scripts](drive-ux-journey-scripts.md), [journeys](iron-mountain-idp-user-journeys.md) |
+| 2 | Epic 01 1.1–1.3, 1.6–1.8 | UI + [epic01 walkthrough](drive-ux-epic01-sequence-walkthrough.md) |
+| 3 | Evaluate + Govern 03, 05, 11 | Evaluate/Govern/run provenance in `playground.js` |
+| 4 | Packets mixed_lc | `#/packets` CTA + Split lab |
+| 5 | Parked preview drawer | `roadmap2027Drawer()` — links only |
 
-## Wave 3 (read-only)
+## Waves
 
-| Story | Studio | Status |
-|-------|--------|--------|
-| 2.1 Router overview | Run detail + Govern link | Done |
-| 6.2 MCP tools | Integrate reference table | Done |
-| 7.4 Harness scores | Evaluate copy | Done |
-| 12.1 Rule compile | Rule catalog browser + Epic 12 header | Done (compile future) |
+| Wave | Scope | Done |
+|------|-------|------|
+| 1 | 01 partial, 06.4, 09, journeys, packets entry | Yes |
+| 2 | 03, 05, 11 | Yes |
+| 3 | 02, 6.2, 7.4, 12.1 browse | Yes |
 
-## Governance
+## Success metrics (§12)
 
-- No one-click promote/rollback, self-serve keys/credits UI, or forbidden static strings
-- `m0-acceptance` must stay green on each merge
+| # | Metric | Verification |
+|---|--------|----------------|
+| 1 | Spine: one `run_id` upload → review → API | Journey A script |
+| 2 | Governance: no promote/keys/credits UI | `test_m5_playground_ui` static invariants |
+| 3 | Honesty on disabled controls | warn banner, NOT_CONFIGURED, SLA not configured |
+| 4 | Drive traceability | [drive-ux-screen-traceability.md](drive-ux-screen-traceability.md) |
+| 5 | Regression | CI `m0-acceptance` success on merge #31 |
 
-## Manual smoke (Journey A)
+## References
 
-1. Mint dev token → **Process**
-2. **Try extract sample** or Run intake
-3. **Jobs** → Extract lens → source + fields
-4. **Review** queue → open workspace
-5. **Integrate** → copy poll recipe
-6. **Evaluate** / **Govern** → read-only gates
-7. **Packets** → mixed_lc path from Split lab
+- [screen inventory](iron-mountain-idp-screen-inventory.md)
+- [scorecard copy](scorecard-proposal.md)
+- [drive index](drive-index.md)

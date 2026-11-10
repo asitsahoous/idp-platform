@@ -2,6 +2,12 @@
 
 This is the durable decision and rationale log for the local IDP platform build. It records inputs, decisions, reasons, and open questions to make the approach repeatable; it does not attempt to reproduce private hidden chain-of-thought.
 
+## 2026-11-09 — Drive UX alignment (Balanced → full plan)
+
+Locked **Balanced** goal-seek plus Waves 3 and phases 0–5 from `docs/drive-ux-alignment-final-plan.md`. Studio static UI: Drive prototype tokens, Process/Review/Extract canvas, Evaluate four-score layout, Govern flywheel (read-only), provenance chain, MCP reference, packet Journey C, parked-epic roadmap drawer. Governance invariants and `m0-acceptance` unchanged on merge.
+
+Artifacts: `docs/drive-ux-completion-checklist.md`, `docs/drive-ux-screen-traceability.md`, `docs/drive-ux-journey-scripts.md`, `docs/decisions/ux-alignment-goal-seek.md`. PRs [#30](https://github.com/asitsahoous/idp-platform/pull/30), [#31](https://github.com/asitsahoous/idp-platform/pull/31).
+
 ## 2026-11-09 — Staged unknown-document onboarding
 
 Unknown uploads now infer a type heading, propose fields (Qwen when `model_provider=ollama`, else label/value mining), and park for Studio confirmation. Approving writes a tenant document type plus markers/overlays (`tenant_document_types`, `tenant_learning_overlays`) without editing platform `_PROFILES`. The next document of that type classifies as the tenant id and extracts through a runtime declarative binding. Graph resume is not used for `classify_split` parks.

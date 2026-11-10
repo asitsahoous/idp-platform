@@ -1,6 +1,6 @@
 # Drive UX alignment — final plan (goal-seek ready)
 
-**Status:** Complete on `main` (PR #30 merged; Wave 3 + phases 4–5 on follow-up PR). Checklist: [drive-ux-completion-checklist.md](drive-ux-completion-checklist.md).  
+**Status:** **COMPLETE** — merged PRs #30–#31; plan closure docs and traceability on `main`. Authoritative checklist: [drive-ux-completion-checklist.md](drive-ux-completion-checklist.md). Goal-seek: [decisions/ux-alignment-goal-seek.md](decisions/ux-alignment-goal-seek.md).  
 **Date:** 2026-11-09  
 **Audience:** product goal-seek, then engineering execution  
 **Drive roots:** [IDP 2027 Strategy](https://drive.google.com/drive/folders/1Jid0SQGOoEuakxmWTRl3PbArAEl-Nkel) · [08 · PRD Story Screens](https://drive.google.com/drive/folders/14fMRaJTxLqmimOSNDsGK6LjaPmEh1Miy) · [09 · Self-Serve Playground](https://drive.google.com/drive/folders/17wfumxfKANoxGAAg7X0QMLCdvvuPwuLS)

@@ -1,33 +1,35 @@
 # User journeys — Studio product and Playground lab
 
+Studio hash routes use `#/process`, `#/jobs/{id}?lens=`, etc. Scripts: [drive-ux-journey-scripts.md](drive-ux-journey-scripts.md).
+
 ## A — Product first five minutes
 
-Mint token → Process hub → How it works visible → Run intake or sample → Jobs canvas → Types link from Classify lens → Integrate copy poll.
+`#/process` → How it works → Run intake or **Try extract sample** → `#/jobs/{id}?lens=extract` → `#/integrate` API poll. Optional: Classify lens → `#/types`.
 
 ## B — Own file, no type picker
 
-Process → drop PDF on Run intake → Classifying… → modeled Extract or recognized-only Classify + Review.
+`#/process` → drop PDF on Run intake → `#/jobs/...` → modeled Extract or Classify + `#/review`.
 
 ## C — Split / mixed packet
 
-Playground / Split → Try sample (`mixed_lc`) → parent SEGMENT_FAN_OUT → Open child → Packets.
+`#/playground/split` → Try sample `mixed_lc` → parent SEGMENT_FAN_OUT → child `#/jobs/{child}` → `#/packets`.
 
 ## D — Unknown / review
 
-Upload low-evidence file → Classify UNKNOWN/AMBIGUOUS → Extract empty honest → Review queue.
+Intake low-evidence file → `#/jobs/...?lens=classify` UNKNOWN → honest empty extract → `#/review`.
 
 ## E — Invoice fixture
 
-Playground / Extract → Try sample `commercial_invoice` **or** Process Samples. Pins visible.
+`#/playground/extract` → `commercial_invoice` **or** Process samples → pins on run **Configuration** tab.
 
 ## F — Types
 
-Classify result → Open types → modeled fields → Run extract sample if fixture.
+Classify result → `#/types` → modeled fields → extract sample if fixture.
 
 ## G — Recover from Jobs
 
-Jobs → filter Failed / Needs review → Open same canvas. No delete.
+`#/jobs` → filter Failed / Needs review → same `#/jobs/{id}` canvas. No delete.
 
 ## H — Lab Parse then Extract (same run)
 
-Playground / Parse → Try sample → canvas lens=parse → switch Extract on **this** run (no new submit). If the run has extraction, fields appear; otherwise honest empty.
+`#/playground/parse` → Try sample → `lens=parse` → switch Extract on **this** run (no new submit).

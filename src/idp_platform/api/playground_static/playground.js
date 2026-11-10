@@ -68,7 +68,7 @@ function roadmap2027Drawer() {
       PARKED_EPIC_LINKS.map(([title, href, note]) => el("li", {},
         el("a", { href, target: "_blank", rel: "noopener noreferrer" }, title),
         el("span", { class: "hint" }, " — " + note)))),
-    el("p", { class: "hint" }, "Full index: docs/drive-index.md · PRD screens: folder 08."));
+    el("p", { class: "hint" }, "Traceability: docs/drive-ux-screen-traceability.md · Full index: docs/drive-index.md · PRD screens: folder 08."));
 }
 
 function journeyWalkthroughSection() {
