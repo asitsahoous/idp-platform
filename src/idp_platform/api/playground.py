@@ -251,6 +251,30 @@ def playground_registry_type(request: Request, document_type_id: str) -> JSONRes
     return JSONResponse(_jsonable(detail))
 
 
+@router.get("/v1/playground/idp-packages")
+def playground_idp_packages(request: Request) -> JSONResponse:
+    from idp_platform.packages.idp_package import list_idp_packages
+
+    _principal(request, *_READ_ROLES)
+    return JSONResponse(_jsonable({"idp_packages": list_idp_packages()}))
+
+
+@router.get("/v1/playground/idp-packages/{sector_id}/{package_id}")
+def playground_idp_package_detail(
+    request: Request, sector_id: str, package_id: str, version: str = "1",
+) -> JSONResponse:
+    from idp_platform.packages.idp_package import UnknownIdpPackage, resolve_idp_package
+
+    _principal(request, *_READ_ROLES)
+    try:
+        package, digest = resolve_idp_package(sector_id, package_id, version)
+    except UnknownIdpPackage:
+        raise HTTPException(404, "Unknown IDP package") from None
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return JSONResponse(_jsonable({"digest": digest, "package": package}))
+
+
 @router.get("/v1/playground/rule-catalogs")
 def playground_rule_catalogs(request: Request) -> JSONResponse:
     from idp_platform.rules.registry import list_rule_catalogs

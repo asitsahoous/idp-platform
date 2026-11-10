@@ -67,7 +67,7 @@ class RuleCatalogTests(unittest.TestCase):
             validate_manifest_rules(
                 "trade_finance",
                 "ucp_isbp_lc_v1",
-                [{"rule_id": "invoice_amount_within_lc_tolerance", "version": "1", "depends_on": ["commercial_invoice"]}],
+                [{"rule_id": "latest_shipment_date_respected", "version": "1", "depends_on": ["bill_of_lading", "documentary_credit"]}],
             )
 
 

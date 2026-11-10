@@ -104,13 +104,14 @@
         {"corpus_id": "UCP600", "cite": "Art. 14(b), 30", "note": "Amount/currency vs credit; tolerance field 39A"}
       ],
       "depends_on": ["commercial_invoice", "documentary_credit"],
-      "executable": false,
-      "deferred_reason": "documentary_credit extraction harness not modeled in platform v1",
+      "executable": true,
       "check": {
         "op": "amount_within_lc_tolerance",
         "invoice_total": "commercial_invoice.invoice_total",
-        "lc_amount": "documentary_credit.amount",
-        "lc_tolerance": "documentary_credit.amount_tolerance_percent"
+        "invoice_currency": "commercial_invoice.currency",
+        "lc_amount": "documentary_credit.credit_amount",
+        "lc_currency": "documentary_credit.currency",
+        "tolerance_percent": "documentary_credit.amount_tolerance_percent"
       },
       "fail": {"reason_code": "LC_AMOUNT_VARIANCE"}
     },
@@ -120,13 +121,30 @@
       "title": "Beneficiary on documents matches documentary credit beneficiary",
       "standard_refs": [{"corpus_id": "UCP600", "cite": "Art. 14(a), (d)", "note": "Strict compliance on LC terms"}],
       "depends_on": ["commercial_invoice", "documentary_credit"],
-      "executable": false,
-      "deferred_reason": "Requires grounded documentary_credit.beneficiary_name",
+      "executable": true,
       "check": {
         "op": "eq",
         "fields": ["commercial_invoice.beneficiary_name", "documentary_credit.beneficiary_name"]
       },
       "fail": {"reason_code": "LC_BENEFICIARY_VARIANCE"}
+    },
+    {
+      "rule_id": "lc_ports_match_transport",
+      "version": "1",
+      "title": "Documentary credit ports match bill of lading (fields 44E / 44F)",
+      "standard_refs": [
+        {"corpus_id": "UCP600", "cite": "Art. 14(d)", "note": "Credit vs transport document consistency"}
+      ],
+      "depends_on": ["documentary_credit", "bill_of_lading"],
+      "executable": true,
+      "check": {
+        "op": "and",
+        "checks": [
+          {"op": "eq", "fields": ["documentary_credit.port_of_loading", "bill_of_lading.port_of_loading"]},
+          {"op": "eq", "fields": ["documentary_credit.port_of_discharge", "bill_of_lading.port_of_discharge"]}
+        ]
+      },
+      "fail": {"reason_code": "LC_PORT_VARIANCE"}
     },
     {
       "rule_id": "latest_shipment_date_respected",

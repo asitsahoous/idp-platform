@@ -14,6 +14,9 @@ from idp_platform.rules.registry import resolve_rule_catalog
 
 _DEFAULT_LC_RULEBOOK = ("trade_finance", "ucp_isbp_lc_v1", "1")
 _LC_RULE_ORDER = (
+    "beneficiary_matches_lc",
+    "invoice_amount_within_lc_tolerance",
+    "lc_ports_match_transport",
     "ports_match_credit",
     "gross_weight_consistent",
     "beneficiary_name_variance",

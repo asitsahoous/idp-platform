@@ -1,0 +1,17 @@
+{
+  "artifact_id": "parse-fixture-dc-0001",
+  "source_artifact_id": "source-fixture-dc-0001",
+  "source_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "pages": [{"page_number": 1, "width": 1000, "height": 1400, "coordinate_system": "image_pixels", "rotation": 0}],
+  "elements": [
+    {"element_id": "lc_e01", "page": 1, "bbox": [50, 50, 700, 90], "kind": "text_block", "text": "20 Documentary Credit No: LC826301636"},
+    {"element_id": "lc_e02", "page": 1, "bbox": [50, 100, 900, 140], "kind": "text_block", "text": "59 Beneficiary: MERIDIAN TEXTILE LTD"},
+    {"element_id": "lc_e03", "page": 1, "bbox": [50, 150, 900, 190], "kind": "text_block", "text": "50 Applicant: NORTH AMERICAN IMPORTERS INC"},
+    {"element_id": "lc_e04", "page": 1, "bbox": [50, 200, 400, 240], "kind": "text_block", "text": "32B Currency: USD"},
+    {"element_id": "lc_e05", "page": 1, "bbox": [50, 250, 500, 290], "kind": "text_block", "text": "32B Amount: 13000.00"},
+    {"element_id": "lc_e06", "page": 1, "bbox": [50, 300, 500, 340], "kind": "text_block", "text": "39A Tolerance: 5%"},
+    {"element_id": "lc_e07", "page": 1, "bbox": [50, 350, 900, 390], "kind": "text_block", "text": "44E Port of Loading: CHENNAI, INDIA (INMAA)"},
+    {"element_id": "lc_e08", "page": 1, "bbox": [50, 400, 900, 440], "kind": "text_block", "text": "44F Port of Discharge: LOS ANGELES, USA (USLAX)"},
+    {"element_id": "lc_e09", "page": 1, "bbox": [50, 450, 500, 490], "kind": "text_block", "text": "44C Latest Shipment: 2026-08-31"}
+  ]
+}

@@ -78,6 +78,34 @@ def _eval_check(
         right = _field(extractions, right_ref)
         evidence_acc.extend([_evidence(left_ref, left), _evidence(right_ref, right)])
         return _decimal(left["normalized_value"], left_ref) == _decimal(right["normalized_value"], right_ref)
+    if op == "amount_within_lc_tolerance":
+        invoice_total = _field(extractions, check["invoice_total"])
+        lc_amount = _field(extractions, check["lc_amount"])
+        invoice_currency = _field(extractions, check["invoice_currency"])
+        lc_currency = _field(extractions, check["lc_currency"])
+        for ref, field in (
+            (check["invoice_total"], invoice_total),
+            (check["lc_amount"], lc_amount),
+            (check["invoice_currency"], invoice_currency),
+            (check["lc_currency"], lc_currency),
+        ):
+            evidence_acc.append(_evidence(ref, field))
+        tolerance_field = None
+        if check.get("tolerance_percent"):
+            try:
+                tolerance_field = _field(extractions, check["tolerance_percent"])
+                evidence_acc.append(_evidence(check["tolerance_percent"], tolerance_field))
+            except ComparisonInputError:
+                tolerance_field = None
+        inv = _decimal(invoice_total["normalized_value"], check["invoice_total"])
+        credit = _decimal(lc_amount["normalized_value"], check["lc_amount"])
+        tolerance = Decimal("0")
+        if tolerance_field is not None:
+            tolerance = _decimal(tolerance_field["normalized_value"], check["tolerance_percent"])
+        max_allowed = credit * (Decimal("1") + tolerance / Decimal("100"))
+        extras["lc_max_invoice_amount"] = format(max_allowed, ".2f")
+        currency_ok = invoice_currency["normalized_value"] == lc_currency["normalized_value"]
+        return currency_ok and inv <= max_allowed
     if op == "insurance_min_percent":
         amount = _field(extractions, check["amount"])
         amount_currency = _field(extractions, check["amount_currency"])

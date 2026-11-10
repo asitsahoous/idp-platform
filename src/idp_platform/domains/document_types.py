@@ -76,7 +76,7 @@ _PROFILES: tuple[DocumentTypeProfile, ...] = (
        family="insurance"),
 
     # ---- Recognized for routing/review only (no extraction pack yet) ----
-    _p("documentary_credit", "Documentary Credit (LC)", "recognized",
+    _p("documentary_credit", "Documentary Credit (LC)", "modeled",
        (r"documentary credit", r"\bapplicant\b", r"expiry date", r"credit amount", r"\bmt\s?700\b", r"irrevocable"),
        aliases=("mt700", "mt 700", "lc mt700", "letter of credit"), family="credit"),
     _p("lc_application", "Letter of Credit Application", "recognized",

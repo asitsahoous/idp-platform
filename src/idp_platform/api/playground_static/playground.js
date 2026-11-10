@@ -148,6 +148,8 @@ async function routeFromHash() {
     if (parts[1] === "rulebooks") {
       const ref = parts[2] && parts[3] ? parts[2] + "/" + parts[3] : "";
       await showRuleCatalogs(ref);
+    } else if (parts[1] === "package" && parts[2] && parts[3]) {
+      await showIdpPackage(parts[2], parts[3]);
     } else {
       await showRegistry(parts[1] || "");
     }
@@ -501,7 +503,29 @@ function typesSubnav(active) {
   return el("p", { class: "hint" },
     el("button", { type: "button", class: active === "types" ? "active-tab" : "", onclick: () => open("Types") }, "Document types"),
     " · ",
-    el("button", { type: "button", class: active === "rulebooks" ? "active-tab" : "", onclick: () => setHash("types/rulebooks") }, "Rule catalogs"));
+    el("button", { type: "button", class: active === "rulebooks" ? "active-tab" : "", onclick: () => setHash("types/rulebooks") }, "Rule catalogs"),
+    " · ",
+    el("button", { type: "button", class: active === "package" ? "active-tab" : "", onclick: () => setHash("types/package/trade_finance/trade_finance_idp") }, "TF IDP package"));
+}
+
+async function showIdpPackage(sectorId, packageId) {
+  renderTabs("Types");
+  const data = await json("/v1/playground/idp-packages/" + encodeURIComponent(sectorId) + "/" + encodeURIComponent(packageId));
+  const pkg = data.package;
+  const families = Object.entries(pkg.document_types_by_family || {}).map(([family, types]) => section(family + " (" + types.length + ")",
+    table([
+      { label: "Type", key: "type_id" },
+      { label: "Name", key: "display_name" },
+      { label: "Extract", render: (r) => (r.extraction ? chip("modeled", "teal") : chip("recognized", "amber")) },
+    ], types)));
+  view.replaceChildren(typesSubnav("package"),
+    section(pkg.display_name,
+      el("p", {}, pkg.summary),
+      el("p", {}, pkg.document_type_count + " document types · ", pkg.modeled_document_type_count, " modeled · digest ", short(data.digest)),
+      el("details", {}, el("summary", {}, "Check types (UCP / ISBP)"), el("pre", {}, pretty(pkg.check_types))),
+      el("details", {}, el("summary", {}, "Packet products"), el("pre", {}, pretty(pkg.packet_types))),
+      el("details", {}, el("summary", {}, "Rulebooks"), el("pre", {}, pretty(pkg.rulebooks)))),
+    section("Document types by family", families));
 }
 
 async function showRuleCatalogs(rulebookRef) {
