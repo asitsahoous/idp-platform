@@ -131,6 +131,14 @@ def _extract_table_rows(
 
 
 def main() -> int:
+    try:
+        return _run()
+    except Exception as exc:
+        print(f"docling_sandbox_worker: {exc}", file=sys.stderr)
+        return 1
+
+
+def _run() -> int:
     source, output, max_pages, artifact_id, source_sha256 = (
         Path(sys.argv[1]),
         Path(sys.argv[2]),

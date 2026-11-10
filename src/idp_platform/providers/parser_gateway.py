@@ -27,8 +27,30 @@ class ParserGateway(Protocol):
 class ParserLimits:
     max_bytes: int = 50 * 1024 * 1024
     max_pages: int = 100
-    timeout_seconds: int = 60
+    timeout_seconds: int = 180  # cold hosts may download Docling weights on first parse
     max_memory_bytes: int = 2 * 1024 * 1024 * 1024
+
+
+def _docling_child_environment() -> dict[str, str]:
+    keep = (
+        "PATH",
+        "PYTHONPATH",
+        "VIRTUAL_ENV",
+        "HOME",
+        "USERPROFILE",
+        "HF_HOME",
+        "HUGGINGFACE_HUB_CACHE",
+        "TRANSFORMERS_CACHE",
+        "TORCH_HOME",
+        "XDG_CACHE_HOME",
+        "SYSTEMROOT",
+    )
+    env = {key: os.environ[key] for key in keep if key in os.environ and os.environ[key]}
+    if "PATH" not in env:
+        env["PATH"] = os.environ.get("PATH", "")
+    if os.name == "nt" and "SYSTEMROOT" not in env:
+        env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
+    return env
 
 
 def sniff_media_type(content: bytes) -> str:
@@ -74,9 +96,7 @@ class DoclingSandboxParser:
                     resource.setrlimit(resource.RLIMIT_CPU, (min(self.limits.timeout_seconds, cpu_hard), cpu_hard))
                 except (OSError, ValueError):
                     pass
-            child_environment = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": os.environ.get("PYTHONPATH", "")}
-            if os.name == "nt":
-                child_environment["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
+            child_environment = _docling_child_environment()
             try:
                 completed = subprocess.run(
                     [sys.executable, "-m", "idp_platform.providers.docling_sandbox_worker", str(source_path), str(output_path), str(self.limits.max_pages), source.artifact_id, source.sha256],
@@ -89,9 +109,22 @@ class DoclingSandboxParser:
                     env=child_environment,
                 )
             except subprocess.TimeoutExpired as exc:
-                raise ValueError("Docling parser timed out") from exc
+                raise ValueError(
+                    "Docling parser timed out (first PDF parse can take several minutes while models load)"
+                ) from exc
             if completed.returncode != 0 or not output_path.is_file():
-                raise ValueError("Docling parser failed safely")
+                stderr_text = completed.stderr.decode("utf-8", errors="replace").strip()
+                tail = stderr_text.splitlines()[-1] if stderr_text else ""
+                if completed.returncode == 2:
+                    raise ValueError(
+                        f"Docling rejected this file (page count over {self.limits.max_pages} or empty document)"
+                    )
+                detail = f": {tail}" if tail else ""
+                raise ValueError(
+                    "Docling could not parse this PDF or image"
+                    + detail
+                    + ". Re-export without a password, try a smaller file, or use a playground fixture under samples/playground_uploads/."
+                )
             if output_path.stat().st_size > self.limits.max_bytes:
                 raise ValueError("Docling parser output exceeds byte limit")
             document = json.loads(output_path.read_text(), object_pairs_hook=_object_without_duplicate_keys, parse_constant=_reject_constant)
