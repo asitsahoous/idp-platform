@@ -963,8 +963,8 @@ function onboardingLoopPane(data) {
       loop.human_registered ? chip("tenant type created", "teal") : chip("awaiting confirmation", "amber"),
       loop.auto_registered ? chip("auto-registered", "red") : chip("not auto-registered", "teal")),
   ];
-  const typeInput = el("input", { value: (proposal && (proposal.proposed_type_id || "")) || "", style: "width:14rem" });
-  const nameInput = el("input", { value: (proposal && (proposal.proposed_display_name || "")) || "", style: "width:14rem" });
+  const typeInput = el("input", { class: "onboard-input-sm", value: (proposal && (proposal.proposed_type_id || "")) || "" });
+  const nameInput = el("input", { class: "onboard-input-sm", value: (proposal && (proposal.proposed_display_name || "")) || "" });
   if (proposal) {
     items.push(
       el("p", {}, "Inferred type"),
@@ -979,7 +979,7 @@ function onboardingLoopPane(data) {
   proposed.forEach((field) => {
     const keep = el("input", { type: "checkbox", checked: "checked" });
     const label = el("input", { value: field.label || field.field_id || "" });
-    const defn = el("input", { value: field.definition || "", style: "width:18rem" });
+    const defn = el("input", { class: "onboard-input-md", value: field.definition || "" });
     const id = el("input", { value: field.field_id || "" });
     fieldRows.push({ keep, id, label, defn, valueType: field.value_type || "string", sample: field.value || "" });
   });
@@ -995,7 +995,7 @@ function onboardingLoopPane(data) {
   renderFields();
   const addId = el("input", { placeholder: "field_id" });
   const addLabel = el("input", { placeholder: "Label" });
-  const addDef = el("input", { placeholder: "Definition", style: "width:18rem" });
+  const addDef = el("input", { class: "onboard-input-md", placeholder: "Definition" });
   const addBtn = el("button", { type: "button", onclick: () => {
     const keep = el("input", { type: "checkbox", checked: "checked" });
     const id = el("input", { value: addId.value || "" });

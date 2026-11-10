@@ -23,6 +23,9 @@ pre { margin: 0; white-space: pre-wrap; word-break: break-word; max-height: 18re
 form#upload { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
 .error { color: var(--red); font-weight: 600; }
 .hint { color: #5a6673; font-size: 12px; margin: .25rem 0; }
+.onboard-input-sm { width: 14rem; max-width: 100%; }
+.onboard-input-md { width: 18rem; max-width: 100%; }
+.active-tab { font-weight: 700; }
 .notice { color: #8a5a00; font-weight: 600; margin: 0; }
 .hidden { display: none; }
 .viewer img, .viewer iframe { max-width: 100%; width: 100%; min-height: 28rem; border: 1px solid var(--line); background: #fff; }
