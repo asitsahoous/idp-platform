@@ -75,6 +75,10 @@ form#upload { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
 .chip.red { background: #fbe3e7; border-color: var(--red); color: var(--red); }
 .chip.reason { background: #e4ecf5; border-color: var(--primary); color: var(--primary); }
 
+.journey-list, .roadmap-list { margin: .5rem 0 0; padding-left: 1.25rem; color: var(--slate); }
+.journey-list li, .roadmap-list li { margin: .45rem 0; }
+.roadmap-drawer { margin-top: 1rem; padding: .65rem 1rem; background: var(--subtle); border: 1px solid var(--line); border-radius: 8px; }
+.roadmap-drawer summary { font-weight: 600; color: var(--navy); cursor: pointer; }
 .provenance-chain { margin: .35rem 0 .75rem 1.1rem; padding: 0; color: var(--slate); }
 .provenance-chain li { margin: .35rem 0; }
 .score-four .tile { min-width: 11rem; border-top-color: var(--teal); }

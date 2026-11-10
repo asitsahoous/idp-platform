@@ -45,6 +45,75 @@ function studioWarnBanner() {
     " Authenticate with a Bearer JWT (mint below). Hosted signup and outcome pricing are contract scope (Drive Epic 4 / 6.5) — not enabled here. Review and promotion stay governed.");
 }
 
+const PARKED_EPIC_LINKS = [
+  ["Epic 04 · Outcome pricing", "https://drive.google.com/drive/folders/1H0c0xzhhBFDz3hImnREyk1sjkb8atJNI", "meters and contracts — preview only"],
+  ["Epic 07 · SI partner network", "https://drive.google.com/drive/folders/17mQw4M2Y0MBqFVQlzVKYzC3FtUlCVZh9", "lighthouse and sandbox — preview only"],
+  ["Epic 08 · Review labor", "https://drive.google.com/drive/folders/11_9Xf4R28OJ4CK5FIvgFyyHIIHcjFnpv", "marketplace queues — not in local Studio"],
+  ["Epic 09 · Redaction", "https://drive.google.com/drive/folders/1k2CcZWbgjbUdWFCx2iWy6H6Ec7mDqF5S", "module scope — preview only"],
+  ["Epic 10 · Forensics bake-off", "https://drive.google.com/drive/folders/11EQD2AzYi5_NYVyJW0lVWHoYQVTjDThO", "vendor scoreboard — preview only"],
+  ["Epic 06.5 · Self-serve keys", "https://drive.google.com/drive/folders/17wfumxfKANoxGAAg7X0QMLCdvvuPwuLS", "hosted playground only"],
+];
+
+const MCP_TOOL_CATALOG = [
+  { id: "idp_submit_intake", summary: "POST multipart intake with Idempotency-Key" },
+  { id: "idp_poll_run", summary: "GET run status, stages, and manifest pointers" },
+  { id: "idp_fetch_evidence", summary: "GET digest-verified artifacts for a run_id" },
+];
+
+function roadmap2027Drawer() {
+  return el("details", { class: "roadmap-drawer" },
+    el("summary", {}, "2027 roadmap (parked epics — links only)"),
+    el("p", { class: "hint" }, "Drive PRD story folders for contract / 2027 scope. No interactive controls in local Studio."),
+    el("ul", { class: "roadmap-list" },
+      PARKED_EPIC_LINKS.map(([title, href, note]) => el("li", {},
+        el("a", { href, target: "_blank", rel: "noopener noreferrer" }, title),
+        el("span", { class: "hint" }, " — " + note)))),
+    el("p", { class: "hint" }, "Full index: docs/drive-index.md · PRD screens: folder 08."));
+}
+
+function journeyWalkthroughSection() {
+  const goSplit = () => { setHash("playground/split"); showProcessorWorkspace("split").catch(fail); };
+  const goExtract = () => { setHash("playground/extract"); showProcessorWorkspace("extract").catch(fail); };
+  return section("Guided journeys (A–E)",
+    el("p", { class: "hint" }, "docs/iron-mountain-idp-user-journeys.md — same run_id threads Process → Jobs → Review → Integrate."),
+    el("ul", { class: "journey-list" },
+      el("li", {}, el("strong", {}, "A"), " · First five minutes: Process → sample → Jobs → Integrate ",
+        el("button", { type: "button", onclick: () => open("Process") }, "Start")),
+      el("li", {}, el("strong", {}, "B"), " · Own file intake (no type picker) — use Run intake on Process"),
+      el("li", {}, el("strong", {}, "C"), " · Split mixed_lc packet ",
+        el("button", { type: "button", onclick: goSplit }, "Open Split lab")),
+      el("li", {}, el("strong", {}, "D"), " · Unknown type → Review queue ",
+        el("button", { type: "button", onclick: () => open("Review") }, "Open queue")),
+      el("li", {}, el("strong", {}, "E"), " · Invoice extract fixture ",
+        el("button", { type: "button", onclick: goExtract }, "Open Extract lab"))));
+}
+
+function epic02RouterOverview(runId, decisions) {
+  const used = new Set((decisions || []).map((d) => String(d.tier ?? "")));
+  const pill = (label, on) => el("span", { class: "chip " + (on ? "teal" : "neutral") }, label);
+  const rows = decisions || [];
+  return section("Epic 02 · Router overview",
+    el("p", { class: "hint" }, "Story 2.1 · Routing tiers used on this run (read-only). Changes require a pinned release in Govern."),
+    el("p", {}, pill("Deterministic (0)", used.has("0")), " ", pill("Structured (1)", used.has("1")), " ", pill("Vision (2)", used.has("2")),
+      " ", el("button", { type: "button", onclick: () => open("Govern") }, "Govern gates")),
+    rows.length ? table([
+      { label: "Field", key: "field_id" },
+      { label: "Profile", key: "model_profile" },
+      { label: "Tier", render: (r) => String(r.tier ?? "") },
+      { label: "Attempt", render: (r) => String(r.attempt ?? "") },
+      { label: "Reason", key: "reason_code" },
+    ], rows) : el("p", { class: "hint" }, "No per-element routing recorded on this manifest."));
+}
+
+function mcpToolsSection() {
+  return section("Epic 06.2 · MCP tools (reference)",
+    el("p", { class: "hint" }, "Three-tool surface from Drive Story 6.2. MCP server is not hosted in local Studio — use REST via Integrate."),
+    table([
+      { label: "Tool", key: "id" },
+      { label: "Intent", key: "summary" },
+    ], MCP_TOOL_CATALOG));
+}
+
 function reasonCountChips(row) {
   const counts = row.reason_counts || {};
   const keys = Object.keys(counts);
@@ -294,8 +363,9 @@ async function showReviewQueue() {
   ], needs) : el("p", {}, "No runs waiting for review.");
   view.replaceChildren(
     studioWarnBanner(),
-    section("Epic 01 · Review queue", el("p", { class: "hint" }, "Story 1.1 queue entry — open workspace on the Extract lens to see evidence beside fields."),
-      kpis(runs), queueTable));
+    section("Epic 01 · Review queue", el("p", { class: "hint" }, "Story 1.1 queue entry · 1.2 reason chips on rows · 1.4–1.5 KPI strip — open Extract lens for evidence beside fields."),
+      kpis(runs), queueTable),
+    roadmap2027Drawer());
 }
 
 async function submitQuickRun(sampleId, status, lens) {
@@ -593,7 +663,8 @@ async function showRuleCatalogs(rulebookRef) {
       section("Rules", rules));
   };
   view.replaceChildren(typesSubnav("rulebooks"),
-    section("Rule catalogs", el("p", { class: "hint" }, "Selectable rulebooks per sector (UCP/ISBP for trade finance, coding guides for healthcare). Packet manifests pin which rules run."),
+    section("Epic 12 · Rule catalogs", el("p", { class: "hint" }, "Story 12.1 · Browse compiled rulebooks; rule compile harness is future — cross-doc checks use executable rules only."),
+      el("p", { class: "hint" }, "Selectable rulebooks per sector (UCP/ISBP for trade finance, coding guides for healthcare). Packet manifests pin which rules run."),
       holder));
   if (rulebookRef && rulebookRef.includes("/")) {
     const [sectorId, rulebookId] = rulebookRef.split("/", 2);
@@ -669,6 +740,7 @@ async function showIntegrate() {
   };
   view.replaceChildren(studioWarnBanner(),
     el("p", { class: "hint" }, "Journey A · After your first run, copy poll + artifacts recipes here (Bearer only)."),
+    mcpToolsSection(),
     section("Rule catalogs", el("p", { class: "hint" }, "Sector rulebooks for cross-document discrepancy checks (UCP/ISBP, clinical scrub, …)."),
       el("button", { type: "button", onclick: () => setHash("types/rulebooks") }, "Browse rule catalogs"),
       el("p", {}, "API: GET /v1/playground/rule-catalogs · POST /v1/packets/{packet_id}/comparisons after assembly.")),
@@ -686,6 +758,7 @@ async function showIntegrate() {
       el("pre", {}, pretty(patterns))),
     section("Immutable learning", el("p", {}, "Candidates and patterns are DRAFT-only until held-out evaluation and approval."),
       el("button", { onclick: () => open("Govern") }, "Open govern tab")),
+    roadmap2027Drawer(),
   );
 }
 
@@ -1169,9 +1242,11 @@ async function showProcess() {
       recent.length ? runsTable(recent, (r) => showRun(r.run_id)) : el("p", { class: "hint" }, "No runs yet. Upload a document to start.")));
   view.replaceChildren(
     studioWarnBanner(),
+    journeyWalkthroughSection(),
     howItWorksStrip(),
     el("div", { class: "drive-grid" }, left, right),
-    section("Activity log", sorted.length ? runsTable(sorted.slice(0, 12), (r) => showRun(r.run_id)) : el("p", {}, "No runs yet.")));
+    section("Activity log", sorted.length ? runsTable(sorted.slice(0, 12), (r) => showRun(r.run_id)) : el("p", {}, "No runs yet.")),
+    roadmap2027Drawer());
 }
 
 async function showAllRuns() {
@@ -1264,7 +1339,9 @@ function provenanceChain(artifacts) {
       el("code", {}, short(a.artifact_id)), " · digest ", el("code", {}, short(a.sha256)));
   });
   if (!steps.length) return el("p", { class: "hint" }, "No digest-verified artifact chain on this run yet.");
-  return el("ol", { class: "provenance-chain" }, steps);
+  return el("div", {},
+    el("ol", { class: "provenance-chain" }, steps),
+    el("p", { class: "hint" }, "Epic 6.4 · Retention verification IDs come from ops retention policies (admin API) — not configured in this UI."));
 }
 
 function epic05ProvenanceSection(artifacts, pins) {
@@ -1343,7 +1420,7 @@ async function showRun(runId, lens) {
         section("Run " + data.run.run_id, el("p", {}, "Status: ", statusChip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
         packageResumePanel(runId, data.run.status, data.run.current_node),
       epic05ProvenanceSection(data.artifacts, data.pins),
-      routingSection(data.routing_decisions),
+      epic02RouterOverview(runId, data.routing_decisions),
       section("Run canvas", runWorkspace(runId, data, currentLens)),
       section("Artifacts", artifactList(runId, data.artifacts)),
       section("Packets", packetLinks(runId, data)),
@@ -1774,7 +1851,8 @@ function reviewPanel(runId, data) {
   renderCards(); renderPageNav();
   if (ui.selected && selected()) select(ui.selected);
   return section("Epic 01 · Review workspace",
-    el("p", { class: "hint" }, "Story 1.1 · Each proposed value beside its source region. Accept and Edit are one action each; Record decision commits with a reason when you change a value."),
+    el("p", { class: "hint" }, "Story 1.1 · Source beside region. 1.2 · Reason codes required on edits (suggestion above). 1.3 · Corrections append-only. "
+      + "1.6–1.8 · Decision receipt after Record; conflict rows stay admin-adjudicated."),
     root);
 }
 
@@ -1794,11 +1872,28 @@ function evidence(manifest) {
 
 // ---------------------------------------------------------------- packets (item 10)
 async function showPackets() {
+  renderTabs("Packets");
   const packets = await json("/v1/playground/packets");
-  view.replaceChildren(section("Packets", packets.length ? table([
-    { label: "Packet", render: (p) => short(p.packet_id) }, { label: "Type", render: (p) => p.sector_id + "/" + p.packet_type_id },
-    { label: "Status", key: "status" }, { label: "Updated", key: "updated_at" },
-  ], packets, (p) => showPacket(p.packet_id)) : el("p", {}, "No packets yet.")));
+  const inProgress = packets.filter((p) => p.status !== "COMPLETE" && p.status !== "FAILED");
+  const complete = packets.filter((p) => p.status === "COMPLETE");
+  const goSplit = () => { setHash("playground/split"); showProcessorWorkspace("split").catch(fail); };
+  view.replaceChildren(studioWarnBanner(),
+    section("Trade Finance · Packet workspace",
+      el("p", { class: "hint" }, "Journey C · Playground Split on mixed_lc fans out child runs; link them in an LC packet."),
+      el("p", {},
+        el("button", { type: "button", onclick: goSplit }, "Try mixed_lc split sample"),
+        " ",
+        el("button", { type: "button", onclick: () => open("Playground") }, "Playground hub")),
+      el("div", { class: "tiles" },
+        tile("Packets", packets.length),
+        tile("In progress", inProgress.length),
+        tile("Complete", complete.length),
+        tile("Cross-doc checks", "packet detail", "Run comparisons after assembly"))),
+    section("All packets", packets.length ? table([
+      { label: "Packet", render: (p) => short(p.packet_id) }, { label: "Type", render: (p) => p.sector_id + "/" + p.packet_type_id },
+      { label: "Status", key: "status" }, { label: "Updated", key: "updated_at" },
+    ], packets, (p) => showPacket(p.packet_id)) : el("p", {}, "No packets yet. Run Split on mixed_lc or attach runs via API.")),
+    roadmap2027Drawer());
 }
 
 function findingCard(finding) {
@@ -1915,6 +2010,7 @@ async function showEvaluations() {
   view.replaceChildren(studioWarnBanner(),
     section("Epic 03 · Eval harness",
       el("p", { class: "hint" }, "Story 3.1 · Baseline suites are append-only records. Story 3.2 · four scores side by side (see docs/scorecard-proposal.md)."),
+      el("p", { class: "hint" }, "Epic 7.4 · Partner harness scores compare to these baselines on partner tenants — local Studio shows your tenant records only."),
       el("div", { class: "tiles" },
         tile("Recorded baselines", rows.length),
         tile("Held-out gate", rows.length ? "per manifest below" : "not run"),
@@ -1925,7 +2021,8 @@ async function showEvaluations() {
         el("h4", {}, "Four scores"),
         fourScoreTiles(r.metrics),
         el("details", {}, el("summary", {}, "All reported metrics"), el("div", { class: "tiles" }, scoreTiles(r.metrics))))) :
-        [el("p", {}, "No evaluation runs recorded. Run baseline eval via API or acceptance fixtures.")])));
+        [el("p", {}, "No evaluation runs recorded. Run baseline eval via API or acceptance fixtures.")])),
+    roadmap2027Drawer());
 }
 
 // ---------------------------------------------------------------- candidates & promotion (item 13), read-only
@@ -2014,7 +2111,8 @@ async function showPromotion() {
     view.replaceChildren(studioWarnBanner(), consentPanel, gatePanel,
       section("Epic 11 · Flywheel shortcuts", shortcuts),
       el("p", {}, "Freeze: " + (status.learning_frozen ? "frozen" : "not frozen") + ". The release list needs a reviewer or administrator token."),
-      el("p", { class: "hint" }, "One-click promote and rollback are not exposed — admin APIs only."));
+      el("p", { class: "hint" }, "One-click promote and rollback are not exposed — admin APIs only."),
+      roadmap2027Drawer());
     return;
   }
   view.replaceChildren(studioWarnBanner(), consentPanel, gatePanel,
@@ -2022,7 +2120,8 @@ async function showPromotion() {
     section("Releases (read-only)", releases.length ? table([
       { label: "Release", render: (r) => short(r.release_id) }, { label: "Candidate", render: (r) => r.candidate_kind + " " + short(r.candidate_id) },
       { label: "State", render: (r) => chip(r.state, r.state === "DEMOTED" ? "red" : "neutral") }, { label: "Created", key: "created_at" },
-    ], releases, (r) => showRelease(r.release_id).catch(fail)) : el("p", {}, "NOT_CONFIGURED: no release exists for this tenant.")));
+    ], releases, (r) => showRelease(r.release_id).catch(fail)) : el("p", {}, "NOT_CONFIGURED: no release exists for this tenant.")),
+    roadmap2027Drawer());
 }
 
 async function refreshDevTokenButton() {
