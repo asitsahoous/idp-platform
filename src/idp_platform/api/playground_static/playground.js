@@ -772,9 +772,29 @@ function sourceDocumentPane(runId, data) {
   const source = (data.artifacts || []).find((a) => a.role === "source");
   const ui = (documentUi[runId] = documentUi[runId] || { page: 1, maxPage: 1 });
   const stage = el("div", { class: "stage" });
+  const canvas = el("canvas", { class: "overlay" });
   const pageLabel = el("span", {});
   const pageNote = el("p", { class: "hint" });
   const ctx = { image: null, pageW: 0, pageH: 0, pdfFailed: false };
+  const redrawOverlay = () => {
+    const image = ctx.image;
+    if (!image || !image.clientWidth) return;
+    canvas.width = image.clientWidth;
+    canvas.height = image.clientHeight;
+    const scale = image.clientWidth / ctx.pageW;
+    const g = canvas.getContext("2d");
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.font = "bold 13px system-ui";
+    for (const hl of manifestFieldHighlights(data, ui.page)) {
+      const color = hl.flag ? "#B7791F" : "#0E9B8B";
+      const b = hl.bbox;
+      g.strokeStyle = color;
+      g.lineWidth = hl.flag ? 3 : 2;
+      g.strokeRect(b[0] * scale, b[1] * scale, (b[2] - b[0]) * scale, (b[3] - b[1]) * scale);
+      g.fillStyle = color;
+      g.fillText(hl.label, b[0] * scale + 2, Math.max(12, b[1] * scale - 3));
+    }
+  };
   const parseArt = (data.artifacts || []).find((a) => a.role === "parse");
   const isImage = !!(source && source.media_type.startsWith("image/"));
   const isPdf = !!(source && source.media_type === "application/pdf");
@@ -805,12 +825,14 @@ function sourceDocumentPane(runId, data) {
       const height = parseFloat(r.headers.get("X-Page-Height"));
       if (!(width > 0 && height > 0)) throw new Error("render size");
       const image = el("img", { alt: "Source page " + ui.page, src: URL.createObjectURL(blob) });
-      image.addEventListener("load", () => { ctx.image = image; ctx.pageW = width; ctx.pageH = height; ctx.pdfFailed = false; });
-      stage.replaceChildren(image);
+      image.addEventListener("load", () => {
+        ctx.image = image; ctx.pageW = width; ctx.pageH = height; ctx.pdfFailed = false; redrawOverlay();
+      });
+      stage.replaceChildren(image, canvas);
       ctx.pdfFailed = false;
       renderNav();
     }).catch(() => {
-      if (ticket === pdfRequest) { ctx.pdfFailed = true; ctx.image = null; stage.replaceChildren(); renderNav(); }
+      if (ticket === pdfRequest) { ctx.pdfFailed = true; ctx.image = null; stage.replaceChildren(canvas); renderNav(); }
     });
   };
 
@@ -823,7 +845,10 @@ function sourceDocumentPane(runId, data) {
   if (isImage) {
     api(artifactUrl(runId, source.artifact_id)).then((r) => r.blob()).then((blob) => {
       const image = el("img", { alt: "Source", src: URL.createObjectURL(blob) });
-      stage.append(image);
+      image.addEventListener("load", () => {
+        ctx.image = image; ctx.pageW = image.naturalWidth; ctx.pageH = image.naturalHeight; redrawOverlay();
+      });
+      stage.append(image, canvas);
     }).catch((e) => { pageNote.textContent = e.message; });
   } else if (isPdf) {
     loadPdfPage();
@@ -831,21 +856,24 @@ function sourceDocumentPane(runId, data) {
     pageNote.textContent = "Preview not available for " + source.media_type + ".";
   }
   renderNav();
-  return section("Source document", nav, stage, pageNote);
+  return section("Source document", el("p", { class: "hint" }, "Epic 6.4 · Teal outlines show source regions; amber marks missing-evidence fields."),
+    nav, el("div", { class: "docwrap" }, stage), pageNote);
 }
 
 function runWorkspace(runId, data, lens) {
   let active = "workspace";
   const host = el("div", {});
-  const tabRow = el("div", { class: "tiles" });
+  const tabRow = el("div", { class: "canvas-tabs" });
   const names = { workspace: "Workspace", config: "Configuration", result: "Result", timeline: "Timeline", api: "API" };
   const redraw = () => {
     if (active === "workspace") {
       if (lens === "extract") {
-        host.replaceChildren(el("div", { class: "studio-three" },
-          el("div", { class: "pane" }, lanePane(data)),
-          el("div", { class: "pane" }, reviewPanel(runId, data)),
-          el("div", { class: "pane" }, resultsPane(runId, data, "fields"))));
+        host.replaceChildren(el("div", { class: "drive-grid drive-run-canvas" },
+          el("div", { class: "drive-col" }, sourceDocumentPane(runId, data)),
+          el("div", { class: "drive-col" },
+            section("Epic 6.4 · Extracted fields", extractionFieldsTable(data),
+              el("p", { class: "hint" }, "Review state comes from occurrences and missing-evidence rules — not marketing labels.")),
+            reviewPanel(runId, data))));
       } else if (lens === "parse") {
         host.replaceChildren(el("div", { class: "studio-three" },
           el("div", { class: "pane" }, sourceDocumentPane(runId, data)),
@@ -885,11 +913,19 @@ function runWorkspace(runId, data, lens) {
       ),
     );
   };
+  const tabButtons = {};
   Object.keys(names).forEach((key) => {
-    tabRow.append(el("button", {
+    const btn = el("button", {
       type: "button",
-      onclick: () => { active = key; redraw(); },
-    }, names[key]));
+      class: key === active ? "sel" : "",
+      onclick: () => {
+        active = key;
+        Object.entries(tabButtons).forEach(([k, b]) => { b.className = k === active ? "sel" : ""; });
+        redraw();
+      },
+    }, names[key]);
+    tabButtons[key] = btn;
+    tabRow.append(btn);
   });
   redraw();
   return el("div", {}, lensFocusNote(lens), tabRow, host);
@@ -910,17 +946,7 @@ function resultsPane(runId, data, mode) {
     ? el("p", {}, "Acceptance ", chip(manifest.acceptance_state || "unknown"), "; exceptions: ", (manifest.exception_fields || []).join(", ") || "none")
     : el("p", {}, "No verified manifest yet.");
   const routeByField = Object.fromEntries((data.routing_decisions || []).map((d) => [d.field_id, d]));
-  const fields = manifest && manifest.extraction
-    ? el("div", { class: "cards" }, Object.entries(manifest.extraction).map(([fid, val]) => {
-      const route = routeByField[fid];
-      const ev = val && typeof val === "object" ? val.evidence : null;
-      return el("div", { class: "card" },
-        el("strong", {}, fid),
-        el("pre", {}, pretty(val)),
-        route ? el("small", {}, "routing: ", route.model_profile || "", " · tier ", String(route.tier ?? ""), " · attempt ", String(route.attempt ?? "")) : null,
-        ev && ev.page ? el("small", {}, " evidence page ", String(ev.page)) : null);
-    }))
-    : null;
+  const fields = manifest && manifest.extraction ? extractionFieldsTable(data) : null;
   const parseHolder = el("pre", {}, parseArt ? "Open Parse JSON to load." : "No parse artifact on this run.");
   const loadParse = () => {
     if (!parseArt) return;
@@ -1361,6 +1387,67 @@ const confidenceOf = (o) => {
   return region ? region.confidence : null;
 };
 
+function fieldDisplayValue(val) {
+  if (val === null || val === undefined) return "null";
+  if (typeof val !== "object") return textOf(val);
+  if (val.normalized_value !== undefined) return textOf(val.normalized_value);
+  if (val.value !== undefined) return textOf(val.value);
+  return pretty(val);
+}
+
+function fieldConfidence(val) {
+  if (!val || typeof val !== "object") return null;
+  if (val.confidence !== undefined && val.confidence !== null) return val.confidence;
+  const ev = val.evidence;
+  if (ev && ev.confidence !== undefined) return ev.confidence;
+  return null;
+}
+
+function reviewStateForField(data, fieldId) {
+  if ((data.missing_evidence || []).includes(fieldId)) return { label: "missing evidence", cls: "abst" };
+  const occ = (data.field_occurrences || []).find((o) => o.field_id === fieldId);
+  if (occ) {
+    const d = latestDecision(occ);
+    if (!d) return { label: "pending review", cls: "pend" };
+    if (EXCEPTION_ACTIONS.includes(d.action)) return { label: d.action.toLowerCase(), cls: "abst" };
+    return { label: "reviewed", cls: "ok" };
+  }
+  const exceptions = (data.manifest && data.manifest.exception_fields) || [];
+  if (exceptions.includes(fieldId)) return { label: "pending review", cls: "pend" };
+  return { label: "pending review", cls: "pend" };
+}
+
+function manifestFieldHighlights(data, page) {
+  const out = [];
+  const ext = (data.manifest && data.manifest.extraction) || {};
+  let index = 0;
+  for (const [fid, val] of Object.entries(ext)) {
+    const ev = val && typeof val === "object" ? val.evidence : null;
+    if (ev && ev.bbox && (ev.page || 1) === page) {
+      index += 1;
+      out.push({ bbox: ev.bbox, label: String(index), flag: (data.missing_evidence || []).includes(fid) });
+    }
+  }
+  return out;
+}
+
+function extractionFieldsTable(data) {
+  const manifest = data.manifest;
+  if (!manifest || !manifest.extraction) return el("p", { class: "hint" }, "No extraction yet.");
+  const head = el("tr", {}, ["Field", "Value", "Confidence", "Review state"].map((t) => el("th", {}, t)));
+  const body = Object.entries(manifest.extraction).map(([fid, val]) => {
+    const conf = fieldConfidence(val);
+    const confCls = conf === null || conf < 0.75 ? "low" : "high";
+    const rs = reviewStateForField(data, fid);
+    return el("tr", {},
+      el("td", {}, el("b", {}, fid)),
+      el("td", {}, fieldDisplayValue(val)),
+      el("td", { class: "conf " + confCls }, textOf(conf)),
+      el("td", {}, el("span", { class: "state " + rs.cls }, rs.label)));
+  });
+  return el("table", { class: "fields-table" }, el("thead", {}, head), el("tbody", {}, body));
+}
+
 // Decisions disagree when different reviewers' latest decisions differ in outcome or value.
 function conflictOf(occurrence) {
   const latest = new Map();
@@ -1451,7 +1538,7 @@ function reviewPanel(runId, data) {
       }
       if (isSel) for (const a of o.annotations) if (a.page === ui.page) box(a.bbox, "#0E9B8B", 2, "+");
     });
-    if (ctx.drawn) box(ctx.drawn, "#d98e04", 2, null);
+    if (ctx.drawn) box(ctx.drawn, "#B7791F", 2, null);
   };
   const toNatural = (event) => {
     const rect = canvas.getBoundingClientRect(), image = ctx.image;

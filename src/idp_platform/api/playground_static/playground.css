@@ -136,3 +136,15 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .modal-head { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .lang-tabs { display: flex; gap: .35rem; margin: .5rem 0; }
 .lang-tabs button { background: #eef4fb; border: 1px solid var(--primary); color: var(--navy); }
+table.fields-table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: .5rem; }
+table.fields-table th { text-align: left; color: var(--navy); border-bottom: 2px solid var(--line); padding: 7px 8px; }
+table.fields-table td { border-bottom: 1px solid var(--line); padding: 7px 8px; vertical-align: top; }
+.conf { font-weight: 700; }
+.conf.low { color: var(--amber); }
+.conf.high { color: var(--green); }
+.docwrap { background: #E8EDF3; border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; justify-content: center; }
+.docwrap .stage { max-width: 100%; }
+.canvas-tabs { display: flex; gap: 8px; margin: .5rem 0; flex-wrap: wrap; }
+.canvas-tabs button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 7px 15px; cursor: pointer; font-size: 13.5px; color: var(--slate); }
+.canvas-tabs button.sel { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
+.drive-run-canvas { align-items: stretch; }
