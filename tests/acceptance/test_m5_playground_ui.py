@@ -203,11 +203,16 @@ class PlaygroundUiAcceptanceTests(_playground.PlaygroundAcceptanceTests):
                     self.assertEqual(post("a.png", b"%PDF-1.7 body", "image/png").status_code, 415)  # mislabelled
                     self.assertEqual(post("p.json", b"not json", "application/vnd.idp.parse+json").status_code, 415)
                     self.assertEqual(post("p.json", b"[1,2]", "application/vnd.idp.parse+json").status_code, 415)
-                    # A recognised-but-unregistered type (the credit itself) cannot be submitted for extraction.
+                    # Modeled documentary_credit accepts fixture intake.
                     credit = client.post("/v1/packages", headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
                                          files={"file": ("c.json", b"{}", "application/vnd.idp.parse+json")},
                                          data={**data, "document_type_id": "documentary_credit"})
-                    self.assertEqual(credit.status_code, 404)
+                    self.assertEqual(credit.status_code, 202)
+                    # Recognised-only types still cannot be submitted for extraction.
+                    unmodeled = client.post("/v1/packages", headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
+                                            files={"file": ("g.json", b"{}", "application/vnd.idp.parse+json")},
+                                            data={**data, "document_type_id": "advance_payment_guarantee"})
+                    self.assertEqual(unmodeled.status_code, 404)
             finally:
                 get_settings.cache_clear()
 

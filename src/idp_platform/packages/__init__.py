@@ -1,0 +1,1 @@
+"""Vertical IDP package manifests."""

@@ -127,6 +127,14 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
     def test_completed_letter_of_credit_packet_persists_evidence_linked_review_finding(self):
         packet_id = self._packet()
         extractions = {
+            "documentary_credit": {
+                "beneficiary_name": self._comparison_field("MERIDIAN TEXTILE LTD", "lc1"),
+                "currency": self._comparison_field("USD", "lc2"),
+                "credit_amount": self._comparison_field("13000.00", "lc3"),
+                "amount_tolerance_percent": self._comparison_field("5.00", "lc4"),
+                "port_of_loading": self._comparison_field("INMAA", "lc5"),
+                "port_of_discharge": self._comparison_field("USLAX", "lc6"),
+            },
             "bill_of_lading": {"port_of_loading": self._comparison_field("INMAA", "b1"), "port_of_discharge": self._comparison_field("USLAX", "b2"), "gross_weight_kg": self._comparison_field("9903.00", "b3")},
             "commercial_invoice": {"port_of_loading": self._comparison_field("INMAA", "i1"), "port_of_discharge": self._comparison_field("USLAX", "i2"), "beneficiary_name": self._comparison_field("MERIDIAN TEXTILE LTD", "i3"), "currency": self._comparison_field("USD", "i4"), "invoice_total": self._comparison_field("12500.00", "i5")},
             "packing_list": {"gross_weight_kg": self._comparison_field("9903.00", "p1")},
@@ -152,7 +160,10 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                 }))
             result = self.packets.evaluate_comparisons("stage-tenant", packet_id, self.manifest, self.digest, artifact_root)
             self.assertEqual(result["status"], "REVIEW_REQUIRED")
-            self.assertEqual([entry["disposition"] for entry in result["results"]], ["PASS", "PASS", "REVIEW_CANDIDATE", "PASS"])
+            self.assertEqual(
+                [entry["disposition"] for entry in result["results"]],
+                ["PASS", "PASS", "PASS", "PASS", "PASS", "REVIEW_CANDIDATE", "PASS"],
+            )
             replay = self.packets.evaluate_comparisons("stage-tenant", packet_id, self.manifest, self.digest, artifact_root)
             self.assertTrue(all(not entry["created"] for entry in replay["results"]))
             findings = self.packets.list_findings("stage-tenant", packet_id)
@@ -323,7 +334,7 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
         replay = replace(replay, idempotency_key=stages[1]["idempotency_key"])
         self.assertFalse(fresh.record_document_stage(replay).created)
         rows = fresh.list_documents("stage-tenant", packet_id)
-        self.assertEqual(sum(row["status"] == "COMPLETED" for row in rows), 4)
+        self.assertEqual(sum(row["status"] == "COMPLETED" for row in rows), 5)
         self.assertEqual(self._evaluate(packet_id)["status"], "INCOMPLETE")
 
     def test_completed_rejected_package_and_unrecorded_stages_do_not_make_ready(self):
@@ -496,7 +507,7 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                     self.assertEqual(documents[0]["original_pages"], [2, 5])
                     packet = client.get(f"/v1/packets/{packet_id}", headers=headers).json()
                     self.assertEqual(packet["status"], "INCOMPLETE")
-                    self.assertEqual(len(packet["completeness"]["missing_document_types"]), 4)
+                    self.assertEqual(len(packet["completeness"]["missing_document_types"]), 5)
                     self.assertEqual(len(client.get(stage_url, headers=headers).json()), 2)
                     self.assertGreater(len(client.get(f"/v1/packets/{packet_id}/events", headers=headers).json()), 3)
                     # A forged tenant header cannot alter the signed principal's scope.

@@ -3,13 +3,17 @@
   "version": "v1",
   "rulebook_id": "ucp_isbp_lc_v1",
   "required_document_types": [
+    "documentary_credit",
+    "commercial_invoice",
     "bill_of_lading",
     "certificate_of_origin",
-    "commercial_invoice",
-    "insurance_document",
-    "packing_list"
+    "packing_list",
+    "insurance_document"
   ],
   "comparison_rules": [
+    {"rule_id": "beneficiary_matches_lc", "version": "1", "depends_on": ["commercial_invoice", "documentary_credit"]},
+    {"rule_id": "invoice_amount_within_lc_tolerance", "version": "1", "depends_on": ["commercial_invoice", "documentary_credit"]},
+    {"rule_id": "lc_ports_match_transport", "version": "1", "depends_on": ["documentary_credit", "bill_of_lading"]},
     {"rule_id": "ports_match_credit", "version": "1", "depends_on": ["bill_of_lading", "commercial_invoice"]},
     {"rule_id": "gross_weight_consistent", "version": "1", "depends_on": ["bill_of_lading", "packing_list"]},
     {"rule_id": "beneficiary_name_variance", "version": "1", "depends_on": ["certificate_of_origin", "commercial_invoice"]},
