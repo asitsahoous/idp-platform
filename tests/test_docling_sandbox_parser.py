@@ -34,7 +34,7 @@ class DoclingSandboxParserTests(unittest.TestCase):
 
     def test_malformed_but_recognized_pdf_fails_safely(self) -> None:
         content = b"%PDF-1.7\nthis is not a valid PDF"
-        with self.assertRaisesRegex(ValueError, "(failed safely|timed out)"):
+        with self.assertRaisesRegex(ValueError, "(could not parse|timed out)"):
             DoclingSandboxParser(ParserLimits(timeout_seconds=10)).parse(_source(content, "application/pdf"), content)
 
     def test_split_line_segments_breaks_combined_two_column_labels(self) -> None:
