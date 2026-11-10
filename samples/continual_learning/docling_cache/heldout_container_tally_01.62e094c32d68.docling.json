@@ -1,0 +1,269 @@
+{
+  "pdf_filename": "heldout_container_tally_01.pdf",
+  "source_sha256": "62e094c32d68367e52e863969f3bd99f4cbc91f28f7ccf780bc43e1c7cff1f27",
+  "parse_seconds": 6.893704,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-62e094c32d68367e",
+    "source_artifact_id": "pdf/heldout_container_tally_01.pdf",
+    "source_sha256": "62e094c32d68367e52e863969f3bd99f4cbc91f28f7ccf780bc43e1c7cff1f27",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          228,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "CONTAINER TALLY SHEET"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          232,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Export Dispatch & Unit Weight Record"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          209,
+          160
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "Pack Ref: PS-2026-951"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          209,
+          160
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Consignor Entity: Northwind Trading Ltd"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          209,
+          160
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Cargo Weight: 1250.00"
+      },
+      {
+        "element_id": "docling-p1-t6",
+        "page": 1,
+        "bbox": [
+          31,
+          182,
+          145,
+          193
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "Unit Load Breakdown"
+      },
+      {
+        "element_id": "docling-p1-tbl1",
+        "page": 1,
+        "bbox": [
+          26,
+          197,
+          526,
+          279
+        ],
+        "reading_order": 7,
+        "kind": "table",
+        "rows": [
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r1c1",
+                "bbox": [
+                  31,
+                  204,
+                  50,
+                  213
+                ],
+                "text": "Line",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c2",
+                "bbox": [
+                  102,
+                  204,
+                  152,
+                  213
+                ],
+                "text": "Description",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c3",
+                "bbox": [
+                  399,
+                  204,
+                  475,
+                  213
+                ],
+                "text": "Gross Weight KG",
+                "row_type": "header"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r2c1",
+                "bbox": [
+                  31,
+                  224,
+                  37,
+                  233
+                ],
+                "text": "1"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c2",
+                "bbox": [
+                  102,
+                  224,
+                  190,
+                  233
+                ],
+                "text": "Surgical gloves sterile"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c3",
+                "bbox": [
+                  399,
+                  224,
+                  428,
+                  233
+                ],
+                "text": "750.00"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r3c1",
+                "bbox": [
+                  31,
+                  244,
+                  37,
+                  253
+                ],
+                "text": "2"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c2",
+                "bbox": [
+                  102,
+                  244,
+                  178,
+                  253
+                ],
+                "text": "Exam nitrile gloves"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c3",
+                "bbox": [
+                  399,
+                  244,
+                  428,
+                  253
+                ],
+                "text": "500.00"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r4c1",
+                "bbox": [
+                  31,
+                  264,
+                  61,
+                  273
+                ],
+                "text": "TOTAL",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c2",
+                "bbox": [
+                  102,
+                  264,
+                  186,
+                  273
+                ],
+                "text": "Total Packed Weight",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c3",
+                "bbox": [
+                  399,
+                  264,
+                  433,
+                  273
+                ],
+                "text": "1250.00",
+                "row_type": "total"
+              }
+            ]
+          }
+        ],
+        "text": "Line | Description | Gross Weight KG\n--- | --- | ---\n1 | Surgical gloves sterile | 750.00\n2 | Exam nitrile gloves | 500.00\nTOTAL | Total Packed Weight | 1250.00"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 8,
+        "kind": "text_block",
+        "text": "## CONTAINER TALLY SHEET\n\n## Export Dispatch &amp; Unit Weight Record\n\nPack Ref: PS-2026-951 Consignor Entity: Northwind Trading Ltd Cargo Weight: 1250.00\n\n## Unit Load Breakdown\n\n| Line   | Description             |   Gross Weight KG |\n|--------|-------------------------|-------------------|\n| 1      | Surgical gloves sterile |            750.00 |\n| 2      | Exam nitrile gloves     |            500.00 |\n| TOTAL  | Total Packed Weight     |           1250.00 |"
+      }
+    ]
+  }
+}

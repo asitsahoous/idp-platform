@@ -1,0 +1,99 @@
+{
+  "pdf_filename": "special_unmodeled_warehouse_receipt.pdf",
+  "source_sha256": "42acc52f550e1921120fd72272606baf20c8a940855cdc7ffbca320b7990baad",
+  "parse_seconds": 6.664937,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-42acc52f550e1921",
+    "source_artifact_id": "pdf/special_unmodeled_warehouse_receipt.pdf",
+    "source_sha256": "42acc52f550e1921120fd72272606baf20c8a940855cdc7ffbca320b7990baad",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          200,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "WAREHOUSE RECEIPT"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          221,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Storage Ticket - Bonded Warehouse"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          191,
+          160
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "WR No: WR-2026-9901"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          191,
+          160
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Depositor: Baltic Timber Oy"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          191,
+          160
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Bonded Location: Bonded Bay 14-B"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "## WAREHOUSE RECEIPT\n\n## Storage Ticket - Bonded Warehouse\n\nWR No: WR-2026-9901 Depositor: Baltic Timber Oy Bonded Location: Bonded Bay 14-B"
+      }
+    ]
+  }
+}

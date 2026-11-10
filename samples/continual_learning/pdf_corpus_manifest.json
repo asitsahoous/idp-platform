@@ -1,0 +1,873 @@
+{
+  "name": "continual-learning-full-pipeline-pdf-corpus",
+  "description": "24 single-document real PDFs (12 train across 3 waves, 12 held-out across 6 layout families and 5 modeled trade-finance document types), plus 1 multi-page combined LC packet PDF (3 pages) and 1 unmodeled Bonded Warehouse Receipt PDF.",
+  "pdf_directory": "samples/continual_learning/pdfs",
+  "documents": [
+    {
+      "id": "sa-train-1",
+      "filename": "wave1_train_sales_advice_01.pdf",
+      "split": "train",
+      "wave": 1,
+      "layout_family": "sales_advice",
+      "sector_id": "trade_finance",
+      "document_type_id": "commercial_invoice",
+      "fields": {
+        "invoice_number": "SA-2026-1001",
+        "beneficiary_name": "Northwind Trading Ltd",
+        "currency": "USD",
+        "invoice_total": "4200.00",
+        "port_of_loading": "CAVAN",
+        "port_of_loading_label": "Vancouver",
+        "port_of_discharge": "SGSIN",
+        "port_of_discharge_label": "Singapore"
+      },
+      "scored_fields": [
+        "invoice_number",
+        "beneficiary_name",
+        "currency",
+        "invoice_total",
+        "port_of_loading",
+        "port_of_discharge"
+      ]
+    },
+    {
+      "id": "sa-train-2",
+      "filename": "wave1_train_sales_advice_02.pdf",
+      "split": "train",
+      "wave": 1,
+      "layout_family": "sales_advice",
+      "sector_id": "trade_finance",
+      "document_type_id": "commercial_invoice",
+      "fields": {
+        "invoice_number": "SA-2026-1002",
+        "beneficiary_name": "Contoso Exports GmbH",
+        "currency": "EUR",
+        "invoice_total": "1850.50",
+        "port_of_loading": "DEHAM",
+        "port_of_loading_label": "Hamburg",
+        "port_of_discharge": "NLRTM",
+        "port_of_discharge_label": "Rotterdam"
+      },
+      "scored_fields": [
+        "invoice_number",
+        "beneficiary_name",
+        "currency",
+        "invoice_total",
+        "port_of_loading",
+        "port_of_discharge"
+      ]
+    },
+    {
+      "id": "br-train-1",
+      "filename": "wave1_train_bordereau_01.pdf",
+      "split": "train",
+      "wave": 1,
+      "layout_family": "cargo_bordereau",
+      "sector_id": "trade_finance",
+      "document_type_id": "insurance_document",
+      "fields": {
+        "insurance_document_number": "BRD-2026-301",
+        "insurer_name": "Pacific Marine Assurance PLC",
+        "insured_name": "Northwind Trading Ltd",
+        "currency": "USD",
+        "coverage_amount": "4620.00",
+        "coverage_basis_percent": "110"
+      },
+      "scored_fields": [
+        "insurance_document_number",
+        "insurer_name",
+        "insured_name",
+        "currency",
+        "coverage_amount",
+        "coverage_basis_percent"
+      ]
+    },
+    {
+      "id": "br-train-2",
+      "filename": "wave1_train_bordereau_02.pdf",
+      "split": "train",
+      "wave": 1,
+      "layout_family": "cargo_bordereau",
+      "sector_id": "trade_finance",
+      "document_type_id": "insurance_document",
+      "fields": {
+        "insurance_document_number": "BRD-2026-302",
+        "insurer_name": "Atlantic Syndicate Underwriters",
+        "insured_name": "Contoso Exports GmbH",
+        "currency": "EUR",
+        "coverage_amount": "2035.55",
+        "coverage_basis_percent": "110"
+      },
+      "scored_fields": [
+        "insurance_document_number",
+        "insurer_name",
+        "insured_name",
+        "currency",
+        "coverage_amount",
+        "coverage_basis_percent"
+      ]
+    },
+    {
+      "id": "od-train-1",
+      "filename": "wave2_train_origin_decl_01.pdf",
+      "split": "train",
+      "wave": 2,
+      "layout_family": "chamber_origin_declaration",
+      "sector_id": "trade_finance",
+      "document_type_id": "certificate_of_origin",
+      "fields": {
+        "certificate_number": "COD-2026-501",
+        "beneficiary_name": "Northwind Trading Ltd",
+        "country_of_origin": "CANADA"
+      },
+      "scored_fields": [
+        "certificate_number",
+        "beneficiary_name",
+        "country_of_origin"
+      ]
+    },
+    {
+      "id": "od-train-2",
+      "filename": "wave2_train_origin_decl_02.pdf",
+      "split": "train",
+      "wave": 2,
+      "layout_family": "chamber_origin_declaration",
+      "sector_id": "trade_finance",
+      "document_type_id": "certificate_of_origin",
+      "fields": {
+        "certificate_number": "COD-2026-502",
+        "beneficiary_name": "Contoso Exports GmbH",
+        "country_of_origin": "GERMANY"
+      },
+      "scored_fields": [
+        "certificate_number",
+        "beneficiary_name",
+        "country_of_origin"
+      ]
+    },
+    {
+      "id": "sw-train-1",
+      "filename": "wave2_train_sea_waybill_01.pdf",
+      "split": "train",
+      "wave": 2,
+      "layout_family": "sea_waybill",
+      "sector_id": "trade_finance",
+      "document_type_id": "bill_of_lading",
+      "fields": {
+        "bl_number": "SWB-2026-701",
+        "booking_number": "BK-2026-701",
+        "shipper_name": "Northwind Trading Ltd",
+        "consignee_line": "TO THE ORDER OF PACIFIC TRADE BANK",
+        "notify_party": "Meridian Medical Imports Pte",
+        "vessel_name": "NORTHERN STAR",
+        "voyage_number": "V101E",
+        "port_of_loading": "CAVAN",
+        "port_of_loading_label": "Vancouver",
+        "port_of_discharge": "SGSIN",
+        "port_of_discharge_label": "Singapore",
+        "original_or_copy": "original",
+        "gross_weight_kg": "1250.00"
+      },
+      "table_rows": [
+        {
+          "line_id": "1",
+          "description": "Surgical gloves sterile",
+          "marks": "NW-01",
+          "packages": 50,
+          "gross_weight_kg": "750.00",
+          "measurement_cbm": "12.50"
+        },
+        {
+          "line_id": "2",
+          "description": "Exam nitrile gloves",
+          "marks": "NW-02",
+          "packages": 40,
+          "gross_weight_kg": "500.00",
+          "measurement_cbm": "8.00"
+        }
+      ],
+      "scored_fields": [
+        "bl_number",
+        "booking_number",
+        "shipper_name",
+        "notify_party",
+        "vessel_name",
+        "voyage_number",
+        "port_of_loading",
+        "port_of_discharge",
+        "gross_weight_kg"
+      ]
+    },
+    {
+      "id": "sw-train-2",
+      "filename": "wave2_train_sea_waybill_02.pdf",
+      "split": "train",
+      "wave": 2,
+      "layout_family": "sea_waybill",
+      "sector_id": "trade_finance",
+      "document_type_id": "bill_of_lading",
+      "fields": {
+        "bl_number": "SWB-2026-702",
+        "booking_number": "BK-2026-702",
+        "shipper_name": "Contoso Exports GmbH",
+        "consignee_line": "TO THE ORDER OF NORDIC COMMERCE BANK",
+        "notify_party": "Delta Industrial Rotterdam BV",
+        "vessel_name": "RED HERRING",
+        "voyage_number": "V204W",
+        "port_of_loading": "DEHAM",
+        "port_of_loading_label": "Hamburg",
+        "port_of_discharge": "NLRTM",
+        "port_of_discharge_label": "Rotterdam",
+        "original_or_copy": "original",
+        "gross_weight_kg": "920.00"
+      },
+      "table_rows": [
+        {
+          "line_id": "1",
+          "description": "Precision steel valves",
+          "marks": "CE-11",
+          "packages": 20,
+          "gross_weight_kg": "600.00",
+          "measurement_cbm": "4.20"
+        },
+        {
+          "line_id": "2",
+          "description": "Flange couplings",
+          "marks": "CE-12",
+          "packages": 15,
+          "gross_weight_kg": "320.00",
+          "measurement_cbm": "2.10"
+        }
+      ],
+      "scored_fields": [
+        "bl_number",
+        "booking_number",
+        "shipper_name",
+        "notify_party",
+        "vessel_name",
+        "voyage_number",
+        "port_of_loading",
+        "port_of_discharge",
+        "gross_weight_kg"
+      ]
+    },
+    {
+      "id": "om-train-1",
+      "filename": "wave3_train_ocean_manifest_01.pdf",
+      "split": "train",
+      "wave": 3,
+      "layout_family": "ocean_manifest",
+      "sector_id": "trade_finance",
+      "document_type_id": "bill_of_lading",
+      "fields": {
+        "bl_number": "OMN-2026-801",
+        "booking_number": "MBK-2026-801",
+        "shipper_name": "Alpine Dairy AG",
+        "consignee_line": "TO THE ORDER OF HELVETIA TRADE BANK",
+        "notify_party": "Harbor Spices Pte",
+        "vessel_name": "MAPLE LEAF",
+        "voyage_number": "VY301",
+        "port_of_loading": "FRLEH",
+        "port_of_loading_label": "Le Havre",
+        "port_of_discharge": "USNYC",
+        "port_of_discharge_label": "New York",
+        "original_or_copy": "original",
+        "gross_weight_kg": "640.00"
+      },
+      "table_rows": [
+        {
+          "line_id": "1",
+          "description": "Aged alpine cheese wheels",
+          "marks": "AD-01",
+          "packages": 30,
+          "gross_weight_kg": "400.00",
+          "measurement_cbm": "5.00"
+        },
+        {
+          "line_id": "2",
+          "description": "Cultured butter blocks",
+          "marks": "AD-02",
+          "packages": 20,
+          "gross_weight_kg": "240.00",
+          "measurement_cbm": "3.00"
+        }
+      ],
+      "scored_fields": [
+        "bl_number",
+        "booking_number",
+        "shipper_name",
+        "notify_party",
+        "vessel_name",
+        "voyage_number",
+        "port_of_loading",
+        "port_of_discharge",
+        "gross_weight_kg"
+      ]
+    },
+    {
+      "id": "om-train-2",
+      "filename": "wave3_train_ocean_manifest_02.pdf",
+      "split": "train",
+      "wave": 3,
+      "layout_family": "ocean_manifest",
+      "sector_id": "trade_finance",
+      "document_type_id": "bill_of_lading",
+      "fields": {
+        "bl_number": "OMN-2026-802",
+        "booking_number": "MBK-2026-802",
+        "shipper_name": "Baltic Timber Oy",
+        "consignee_line": "TO THE ORDER OF BALTIC MERCHANT BANK",
+        "notify_party": "Sterling Joinery UK Ltd",
+        "vessel_name": "CORAL QUEEN",
+        "voyage_number": "VY309",
+        "port_of_loading": "KRPUS",
+        "port_of_loading_label": "Busan",
+        "port_of_discharge": "GBFXT",
+        "port_of_discharge_label": "Felixstowe",
+        "original_or_copy": "original",
+        "gross_weight_kg": "1500.00"
+      },
+      "table_rows": [
+        {
+          "line_id": "1",
+          "description": "Kiln dried birch lumber",
+          "marks": "BT-01",
+          "packages": 60,
+          "gross_weight_kg": "1000.00",
+          "measurement_cbm": "18.00"
+        },
+        {
+          "line_id": "2",
+          "description": "Laminated spruce beams",
+          "marks": "BT-02",
+          "packages": 25,
+          "gross_weight_kg": "500.00",
+          "measurement_cbm": "9.50"
+        }
+      ],
+      "scored_fields": [
+        "bl_number",
+        "booking_number",
+        "shipper_name",
+        "notify_party",
+        "vessel_name",
+        "voyage_number",
+        "port_of_loading",
+        "port_of_discharge",
+        "gross_weight_kg"
+      ]
+    },
+    {
+      "id": "ct-train-1",
+      "filename": "wave3_train_container_tally_01.pdf",
+      "split": "train",
+      "wave": 3,
+      "layout_family": "container_tally",
+      "sector_id": "trade_finance",
+      "document_type_id": "packing_list",
+      "fields": {
+        "packing_list_number": "PS-2026-901",
+        "beneficiary_name": "Northwind Trading Ltd",
+        "gross_weight_kg": "1250.00"
+      },
+      "table_rows": [
+        {
+          "line_id": "1",
+          "description": "Surgical gloves sterile",
+          "gross_weight_kg": "750.00"
+        },
+        {
+          "line_id": "2",
+          "description": "Exam nitrile gloves",
+          "gross_weight_kg": "500.00"
+        }
+      ],
+      "scored_fields": [
+        "packing_list_number",
+        "beneficiary_name",
+        "gross_weight_kg"
+      ]
+    },
+    {
+      "id": "ct-train-2",
+      "filename": "wave3_train_container_tally_02.pdf",
+      "split": "train",
+      "wave": 3,
+      "layout_family": "container_tally",
+      "sector_id": "trade_finance",
+      "document_type_id": "packing_list",
+      "fields": {
+        "packing_list_number": "PS-2026-902",
+        "beneficiary_name": "Contoso Exports GmbH",
+        "gross_weight_kg": "920.00"
+      },
+      "table_rows": [
+        {
+          "line_id": "1",
+          "description": "Precision steel valves",
+          "gross_weight_kg": "600.00"
+        },
+        {
+          "line_id": "2",
+          "description": "Flange couplings",
+          "gross_weight_kg": "320.00"
+        }
+      ],
+      "scored_fields": [
+        "packing_list_number",
+        "beneficiary_name",
+        "gross_weight_kg"
+      ]
+    },
+    {
+      "id": "sa-heldout-1",
+      "filename": "heldout_sales_advice_01.pdf",
+      "split": "heldout",
+      "lc_packet_role": "commercial_invoice",
+      "layout_family": "sales_advice",
+      "sector_id": "trade_finance",
+      "document_type_id": "commercial_invoice",
+      "fields": {
+        "invoice_number": "SA-2026-2001",
+        "beneficiary_name": "Northwind Trading Ltd",
+        "currency": "USD",
+        "invoice_total": "5000.00",
+        "port_of_loading": "CAVAN",
+        "port_of_loading_label": "Vancouver",
+        "port_of_discharge": "SGSIN",
+        "port_of_discharge_label": "Singapore"
+      },
+      "scored_fields": [
+        "invoice_number",
+        "beneficiary_name",
+        "currency",
+        "invoice_total",
+        "port_of_loading",
+        "port_of_discharge"
+      ]
+    },
+    {
+      "id": "sa-heldout-2",
+      "filename": "heldout_sales_advice_02.pdf",
+      "split": "heldout",
+      "layout_family": "sales_advice",
+      "sector_id": "trade_finance",
+      "document_type_id": "commercial_invoice",
+      "fields": {
+        "invoice_number": "SA-2026-2002",
+        "beneficiary_name": "Prairie Grain Co",
+        "currency": "CAD",
+        "invoice_total": "3100.00",
+        "port_of_loading": "CAVAN",
+        "port_of_loading_label": "Vancouver",
+        "port_of_discharge": "USHOU",
+        "port_of_discharge_label": "Houston"
+      },
+      "scored_fields": [
+        "invoice_number",
+        "beneficiary_name",
+        "currency",
+        "invoice_total",
+        "port_of_loading",
+        "port_of_discharge"
+      ]
+    },
+    {
+      "id": "br-heldout-1",
+      "filename": "heldout_bordereau_01.pdf",
+      "split": "heldout",
+      "lc_packet_role": "insurance_document",
+      "layout_family": "cargo_bordereau",
+      "sector_id": "trade_finance",
+      "document_type_id": "insurance_document",
+      "fields": {
+        "insurance_document_number": "BRD-2026-401",
+        "insurer_name": "Pacific Marine Assurance PLC",
+        "insured_name": "Northwind Trading Ltd",
+        "currency": "USD",
+        "coverage_amount": "5500.00",
+        "coverage_basis_percent": "110"
+      },
+      "scored_fields": [
+        "insurance_document_number",
+        "insurer_name",
+        "insured_name",
+        "currency",
+        "coverage_amount",
+        "coverage_basis_percent"
+      ]
+    },
+    {
+      "id": "br-heldout-2",
+      "filename": "heldout_bordereau_02.pdf",
+      "split": "heldout",
+      "layout_family": "cargo_bordereau",
+      "sector_id": "trade_finance",
+      "document_type_id": "insurance_document",
+      "fields": {
+        "insurance_document_number": "BRD-2026-402",
+        "insurer_name": "Lloyd Maritime Cover Syndicate",
+        "insured_name": "Prairie Grain Co",
+        "currency": "CAD",
+        "coverage_amount": "3410.00",
+        "coverage_basis_percent": "110"
+      },
+      "scored_fields": [
+        "insurance_document_number",
+        "insurer_name",
+        "insured_name",
+        "currency",
+        "coverage_amount",
+        "coverage_basis_percent"
+      ]
+    },
+    {
+      "id": "od-heldout-1",
+      "filename": "heldout_origin_decl_01.pdf",
+      "split": "heldout",
+      "lc_packet_role": "certificate_of_origin",
+      "layout_family": "chamber_origin_declaration",
+      "sector_id": "trade_finance",
+      "document_type_id": "certificate_of_origin",
+      "fields": {
+        "certificate_number": "COD-2026-601",
+        "beneficiary_name": "Northwind Trading Ltd",
+        "country_of_origin": "CANADA"
+      },
+      "scored_fields": [
+        "certificate_number",
+        "beneficiary_name",
+        "country_of_origin"
+      ]
+    },
+    {
+      "id": "od-heldout-2",
+      "filename": "heldout_origin_decl_02.pdf",
+      "split": "heldout",
+      "layout_family": "chamber_origin_declaration",
+      "sector_id": "trade_finance",
+      "document_type_id": "certificate_of_origin",
+      "fields": {
+        "certificate_number": "COD-2026-602",
+        "beneficiary_name": "Prairie Grain Co",
+        "country_of_origin": "CANADA"
+      },
+      "scored_fields": [
+        "certificate_number",
+        "beneficiary_name",
+        "country_of_origin"
+      ]
+    },
+    {
+      "id": "sw-heldout-1",
+      "filename": "heldout_sea_waybill_01.pdf",
+      "split": "heldout",
+      "lc_packet_role": "bill_of_lading",
+      "layout_family": "sea_waybill",
+      "sector_id": "trade_finance",
+      "document_type_id": "bill_of_lading",
+      "fields": {
+        "bl_number": "SWB-2026-751",
+        "booking_number": "BK-2026-751",
+        "shipper_name": "Northwind Trading Ltd",
+        "consignee_line": "TO THE ORDER OF SINGAPORE COMMERCE BANK",
+        "notify_party": "Lion City Medical Supplies Pte",
+        "vessel_name": "IRONBOUND",
+        "voyage_number": "V501E",
+        "port_of_loading": "CAVAN",
+        "port_of_loading_label": "Vancouver",
+        "port_of_discharge": "SGSIN",
+        "port_of_discharge_label": "Singapore",
+        "original_or_copy": "original",
+        "gross_weight_kg": "1250.00"
+      },
+      "table_rows": [
+        {
+          "line_id": "1",
+          "description": "Surgical gloves sterile",
+          "marks": "NW-01",
+          "packages": 50,
+          "gross_weight_kg": "750.00",
+          "measurement_cbm": "12.50"
+        },
+        {
+          "line_id": "2",
+          "description": "Exam nitrile gloves",
+          "marks": "NW-02",
+          "packages": 40,
+          "gross_weight_kg": "500.00",
+          "measurement_cbm": "8.00"
+        }
+      ],
+      "scored_fields": [
+        "bl_number",
+        "booking_number",
+        "shipper_name",
+        "notify_party",
+        "vessel_name",
+        "voyage_number",
+        "port_of_loading",
+        "port_of_discharge",
+        "gross_weight_kg"
+      ]
+    },
+    {
+      "id": "sw-heldout-2",
+      "filename": "heldout_sea_waybill_02.pdf",
+      "split": "heldout",
+      "layout_family": "sea_waybill",
+      "sector_id": "trade_finance",
+      "document_type_id": "bill_of_lading",
+      "fields": {
+        "bl_number": "SWB-2026-752",
+        "booking_number": "BK-2026-752",
+        "shipper_name": "Prairie Grain Co",
+        "consignee_line": "TO THE ORDER OF GULF COAST BANK",
+        "notify_party": "Texan Milling Corp",
+        "vessel_name": "SILVER CURRENT",
+        "voyage_number": "V508S",
+        "port_of_loading": "CAVAN",
+        "port_of_loading_label": "Vancouver",
+        "port_of_discharge": "USHOU",
+        "port_of_discharge_label": "Houston",
+        "original_or_copy": "original",
+        "gross_weight_kg": "1800.00"
+      },
+      "table_rows": [
+        {
+          "line_id": "1",
+          "description": "Hard red spring wheat",
+          "marks": "PG-10",
+          "packages": 60,
+          "gross_weight_kg": "1200.00",
+          "measurement_cbm": "15.00"
+        },
+        {
+          "line_id": "2",
+          "description": "Malting barley sacks",
+          "marks": "PG-11",
+          "packages": 30,
+          "gross_weight_kg": "600.00",
+          "measurement_cbm": "7.50"
+        }
+      ],
+      "scored_fields": [
+        "bl_number",
+        "booking_number",
+        "shipper_name",
+        "notify_party",
+        "vessel_name",
+        "voyage_number",
+        "port_of_loading",
+        "port_of_discharge",
+        "gross_weight_kg"
+      ]
+    },
+    {
+      "id": "om-heldout-1",
+      "filename": "heldout_ocean_manifest_01.pdf",
+      "split": "heldout",
+      "layout_family": "ocean_manifest",
+      "sector_id": "trade_finance",
+      "document_type_id": "bill_of_lading",
+      "fields": {
+        "bl_number": "OMN-2026-851",
+        "booking_number": "MBK-2026-851",
+        "shipper_name": "Wayne Imports Ltd",
+        "consignee_line": "TO THE ORDER OF ATLANTIC CLEARING BANK",
+        "notify_party": "Gotham Distribution LLC",
+        "vessel_name": "GREEN ISTHMUS",
+        "voyage_number": "VY401",
+        "port_of_loading": "FRLEH",
+        "port_of_loading_label": "Le Havre",
+        "port_of_discharge": "USHOU",
+        "port_of_discharge_label": "Houston",
+        "original_or_copy": "original",
+        "gross_weight_kg": "880.00"
+      },
+      "table_rows": [
+        {
+          "line_id": "1",
+          "description": "Optical sensor assemblies",
+          "marks": "WI-01",
+          "packages": 25,
+          "gross_weight_kg": "520.00",
+          "measurement_cbm": "6.00"
+        },
+        {
+          "line_id": "2",
+          "description": "Carbon fiber housings",
+          "marks": "WI-02",
+          "packages": 18,
+          "gross_weight_kg": "360.00",
+          "measurement_cbm": "4.50"
+        }
+      ],
+      "scored_fields": [
+        "bl_number",
+        "booking_number",
+        "shipper_name",
+        "notify_party",
+        "vessel_name",
+        "voyage_number",
+        "port_of_loading",
+        "port_of_discharge",
+        "gross_weight_kg"
+      ]
+    },
+    {
+      "id": "om-heldout-2",
+      "filename": "heldout_ocean_manifest_02.pdf",
+      "split": "heldout",
+      "layout_family": "ocean_manifest",
+      "sector_id": "trade_finance",
+      "document_type_id": "bill_of_lading",
+      "fields": {
+        "bl_number": "OMN-2026-852",
+        "booking_number": "MBK-2026-852",
+        "shipper_name": "Oscorp Marine Korea",
+        "consignee_line": "TO THE ORDER OF THAMES COMMERCIAL BANK",
+        "notify_party": "Albion Logistics PLC",
+        "vessel_name": "BLUE HORIZON",
+        "voyage_number": "VY409",
+        "port_of_loading": "KRPUS",
+        "port_of_loading_label": "Busan",
+        "port_of_discharge": "GBFXT",
+        "port_of_discharge_label": "Felixstowe",
+        "original_or_copy": "original",
+        "gross_weight_kg": "1420.00"
+      },
+      "table_rows": [
+        {
+          "line_id": "1",
+          "description": "Lithium battery racks",
+          "marks": "OM-01",
+          "packages": 40,
+          "gross_weight_kg": "920.00",
+          "measurement_cbm": "11.00"
+        },
+        {
+          "line_id": "2",
+          "description": "Power inverter modules",
+          "marks": "OM-02",
+          "packages": 20,
+          "gross_weight_kg": "500.00",
+          "measurement_cbm": "6.50"
+        }
+      ],
+      "scored_fields": [
+        "bl_number",
+        "booking_number",
+        "shipper_name",
+        "notify_party",
+        "vessel_name",
+        "voyage_number",
+        "port_of_loading",
+        "port_of_discharge",
+        "gross_weight_kg"
+      ]
+    },
+    {
+      "id": "ct-heldout-1",
+      "filename": "heldout_container_tally_01.pdf",
+      "split": "heldout",
+      "lc_packet_role": "packing_list",
+      "layout_family": "container_tally",
+      "sector_id": "trade_finance",
+      "document_type_id": "packing_list",
+      "fields": {
+        "packing_list_number": "PS-2026-951",
+        "beneficiary_name": "Northwind Trading Ltd",
+        "gross_weight_kg": "1250.00"
+      },
+      "table_rows": [
+        {
+          "line_id": "1",
+          "description": "Surgical gloves sterile",
+          "gross_weight_kg": "750.00"
+        },
+        {
+          "line_id": "2",
+          "description": "Exam nitrile gloves",
+          "gross_weight_kg": "500.00"
+        }
+      ],
+      "scored_fields": [
+        "packing_list_number",
+        "beneficiary_name",
+        "gross_weight_kg"
+      ]
+    },
+    {
+      "id": "ct-heldout-2",
+      "filename": "heldout_container_tally_02.pdf",
+      "split": "heldout",
+      "layout_family": "container_tally",
+      "sector_id": "trade_finance",
+      "document_type_id": "packing_list",
+      "fields": {
+        "packing_list_number": "PS-2026-952",
+        "beneficiary_name": "Prairie Grain Co",
+        "gross_weight_kg": "1800.00"
+      },
+      "table_rows": [
+        {
+          "line_id": "1",
+          "description": "Hard red spring wheat",
+          "gross_weight_kg": "1200.00"
+        },
+        {
+          "line_id": "2",
+          "description": "Malting barley sacks",
+          "gross_weight_kg": "600.00"
+        }
+      ],
+      "scored_fields": [
+        "packing_list_number",
+        "beneficiary_name",
+        "gross_weight_kg"
+      ]
+    }
+  ],
+  "special_documents": {
+    "unmodeled_warehouse_receipt": {
+      "id": "wr-unmodeled-1",
+      "filename": "special_unmodeled_warehouse_receipt.pdf",
+      "document_type_id": "warehouse_receipt",
+      "fields": {
+        "receipt_number": "WR-2026-9901",
+        "depositor_name": "Baltic Timber Oy",
+        "storage_location": "Bonded Bay 14-B"
+      }
+    },
+    "multipage_combined_lc_packet": {
+      "id": "lc-combined-3page",
+      "filename": "special_multipage_combined_lc_packet.pdf",
+      "component_ids": [
+        "sa-heldout-1",
+        "sw-heldout-1",
+        "ct-heldout-1"
+      ],
+      "expected_segments": [
+        {
+          "document_type_id": "commercial_invoice",
+          "pages": [
+            1
+          ]
+        },
+        {
+          "document_type_id": "bill_of_lading",
+          "pages": [
+            2
+          ]
+        },
+        {
+          "document_type_id": "packing_list",
+          "pages": [
+            3
+          ]
+        }
+      ]
+    }
+  }
+}

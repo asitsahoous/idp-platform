@@ -536,7 +536,29 @@ class LocalWorker:
             else None
         )
 
-        with open_checkpointer(
+        calibration_reports: dict[str, dict[str, Any]] = {}
+        try:
+            with repository.pool.connection() as conn:
+                cal_rows = conn.execute(
+                    "SELECT model_reference, report FROM calibration_reports "
+                    "WHERE tenant_id=%s AND status='VALID' ORDER BY recorded_at DESC",
+                    (row["tenant_id"],),
+                ).fetchall()
+            for cal_row in cal_rows:
+                report_obj = cal_row["report"]
+                if isinstance(report_obj, dict):
+                    model_ref = cal_row["model_reference"]
+                    if isinstance(model_ref, str) and model_ref not in calibration_reports:
+                        calibration_reports[model_ref] = report_obj
+                    prof = report_obj.get("model_profile")
+                    if isinstance(prof, str) and prof not in calibration_reports:
+                        calibration_reports[prof] = report_obj
+        except Exception:
+            calibration_reports = {}
+
+        from idp_platform.learning.overlays import tenant_scope
+
+        with tenant_scope(row["tenant_id"]), open_checkpointer(
             self.settings.database_url,
             run_id=run_id,
             token=lease["fencing_token"],
@@ -549,6 +571,7 @@ class LocalWorker:
                     retry_policy=retry_policy,
                     element_contract=element_contract,
                     model_gateway=model_gateway,
+                    calibration_reports=calibration_reports,
                 ),
                 checkpointer,
                 prepare_review_case=prepare_review_case,

@@ -101,6 +101,81 @@ class ContinualLearningLoopTests(unittest.TestCase):
         result = classify(text, tuple(sorted(MARKERS)))
         self.assertEqual(result.document_type_id, "commercial_invoice")
 
+    def test_routed_domain_harness_uses_promoted_overlays_at_tier0_and_skips_model_calls(self) -> None:
+        from idp_platform.domains.registry import resolve_domain_binding
+        from idp_platform.learning.overlays import tenant_scope
+        from idp_platform.providers.domain_harness import create_domain_harness
+        from idp_platform.providers.model_gateway import ModelRequest, ModelResponse
+
+        cache_dir = Path(__file__).resolve().parents[1] / "samples" / "continual_learning" / "docling_cache"
+        sa_cache = next(cache_dir.glob("heldout_sales_advice_01.*.docling.json"))
+        artifact = json.loads(sa_cache.read_text(encoding="utf-8"))["parse_artifact"]
+        binding = resolve_domain_binding("trade_finance", "commercial_invoice", "v1")
+
+        calls: list[ModelRequest] = []
+
+        class _CountingGateway:
+            def invoke(self, req: ModelRequest) -> ModelResponse:
+                calls.append(req)
+                return ModelResponse(
+                    request_id=req.request_id,
+                    model_profile=req.model_profile,
+                    output={"normalized_value": "FALLBACK", "confidence": 0.99, "source_element_id": None, "quote": None},
+                    usage={"prompt_eval_count": "10", "eval_count": "5"},
+                    provider_reference="ollama:qwen3.5:4b",
+                )
+
+        # Before overlay promotion (or when only irrelevant overlays are present): all 6 fields escalate to Tier 1
+        with tenant_scope(self.tenant):
+            h_before = create_domain_harness(binding, model_gateway=_CountingGateway())
+            h_before.extract(artifact)
+        self.assertEqual(len(calls), 6)
+
+        # Promote Wave 1 commercial_invoice cell overlays
+        REGISTRY.activate_cell_patterns(self.tenant, "commercial_invoice", "invoice_number", (r"Inv\s+Ref:(.+)",))
+        REGISTRY.activate_cell_patterns(self.tenant, "commercial_invoice", "beneficiary_name", (r"Vendor:(.+)",))
+        REGISTRY.activate_cell_patterns(self.tenant, "commercial_invoice", "invoice_total", (r"Grand\s+Sum:(.+)",))
+        REGISTRY.activate_cell_patterns(self.tenant, "commercial_invoice", "port_of_loading", (r"Load\s+Harbour:(.+)",))
+        REGISTRY.activate_cell_patterns(self.tenant, "commercial_invoice", "port_of_discharge", (r"Discharge\s+Harbour:(.+)",))
+
+        calls.clear()
+        with tenant_scope(self.tenant):
+            h_after = create_domain_harness(binding, model_gateway=_CountingGateway())
+            ext_after = h_after.extract(artifact)
+            decisions_after = h_after.routing_decisions()
+        self.assertEqual(len(calls), 0)
+        self.assertTrue(all(d["tier"] == 0 for d in decisions_after))
+        self.assertEqual(ext_after["invoice_number"]["normalized_value"], "SA-2026-2001")
+        self.assertEqual(ext_after["beneficiary_name"]["normalized_value"], "Northwind Trading Ltd")
+        self.assertEqual(ext_after["invoice_total"]["normalized_value"], "5000.00")
+        self.assertEqual(ext_after["port_of_loading"]["normalized_value"], "CAVAN")
+        self.assertEqual(ext_after["port_of_discharge"]["normalized_value"], "SGSIN")
+
+    def test_full_pipeline_eval_results_recorded_with_docling_qwen_and_postgres_governance(self) -> None:
+        results_path = (
+            Path(__file__).resolve().parents[1]
+            / "samples"
+            / "continual_learning"
+            / "full_pipeline_eval_results.json"
+        )
+        self.assertTrue(results_path.is_file())
+        payload = json.loads(results_path.read_text(encoding="utf-8"))
+        self.assertEqual(payload["docling_parse_telemetry"]["total_pdfs_parsed"], 26)
+        self.assertEqual(len(payload["postgres_m5_governance"]), 3)
+        self.assertTrue(
+            all(g["final_release_state"] == "ACTIVE" and g["evaluation_outcome"] == "PASS"
+                for g in payload["postgres_m5_governance"])
+        )
+        iters = payload["iterations"]
+        self.assertEqual(len(iters), 4)
+        self.assertEqual(iters[0]["measured_metrics"]["intake_type_correct"], 0)
+        self.assertEqual(iters[0]["measured_metrics"]["qwen_live_http_calls"], 66)
+        self.assertEqual(iters[3]["measured_metrics"]["intake_type_correct"], 12)
+        self.assertEqual(iters[3]["measured_metrics"]["tier0_field_correct"], 72)
+        self.assertEqual(iters[3]["measured_metrics"]["qwen_live_http_calls"], 0)
+        self.assertEqual(iters[3]["measured_metrics"]["multipage_packet_segments_detected"], 3)
+        self.assertEqual(iters[3]["measured_metrics"]["lc_comparison_rules_passed"], 4)
+
 
 if __name__ == "__main__":
     unittest.main()

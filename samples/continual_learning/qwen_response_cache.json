@@ -1,0 +1,926 @@
+{
+  "e14ed6bf62814cc321fd2fd591be84298f8cd1533aeea0a26a6ae81d748f129a": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "742",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 11.468271
+  },
+  "23759b68f1a968ced7cb41102feebe1dc6d197f4a3e592e81e90ed4e44a72f5a": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "743",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 6.57829
+  },
+  "4dbb10179ec10feb0f0c2a4f556ef90c0b599b6adab6a2aa7683dac04cdb9e85": {
+    "output": {
+      "normalized_value": "5000.00",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t6",
+      "quote": "Grand Sum: 5000.00"
+    },
+    "usage": {
+      "prompt_eval_count": "742",
+      "eval_count": "62"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.196612
+  },
+  "b0cd5f0491b061d06abe723cb0f513b55738b30b3c4a582dd28bb812094fa67e": {
+    "output": {
+      "normalized_value": "(CAVAN)",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t7",
+      "quote": "Load Harbour: Vancouver (CAVAN)"
+    },
+    "usage": {
+      "prompt_eval_count": "743",
+      "eval_count": "53"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.8931
+  },
+  "6843bf088047ecf343f8ca731403baba3ba3a46eec800636d18817228e2286cf": {
+    "output": {
+      "normalized_value": "(SGSIN)",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t8",
+      "quote": "Discharge Harbour: Singapore (SGSIN)"
+    },
+    "usage": {
+      "prompt_eval_count": "744",
+      "eval_count": "56"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.073287
+  },
+  "b45d9885765917476461b5b739acc588f395bafd352f93274a84c4c0236777d9": {
+    "output": {
+      "normalized_value": "SA-2026-2002",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t3",
+      "quote": "Inv Ref: SA-2026-2002"
+    },
+    "usage": {
+      "prompt_eval_count": "734",
+      "eval_count": "70"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.874083
+  },
+  "2d879accdfe16bddcb0d2fce14aff6dc1b383a68e0b8673d3eaae50e57f89c22": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "735",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 6.222577
+  },
+  "2746d99d0314eabda92b4a9519b1e5ca182b5430c39493bf481f3749f7d053ef": {
+    "output": {
+      "normalized_value": "3100.00",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t6",
+      "quote": "Grand Sum: 3100.00"
+    },
+    "usage": {
+      "prompt_eval_count": "734",
+      "eval_count": "63"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.34022
+  },
+  "30290a5dfbd85eb4d884fa66012f07c642af39430bcebb07d27d71aedf32bdde": {
+    "output": {
+      "normalized_value": "(CAVAN)",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t7",
+      "quote": "Load Harbour: Vancouver (CAVAN)"
+    },
+    "usage": {
+      "prompt_eval_count": "735",
+      "eval_count": "54"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.75664
+  },
+  "d1a705fb83a468d5f97e49aec34c0aa2eaa6c9d4475bf296c867ded77574b6bb": {
+    "output": {
+      "normalized_value": "(USHOU)",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t8",
+      "quote": "Discharge Harbour: Houston (USHOU)"
+    },
+    "usage": {
+      "prompt_eval_count": "736",
+      "eval_count": "55"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.6128
+  },
+  "d42e5f9fa5fecbbf262307e899a59a1d96d38ff1092c3d5d4a8ba5777f2cb9da": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "761",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 6.947744
+  },
+  "bc17c3dc909a4e776ddc94eda0964d8929da2bc18543b2475e2198b97624ee57": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "761",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 6.522881
+  },
+  "97c5654edde325f3ff0815b0208286d817fc6f597716f23794eadceb6f536885": {
+    "output": {
+      "normalized_value": "Northwind Trading Ltd",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t5",
+      "quote": "Assured Party: Northwind Trading Ltd"
+    },
+    "usage": {
+      "prompt_eval_count": "761",
+      "eval_count": "57"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.688779
+  },
+  "47edd062c31cc3af16eb176c5362dd3aca094efd07154b5189b5756737cf3aae": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "760",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 6.160072
+  },
+  "2bb1138fb56e4b2ec8df65d1484cd6d87b22c7c6eb78f5eb15f292776f234283": {
+    "output": {
+      "normalized_value": "110",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t8",
+      "quote": "Basis Pct: 110"
+    },
+    "usage": {
+      "prompt_eval_count": "761",
+      "eval_count": "56"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.53868
+  },
+  "2218089bb6d5c08d2740d0bc358b4d21af4b22a129fdc0655616e2804865343d": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "755",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 6.384224
+  },
+  "68d4771ef0a9f0a7020bebf556bebeef4e36bae020b76ff20b4efcf47c3a097d": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "755",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 6.357693
+  },
+  "08c067211a85b5c1b7ae152395f99cdde555a9614ac921ef7a54ba658658f8a6": {
+    "output": {
+      "normalized_value": "Prairie Grain Co",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t5",
+      "quote": "Assured Party: Prairie Grain Co"
+    },
+    "usage": {
+      "prompt_eval_count": "755",
+      "eval_count": "56"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.014108
+  },
+  "97887c9dc4837b03eba83f0d35ec4cca8cf953e39e8e91b0176008d8e292fc45": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "754",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 6.396767
+  },
+  "66f6f8055d0c1d47cf2fff611f7b6f777ebf26a84abf4bfdea59d798b1c98aba": {
+    "output": {
+      "normalized_value": "110",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t8",
+      "quote": "Basis Pct: 110"
+    },
+    "usage": {
+      "prompt_eval_count": "755",
+      "eval_count": "56"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.009198
+  },
+  "78e4539a81c847c294fea86488b892aefc671ad6610a44a6f9468ce7bc9d5630": {
+    "output": {
+      "normalized_value": "COD-2026-601",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t3",
+      "quote": "Origin Cert Ref: COD-2026-601"
+    },
+    "usage": {
+      "prompt_eval_count": "593",
+      "eval_count": "69"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.145849
+  },
+  "d52ed8a35bc0708b2c8b1101ede5c6d56a9ef8173ca10f92d00d75e723c740f6": {
+    "output": {
+      "normalized_value": "CANADA",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t6",
+      "quote": "Manufactured Country: CANADA"
+    },
+    "usage": {
+      "prompt_eval_count": "594",
+      "eval_count": "52"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 6.762436
+  },
+  "52151fecd898bd38292857b7edbc6841c013cd0a9b65ae1fd126f6199e38243b": {
+    "output": {
+      "normalized_value": "COD-2026-602",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t3",
+      "quote": "Origin Cert Ref: COD-2026-602"
+    },
+    "usage": {
+      "prompt_eval_count": "591",
+      "eval_count": "69"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.758746
+  },
+  "3dbbf2cda41833f4f944e0bf8105168b551d48a07dbce2f3f31f8c449a1b1c54": {
+    "output": {
+      "normalized_value": "CANADA",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t6",
+      "quote": "Manufactured Country: CANADA"
+    },
+    "usage": {
+      "prompt_eval_count": "592",
+      "eval_count": "52"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 6.537435
+  },
+  "ac4b6c1f913fab365907aeb9bcc1a16ed2b70449e0d4de1f9900b012fc62f711": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1105",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.114373
+  },
+  "a2fdb91a9b4221c681adcddfc62a5159fbe29cfa5606dabe29bc9fa7101ff8c2": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1105",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.141898
+  },
+  "78e3acc078ad765cae04e1111572fea3d863bef0557eb90a640bd000286fc609": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1106",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.818833
+  },
+  "c0ba02cffc27cbed7ae70cf4c1860e155dbd19068180e51074553c49ffdf893f": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1105",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.51977
+  },
+  "af912bdf688e8fcabb2d51d354a94d9d0e6602a192f560ddfaca263d698a91b7": {
+    "output": {
+      "normalized_value": "IRONBOUND",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t9",
+      "quote": "Ship Name: IRONBOUND"
+    },
+    "usage": {
+      "prompt_eval_count": "1106",
+      "eval_count": "53"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.807857
+  },
+  "e08f02f202910c8e5da8eccae1e5bb8672eaef22d107528d85bd80874ac06ede": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1106",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.723916
+  },
+  "cfc61db46c6138affc1662cb341e16047290291e9daa01bb101820381cfd5cb8": {
+    "output": {
+      "normalized_value": "(CAVAN)",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t11",
+      "quote": "Load Harbour: Vancouver (CAVAN)"
+    },
+    "usage": {
+      "prompt_eval_count": "1106",
+      "eval_count": "55"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 9.058419
+  },
+  "2356b2a4545d16a062258d0c6f84362c0484c6477fd2a6cac86cdba400820cf1": {
+    "output": {
+      "normalized_value": "(SGSIN)",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t12",
+      "quote": "Discharge Harbour: Singapore (SGSIN)"
+    },
+    "usage": {
+      "prompt_eval_count": "1107",
+      "eval_count": "58"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 9.186465
+  },
+  "c6f9b2c100bca5fa98c5e95e8e52b3c4e2b448796a421b46e2e9e023bc82ba6e": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1094",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.543141
+  },
+  "a827a3d0a2148a9ff5eca36cc93c92f7d3372984c16826d84379f6023be08b48": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1094",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.787505
+  },
+  "78978d38918670b14ec6fe4e8883409c9f8fab796dd0d949f13b31cefdae2623": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t6",
+      "quote": "Consignor: Prairie Grain Co"
+    },
+    "usage": {
+      "prompt_eval_count": "1095",
+      "eval_count": "52"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.864471
+  },
+  "07aa7b448db4b0fd5961055a2c359eea3b88d63dcfa86b03ad4ceb2914d68f11": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1094",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.917332
+  },
+  "ae6ee522cc97738313a1266316b78ad77e6d37bc275e8b56fccc0940d270a645": {
+    "output": {
+      "normalized_value": "SILVER CURRENT",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t9",
+      "quote": "Ship Name: SILVER CURRENT"
+    },
+    "usage": {
+      "prompt_eval_count": "1095",
+      "eval_count": "54"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.580388
+  },
+  "04ec726a7fe33632160602e085aacc43573bd7b648a4d3d19c8987d2d9852210": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1095",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 7.56606
+  },
+  "f106ba5254a636fbe827b3e5f79cdf730979e026d5ed6a620879e0b37c398d04": {
+    "output": {
+      "normalized_value": "(CAVAN)",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t11",
+      "quote": "Load Harbour: Vancouver (CAVAN)"
+    },
+    "usage": {
+      "prompt_eval_count": "1095",
+      "eval_count": "55"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.936582
+  },
+  "1f9c2a63308662ec8c217ffc1f51792c80cc51a781174e35b42fc79ec536c5cd": {
+    "output": {
+      "normalized_value": "(USHOU)",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t12",
+      "quote": "Discharge Harbour: Houston (USHOU)"
+    },
+    "usage": {
+      "prompt_eval_count": "1096",
+      "eval_count": "55"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.978854
+  },
+  "55473057484278890ff2cdcc8e16d48049f862ea368ed034f5b5029545ef29e1": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1170",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.130733
+  },
+  "1837564a9debd0ae0fee7d38a1a8c848b9e253f46730cfdeff23d97838705f33": {
+    "output": {
+      "normalized_value": "MBK-2026-851",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t5",
+      "quote": "Booking ID: MBK-2026-851"
+    },
+    "usage": {
+      "prompt_eval_count": "1170",
+      "eval_count": "70"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 10.715956
+  },
+  "501c8ba1c2543961a9723090a0a3611065760e57dd25ec256fcf0314f0b81bb7": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1170",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.045002
+  },
+  "a271ae2a67272be9d1ac7142d20c3de4cba00cdc187350b297f01f5e72effdfe": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1171",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.168645
+  },
+  "a6285d43c5ac262f524851dfa970bc27f39cce6e5111ffde83717d776a36b480": {
+    "output": {
+      "normalized_value": "VY401",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t11",
+      "quote": "Voyage Ref: VY401"
+    },
+    "usage": {
+      "prompt_eval_count": "1171",
+      "eval_count": "61"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 10.097283
+  },
+  "45c18afa8bbced858d35bb3ea7e605e0f4ea2640444edfc4830db0cc4714890e": {
+    "output": {
+      "normalized_value": "(FRLEH)",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t12",
+      "quote": "Load PortCode: Le Havre (FRLEH)"
+    },
+    "usage": {
+      "prompt_eval_count": "1171",
+      "eval_count": "60"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 9.899921
+  },
+  "8127347507642433ad39123d4ea29531469c3ae964d69633a719c326befca9e9": {
+    "output": {
+      "normalized_value": "(USHOU)",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t13",
+      "quote": "Discharge PortCode: Houston (USHOU)"
+    },
+    "usage": {
+      "prompt_eval_count": "1172",
+      "eval_count": "57"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 9.947585
+  },
+  "3656cf0d12692daf073cdd84594e9677f8e226ae4e529df0ec1998875ee6ed4f": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1179",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.553057
+  },
+  "a8389b4c70b3885039e12a86ca6b72d2fd1a91663a975ee56a1fcf5afe6247ea": {
+    "output": {
+      "normalized_value": "MBK-2026-852",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t5",
+      "quote": "Booking ID: MBK-2026-852"
+    },
+    "usage": {
+      "prompt_eval_count": "1179",
+      "eval_count": "69"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 10.737505
+  },
+  "ff0f57d15eb8fe3441fd07eb452eb7790d0cabeb7ac32dc38c065aa64aaa02de": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1179",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.206702
+  },
+  "888d4a1fd46318f11767d0cb928e7cd0b7a168a8341f87fb1257000fc27d5ec7": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "1180",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 8.2258
+  },
+  "00b9ad56e9ba02afcf079b2b5a7d8e9bf9f011db81003f1e0e70758890ed715b": {
+    "output": {
+      "normalized_value": "VY409",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t11",
+      "quote": "Voyage Ref: VY409"
+    },
+    "usage": {
+      "prompt_eval_count": "1180",
+      "eval_count": "60"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 10.15349
+  },
+  "70e9c0b965e41cdd4e752e2a3fe58848532f5ce99745894c0d3276365e5a8fc1": {
+    "output": {
+      "normalized_value": "(KRPUS)",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t12",
+      "quote": "Load PortCode: Busan (KRPUS)"
+    },
+    "usage": {
+      "prompt_eval_count": "1180",
+      "eval_count": "59"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 9.900396
+  },
+  "7b61ecafed6c8d36134e2c3a9418da71d2a5834e8090a8b70560faefa64a6ada": {
+    "output": {
+      "normalized_value": "(GBFXT)",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t13",
+      "quote": "Discharge PortCode: Felixstowe (GBFXT)"
+    },
+    "usage": {
+      "prompt_eval_count": "1181",
+      "eval_count": "60"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 9.787338
+  },
+  "9a3f2a292c077bd152d2cd032e888ba1112c1934baeb1a823a042cde166d8774": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "611",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 5.571849
+  },
+  "fd21ad68ba78ab258fa99df22486d25c8b9c1805f5b52ceb7403d431350eebcb": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "611",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 5.6187
+  },
+  "8a894a971070f00435d6172bf3d7cb0015f2e49f9cde09ceccaf4ee2512760d1": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "607",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 5.485913
+  },
+  "0ba356ac8021855c5d2dd80763e72be0261abea9fb0dcf96920de48904c1ac61": {
+    "output": {
+      "normalized_value": null,
+      "confidence": 0.0,
+      "source_element_id": null,
+      "quote": null
+    },
+    "usage": {
+      "prompt_eval_count": "607",
+      "eval_count": "37"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 5.620475
+  },
+  "32ea7160e42ae5706397e5492114d3e7c9daff685d549d3deb2df8fb1fae90da": {
+    "output": {
+      "normalized_value": "USD",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t5",
+      "quote": "Currency: USD"
+    },
+    "usage": {
+      "prompt_eval_count": "256",
+      "eval_count": "49"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 5.054478
+  },
+  "cc45b72fad732b1f8b1040bf36e379b8c492b0f63e0c14c469667c62e812ad50": {
+    "output": {
+      "normalized_value": "CAD",
+      "confidence": 1.0,
+      "source_element_id": "docling-p1-t5",
+      "quote": "Currency: CAD"
+    },
+    "usage": {
+      "prompt_eval_count": "252",
+      "eval_count": "48"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 4.79589
+  },
+  "c8432561b79ee0a95646221603d6fe48c337a792ec8671ca1bb176b2709f0ef9": {
+    "output": {
+      "normalized_value": "USD",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t6",
+      "quote": "Currency: USD"
+    },
+    "usage": {
+      "prompt_eval_count": "256",
+      "eval_count": "49"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 4.932645
+  },
+  "370cdf58facd2d0925eee4a5bc7a0053f93a510209c6004b044b54c5e8b606ab": {
+    "output": {
+      "normalized_value": "CAD",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t6",
+      "quote": "Currency: CAD"
+    },
+    "usage": {
+      "prompt_eval_count": "250",
+      "eval_count": "49"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 4.925188
+  },
+  "c73bd647d2716bf737b6c55c09a509a7dc75b14afba8676e0e3e63665f74115b": {
+    "output": {
+      "normalized_value": "Northwind Trading Ltd",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t5",
+      "quote": "Beneficiary: Northwind Trading Ltd"
+    },
+    "usage": {
+      "prompt_eval_count": "263",
+      "eval_count": "56"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 5.532255
+  },
+  "1b2824de5a72bf320b7a95f7c79f08392cf6e9553ad2baae9a159bc2f3c4f672": {
+    "output": {
+      "normalized_value": "Prairie Grain Co",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t5",
+      "quote": "Beneficiary: Prairie Grain Co"
+    },
+    "usage": {
+      "prompt_eval_count": "261",
+      "eval_count": "55"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 5.658321
+  },
+  "3b95aa6de9a94b1bd5f24dc5a86ad265648f3d9407ebf47c24e5ec77f1301c56": {
+    "output": {
+      "normalized_value": "Wayne Imports Ltd",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t7",
+      "quote": "Shipper: Wayne Imports Ltd"
+    },
+    "usage": {
+      "prompt_eval_count": "261",
+      "eval_count": "55"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 5.546987
+  },
+  "9a8af767011f03787103f84cd9bd046aedf6dc6bf063b8e2720125730b68b400": {
+    "output": {
+      "normalized_value": "Oscorp Marine Korea",
+      "confidence": 0.95,
+      "source_element_id": "docling-p1-t7",
+      "quote": "Shipper: Oscorp Marine Korea"
+    },
+    "usage": {
+      "prompt_eval_count": "264",
+      "eval_count": "57"
+    },
+    "provider_reference": "ollama:qwen3.5:4b",
+    "seconds": 5.781189
+  }
+}

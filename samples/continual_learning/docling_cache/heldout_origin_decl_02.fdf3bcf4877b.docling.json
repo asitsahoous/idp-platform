@@ -1,0 +1,112 @@
+{
+  "pdf_filename": "heldout_origin_decl_02.pdf",
+  "source_sha256": "fdf3bcf4877b93206e50822a75b4adde07aea8f8bb896693f0fc7b34b4fc49bc",
+  "parse_seconds": 6.605284,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-fdf3bcf4877b9320",
+    "source_artifact_id": "pdf/heldout_origin_decl_02.pdf",
+    "source_sha256": "fdf3bcf4877b93206e50822a75b4adde07aea8f8bb896693f0fc7b34b4fc49bc",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          279,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "CHAMBER ORIGIN DECLARATION"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          211,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Export Goods Provenance Record"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          203,
+          160
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "Origin Cert Ref: COD-2026-602"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          203,
+          160
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Exporting"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          203,
+          160
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Beneficiary: Prairie Grain Co"
+      },
+      {
+        "element_id": "docling-p1-t6",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          203,
+          160
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "Manufactured Country: CANADA"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 7,
+        "kind": "text_block",
+        "text": "## CHAMBER ORIGIN DECLARATION\n\n## Export Goods Provenance Record\n\nOrigin Cert Ref: COD-2026-602 Exporting Beneficiary: Prairie Grain Co Manufactured Country: CANADA"
+      }
+    ]
+  }
+}

@@ -1,0 +1,499 @@
+{
+  "pdf_filename": "wave3_train_ocean_manifest_02.pdf",
+  "source_sha256": "9e991181270319137feb257fd7f4d52c1b1d5ec8de8d0b616beb7d63215c9f96",
+  "parse_seconds": 7.733989,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-9e99118127031913",
+    "source_artifact_id": "pdf/wave3_train_ocean_manifest_02.pdf",
+    "source_sha256": "9e991181270319137feb257fd7f4d52c1b1d5ec8de8d0b616beb7d63215c9f96",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          264,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "OCEAN TRANSPORT MANIFEST"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          205,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Deepsea Carrier Dispatch Advice"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          333,
+          299
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "Document Copy: ORIGINAL"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          333,
+          299
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Manifest Ref: OMN-2026-802"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          333,
+          299
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Booking ID: MBK-2026-802"
+      },
+      {
+        "element_id": "docling-p1-t6",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          333,
+          299
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "Exporting"
+      },
+      {
+        "element_id": "docling-p1-t7",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          333,
+          299
+        ],
+        "reading_order": 7,
+        "kind": "text_block",
+        "text": "Shipper: Baltic Timber Oy"
+      },
+      {
+        "element_id": "docling-p1-t8",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          333,
+          299
+        ],
+        "reading_order": 8,
+        "kind": "text_block",
+        "text": "Consigned Order: TO THE ORDER OF BALTIC MERCHANT BANK"
+      },
+      {
+        "element_id": "docling-p1-t9",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          333,
+          299
+        ],
+        "reading_order": 9,
+        "kind": "text_block",
+        "text": "Arrival Notify: Sterling Joinery UK Ltd"
+      },
+      {
+        "element_id": "docling-p1-t10",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          333,
+          299
+        ],
+        "reading_order": 10,
+        "kind": "text_block",
+        "text": "Ship Name: CORAL QUEEN"
+      },
+      {
+        "element_id": "docling-p1-t11",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          333,
+          299
+        ],
+        "reading_order": 11,
+        "kind": "text_block",
+        "text": "Voyage Ref: VY309"
+      },
+      {
+        "element_id": "docling-p1-t12",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          333,
+          299
+        ],
+        "reading_order": 12,
+        "kind": "text_block",
+        "text": "Load PortCode: Busan (KRPUS)"
+      },
+      {
+        "element_id": "docling-p1-t13",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          333,
+          299
+        ],
+        "reading_order": 13,
+        "kind": "text_block",
+        "text": "Discharge PortCode: Felixstowe (GBFXT)"
+      },
+      {
+        "element_id": "docling-p1-t14",
+        "page": 1,
+        "bbox": [
+          31,
+          321,
+          179,
+          332
+        ],
+        "reading_order": 14,
+        "kind": "text_block",
+        "text": "Manifested Goods Schedule"
+      },
+      {
+        "element_id": "docling-p1-tbl1",
+        "page": 1,
+        "bbox": [
+          26,
+          336,
+          540,
+          418
+        ],
+        "reading_order": 15,
+        "kind": "table",
+        "rows": [
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r1c1",
+                "bbox": [
+                  31,
+                  343,
+                  50,
+                  352
+                ],
+                "text": "Line",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c2",
+                "bbox": [
+                  82,
+                  343,
+                  132,
+                  352
+                ],
+                "text": "Description",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c3",
+                "bbox": [
+                  229,
+                  343,
+                  256,
+                  352
+                ],
+                "text": "Marks",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c4",
+                "bbox": [
+                  308,
+                  343,
+                  351,
+                  352
+                ],
+                "text": "Packages",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c5",
+                "bbox": [
+                  371,
+                  343,
+                  418,
+                  352
+                ],
+                "text": "Weight KG",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c6",
+                "bbox": [
+                  456,
+                  343,
+                  512,
+                  352
+                ],
+                "text": "Volume CBM",
+                "row_type": "header"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r2c1",
+                "bbox": [
+                  31,
+                  363,
+                  37,
+                  372
+                ],
+                "text": "1"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c2",
+                "bbox": [
+                  82,
+                  363,
+                  172,
+                  372
+                ],
+                "text": "Kiln dried birch lumber"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c3",
+                "bbox": [
+                  229,
+                  363,
+                  255,
+                  372
+                ],
+                "text": "BT-01"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c4",
+                "bbox": [
+                  308,
+                  363,
+                  319,
+                  372
+                ],
+                "text": "60"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c5",
+                "bbox": [
+                  371,
+                  363,
+                  404,
+                  372
+                ],
+                "text": "1000.00"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c6",
+                "bbox": [
+                  456,
+                  363,
+                  479,
+                  372
+                ],
+                "text": "18.00"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r3c1",
+                "bbox": [
+                  31,
+                  383,
+                  37,
+                  392
+                ],
+                "text": "2"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c2",
+                "bbox": [
+                  82,
+                  383,
+                  184,
+                  392
+                ],
+                "text": "Laminated spruce beams"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c3",
+                "bbox": [
+                  229,
+                  383,
+                  255,
+                  392
+                ],
+                "text": "BT-02"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c4",
+                "bbox": [
+                  308,
+                  383,
+                  319,
+                  392
+                ],
+                "text": "25"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c5",
+                "bbox": [
+                  371,
+                  383,
+                  399,
+                  392
+                ],
+                "text": "500.00"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c6",
+                "bbox": [
+                  456,
+                  383,
+                  474,
+                  392
+                ],
+                "text": "9.50"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r4c1",
+                "bbox": [
+                  31,
+                  403,
+                  61,
+                  412
+                ],
+                "text": "TOTAL",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c2",
+                "bbox": [
+                  82,
+                  403,
+                  136,
+                  412
+                ],
+                "text": "Manifest sum",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c3",
+                "bbox": [
+                  229,
+                  403,
+                  233,
+                  412
+                ],
+                "text": "-",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c4",
+                "bbox": [
+                  308,
+                  403,
+                  319,
+                  412
+                ],
+                "text": "85",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c5",
+                "bbox": [
+                  371,
+                  403,
+                  404,
+                  412
+                ],
+                "text": "1500.00",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c6",
+                "bbox": [
+                  456,
+                  403,
+                  479,
+                  412
+                ],
+                "text": "27.50",
+                "row_type": "total"
+              }
+            ]
+          }
+        ],
+        "text": "Line | Description | Marks | Packages | Weight KG | Volume CBM\n--- | --- | --- | --- | --- | ---\n1 | Kiln dried birch lumber | BT-01 | 60 | 1000.00 | 18.00\n2 | Laminated spruce beams | BT-02 | 25 | 500.00 | 9.50\nTOTAL | Manifest sum | - | 85 | 1500.00 | 27.50"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 16,
+        "kind": "text_block",
+        "text": "## OCEAN TRANSPORT MANIFEST\n\n## Deepsea Carrier Dispatch Advice\n\nDocument Copy: ORIGINAL Manifest Ref: OMN-2026-802 Booking ID: MBK-2026-802 Exporting Shipper: Baltic Timber Oy Consigned Order: TO THE ORDER OF BALTIC MERCHANT BANK Arrival Notify: Sterling Joinery UK Ltd Ship Name: CORAL QUEEN Voyage Ref: VY309 Load PortCode: Busan (KRPUS) Discharge PortCode: Felixstowe (GBFXT)\n\n## Manifested Goods Schedule\n\n| Line   | Description             | Marks   |   Packages |   Weight KG |   Volume CBM |\n|--------|-------------------------|---------|------------|-------------|--------------|\n| 1      | Kiln dried birch lumber | BT-01   |         60 |     1000.00 |        18.00 |\n| 2      | Laminated spruce beams  | BT-02   |         25 |      500.00 |         9.50 |\n| TOTAL  | Manifest sum            | -       |         85 |     1500.00 |        27.50 |"
+      }
+    ]
+  }
+}

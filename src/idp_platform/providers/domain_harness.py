@@ -316,19 +316,25 @@ class RoutedDomainHarness:
 
     def allocate(self, parse_artifact: dict[str, Any]) -> DocumentRoutingAllocation:
         """Compute starting tier and per-document budget from the type prior and scan signals."""
+        from idp_platform.learning.overlays import current_tenant, overlay_digest_for
+
         doc_id = str(parse_artifact.get("artifact_id") or "document")
         signals = signals_from_parse_artifact(parse_artifact)
         budget = self.routing_profile.max_document_budget_units
         is_docling_artifact = doc_id.startswith("parse-docling-")
+        has_tenant_overlays = bool(overlay_digest_for(current_tenant()))
         if budget <= 0 and self.model_gateway is not None and is_docling_artifact:
             budget = max(len(self.element_contract["fields"]) * 2, 12)
-            if (
-                signals.scan_quality_score is None
-                and signals.has_native_text_layer is None
-                and signals.classifier_margin is None
-            ):
-                signals = ComplexitySignals(has_native_text_layer=False)
-            starting_tier = max(self.routing_profile.baseline_tier, 1)
+            if has_tenant_overlays:
+                starting_tier = self.routing_profile.baseline_tier
+            else:
+                if (
+                    signals.scan_quality_score is None
+                    and signals.has_native_text_layer is None
+                    and signals.classifier_margin is None
+                ):
+                    signals = ComplexitySignals(has_native_text_layer=False)
+                starting_tier = max(self.routing_profile.baseline_tier, 1)
         elif budget <= 0:
             starting_tier = 0
         else:
@@ -599,6 +605,7 @@ class RoutedDomainHarness:
         self._exhausted_fields = set()
 
         extraction = self._safe_delegate_extract(parse_artifact)
+        is_docling_artifact = allocation.document_id.startswith("parse-docling-")
         for field in self.element_contract["fields"]:
             field_id = field["field_id"]
             kind = field["kind"]
@@ -616,9 +623,24 @@ class RoutedDomainHarness:
                 attempt_number=1,
             )
             budget_before = self._remaining_cost_units
+            prior_field = extraction.get(field_id) or {}
+            tier0_hit = (
+                prior_field.get("normalized_value") is not None
+                and (not field.get("evidence_required", True) or bool(prior_field.get("evidence")))
+            )
+            field_signals = allocation.signals
+            if (
+                not tier0_hit
+                and is_docling_artifact
+                and self.model_gateway is not None
+                and allocation.routing_profile.baseline_tier == 0
+                and field_signals.scan_quality_score is None
+                and field_signals.has_native_text_layer is None
+            ):
+                field_signals = ComplexitySignals(has_native_text_layer=False)
             selection = route(
                 unit,
-                allocation.signals,
+                field_signals,
                 allocation.routing_profile,
                 BudgetState(remaining_cost_units=budget_before, remaining_attempts=max_attempts),
             )
@@ -852,7 +874,9 @@ def _create_base_harness(binding: DomainBinding) -> DomainHarness:
             for kind in {field["kind"] for field in contract["fields"]}
             if kind in {"FreeText", "Handwriting"}
         }
-        return DeclarativeFixtureHarness(contract, configs)
+        return DeclarativeFixtureHarness(
+            contract, configs, document_type_id=binding.document_type_id
+        )
     raise LookupError(f"Unknown registered domain harness: {binding.harness_id}")
 
 

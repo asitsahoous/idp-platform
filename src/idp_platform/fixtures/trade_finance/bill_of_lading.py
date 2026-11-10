@@ -157,6 +157,8 @@ class BillOfLadingFixtureHarness:
         e09_dis = elements.get("doc_e09") or _find_text_element(parse_artifact, r"Port\s+of\s+Discharge:")
         e12 = elements.get("doc_e12")
 
+        from idp_platform.fixtures.declarative import search_text_field
+
         bl_number = _regex_group(r"B/L No:\s*(.+)$", e03)
         booking = _regex_group(r"Booking No:\s*(.+)$", e04)
         shipper = _regex_group(r"Shipper:\s*([^,\n\r]+)", e05)
@@ -165,6 +167,18 @@ class BillOfLadingFixtureHarness:
             if e06 is not None and ":" in e06.get("text", "")
             else (e06.get("text", "").strip() if e06 is not None else None)
         )
+        if e06 is None:
+            ov_c_val, ov_c_ev, _ = search_text_field(
+                parse_artifact, {"field_id": "consignee_name", "document_type_id": "bill_of_lading"}
+            )
+            if ov_c_val is not None and ov_c_ev:
+                e06 = {
+                    "element_id": ov_c_ev[0]["element_id"],
+                    "page": ov_c_ev[0]["page"],
+                    "bbox": ov_c_ev[0]["bbox"],
+                    "text": ov_c_ev[0]["quote"],
+                }
+                consignee_text = ov_c_val
         notify = _regex_group(r"Notify Party:\s*([^,\n\r]+)", e07)
         vessel = _regex_group(r"Vessel:\s*(.*?)(?:\s+Voyage:|$)", e08)
         voyage = _regex_group(r"Voyage:\s*(.+)$", e08)
@@ -182,7 +196,36 @@ class BillOfLadingFixtureHarness:
             title = e02.get("text", "").upper()
             original_or_copy = "draft" if "DRAFT" in title else "copy" if "COPY" in title else "original"
         else:
-            original_or_copy = None
+            ov_orig, ov_orig_ev, _ = search_text_field(
+                parse_artifact, {"field_id": "original_or_copy", "document_type_id": "bill_of_lading"}
+            )
+            if ov_orig is not None and ov_orig_ev:
+                e02 = {
+                    "element_id": ov_orig_ev[0]["element_id"],
+                    "page": ov_orig_ev[0]["page"],
+                    "bbox": ov_orig_ev[0]["bbox"],
+                    "text": ov_orig_ev[0]["quote"],
+                }
+                title = ov_orig.upper()
+                original_or_copy = "draft" if "DRAFT" in title else "copy" if "COPY" in title else "original"
+            else:
+                original_or_copy = None
+
+        def _overlay_or_text(
+            field_id: str,
+            element: dict[str, Any] | None,
+            value: Any,
+            quote: str | None = None,
+            null_reason: str | None = None,
+        ) -> dict[str, Any]:
+            if value is not None and element is not None:
+                return _text_field(element, value, quote, null_reason)
+            ov_val, ov_ev, ov_null = search_text_field(
+                parse_artifact, {"field_id": field_id, "document_type_id": "bill_of_lading"}
+            )
+            if ov_val is not None and ov_ev:
+                return {"normalized_value": ov_val, "null_reason": None, "evidence": ov_ev}
+            return _text_field(element, value, quote, null_reason or ov_null)
 
         try:
             table = self._table(parse_artifact)
@@ -206,9 +249,17 @@ class BillOfLadingFixtureHarness:
                 weight_evidence = [_region(weight_el, weight_el.get("text", ""))]
                 null_reason = None
             else:
-                gross_weight = None
-                weight_evidence = []
-                null_reason = "not_present" if goods_lines else "missing_source_element"
+                ov_w, ov_w_ev, _ = search_text_field(
+                    parse_artifact, {"field_id": "gross_weight_kg", "document_type_id": "bill_of_lading"}
+                )
+                if ov_w is not None and ov_w_ev:
+                    gross_weight = format(Decimal(ov_w.replace(",", "")), ".2f")
+                    weight_evidence = ov_w_ev
+                    null_reason = None
+                else:
+                    gross_weight = None
+                    weight_evidence = []
+                    null_reason = "not_present" if goods_lines else "missing_source_element"
         else:
             gross_weight = format(Decimal(footer_weight["quote"].replace(",", "")), ".2f")
             weight_evidence = [footer_weight]
@@ -234,17 +285,17 @@ class BillOfLadingFixtureHarness:
             else None
         )
         return {
-            "bl_number": _text_field(e03, bl_number),
-            "booking_number": _text_field(e04, booking),
-            "shipper_name": _text_field(e05, shipper),
-            "consignee_name": _text_field(e06, consignee_val, consignee_text, consignee_null_reason),
-            "notify_party": _text_field(e07, notify),
+            "bl_number": _overlay_or_text("bl_number", e03, bl_number),
+            "booking_number": _overlay_or_text("booking_number", e04, booking),
+            "shipper_name": _overlay_or_text("shipper_name", e05, shipper),
+            "consignee_name": _overlay_or_text("consignee_name", e06, consignee_val, consignee_text, consignee_null_reason),
+            "notify_party": _overlay_or_text("notify_party", e07, notify),
             "issued_to_order": _text_field(e06, issued_to_order, consignee_text),
-            "vessel_name": _text_field(e08, vessel, f"Vessel: {vessel}" if vessel else None),
-            "voyage_number": _text_field(e08, voyage, f"Voyage: {voyage}" if voyage else None),
-            "port_of_loading": _text_field(e09, pol_val, e09.get("text") if e09 else None),
-            "port_of_discharge": _text_field(e09_dis, pod_val, e09_dis.get("text") if e09_dis else None),
-            "original_or_copy": _text_field(e02, original_or_copy, e02.get("text") if e02 else None),
+            "vessel_name": _overlay_or_text("vessel_name", e08, vessel, f"Vessel: {vessel}" if vessel else None),
+            "voyage_number": _overlay_or_text("voyage_number", e08, voyage, f"Voyage: {voyage}" if voyage else None),
+            "port_of_loading": _overlay_or_text("port_of_loading", e09, pol_val, e09.get("text") if e09 else None),
+            "port_of_discharge": _overlay_or_text("port_of_discharge", e09_dis, pod_val, e09_dis.get("text") if e09_dis else None),
+            "original_or_copy": _overlay_or_text("original_or_copy", e02, original_or_copy, e02.get("text") if e02 else None),
             "goods_lines": {
                 "normalized_value": goods_lines or None,
                 "null_reason": None if goods_lines else "missing_source_element",

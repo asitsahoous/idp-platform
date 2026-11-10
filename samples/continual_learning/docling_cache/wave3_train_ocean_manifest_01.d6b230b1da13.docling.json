@@ -1,0 +1,499 @@
+{
+  "pdf_filename": "wave3_train_ocean_manifest_01.pdf",
+  "source_sha256": "d6b230b1da137a2aae8bcb27c1fc856fc1d885bd9683eafd0247021c0946ce7e",
+  "parse_seconds": 7.25098,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-d6b230b1da137a2a",
+    "source_artifact_id": "pdf/wave3_train_ocean_manifest_01.pdf",
+    "source_sha256": "d6b230b1da137a2aae8bcb27c1fc856fc1d885bd9683eafd0247021c0946ce7e",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          264,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "OCEAN TRANSPORT MANIFEST"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          205,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Deepsea Carrier Dispatch Advice"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          323,
+          299
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "Document Copy: ORIGINAL"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          323,
+          299
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Manifest Ref: OMN-2026-801"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          323,
+          299
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Booking ID: MBK-2026-801"
+      },
+      {
+        "element_id": "docling-p1-t6",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          323,
+          299
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "Exporting"
+      },
+      {
+        "element_id": "docling-p1-t7",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          323,
+          299
+        ],
+        "reading_order": 7,
+        "kind": "text_block",
+        "text": "Shipper: Alpine Dairy AG"
+      },
+      {
+        "element_id": "docling-p1-t8",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          323,
+          299
+        ],
+        "reading_order": 8,
+        "kind": "text_block",
+        "text": "Consigned Order: TO THE ORDER OF HELVETIA TRADE BANK"
+      },
+      {
+        "element_id": "docling-p1-t9",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          323,
+          299
+        ],
+        "reading_order": 9,
+        "kind": "text_block",
+        "text": "Arrival Notify: Harbor Spices Pte"
+      },
+      {
+        "element_id": "docling-p1-t10",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          323,
+          299
+        ],
+        "reading_order": 10,
+        "kind": "text_block",
+        "text": "Ship Name: MAPLE LEAF"
+      },
+      {
+        "element_id": "docling-p1-t11",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          323,
+          299
+        ],
+        "reading_order": 11,
+        "kind": "text_block",
+        "text": "Voyage Ref: VY301"
+      },
+      {
+        "element_id": "docling-p1-t12",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          323,
+          299
+        ],
+        "reading_order": 12,
+        "kind": "text_block",
+        "text": "Load PortCode: Le Havre (FRLEH)"
+      },
+      {
+        "element_id": "docling-p1-t13",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          323,
+          299
+        ],
+        "reading_order": 13,
+        "kind": "text_block",
+        "text": "Discharge PortCode: New York (USNYC)"
+      },
+      {
+        "element_id": "docling-p1-t14",
+        "page": 1,
+        "bbox": [
+          31,
+          321,
+          179,
+          332
+        ],
+        "reading_order": 14,
+        "kind": "text_block",
+        "text": "Manifested Goods Schedule"
+      },
+      {
+        "element_id": "docling-p1-tbl1",
+        "page": 1,
+        "bbox": [
+          26,
+          336,
+          540,
+          418
+        ],
+        "reading_order": 15,
+        "kind": "table",
+        "rows": [
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r1c1",
+                "bbox": [
+                  31,
+                  343,
+                  50,
+                  352
+                ],
+                "text": "Line",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c2",
+                "bbox": [
+                  82,
+                  343,
+                  132,
+                  352
+                ],
+                "text": "Description",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c3",
+                "bbox": [
+                  229,
+                  343,
+                  256,
+                  352
+                ],
+                "text": "Marks",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c4",
+                "bbox": [
+                  308,
+                  343,
+                  351,
+                  352
+                ],
+                "text": "Packages",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c5",
+                "bbox": [
+                  371,
+                  343,
+                  418,
+                  352
+                ],
+                "text": "Weight KG",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c6",
+                "bbox": [
+                  456,
+                  343,
+                  512,
+                  352
+                ],
+                "text": "Volume CBM",
+                "row_type": "header"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r2c1",
+                "bbox": [
+                  31,
+                  363,
+                  37,
+                  372
+                ],
+                "text": "1"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c2",
+                "bbox": [
+                  82,
+                  363,
+                  192,
+                  372
+                ],
+                "text": "Aged alpine cheese wheels"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c3",
+                "bbox": [
+                  229,
+                  363,
+                  256,
+                  372
+                ],
+                "text": "AD-01"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c4",
+                "bbox": [
+                  308,
+                  363,
+                  319,
+                  372
+                ],
+                "text": "30"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c5",
+                "bbox": [
+                  371,
+                  363,
+                  399,
+                  372
+                ],
+                "text": "400.00"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c6",
+                "bbox": [
+                  456,
+                  363,
+                  474,
+                  372
+                ],
+                "text": "5.00"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r3c1",
+                "bbox": [
+                  31,
+                  383,
+                  37,
+                  392
+                ],
+                "text": "2"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c2",
+                "bbox": [
+                  82,
+                  383,
+                  170,
+                  392
+                ],
+                "text": "Cultured butter blocks"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c3",
+                "bbox": [
+                  229,
+                  383,
+                  256,
+                  392
+                ],
+                "text": "AD-02"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c4",
+                "bbox": [
+                  308,
+                  383,
+                  319,
+                  392
+                ],
+                "text": "20"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c5",
+                "bbox": [
+                  371,
+                  383,
+                  399,
+                  392
+                ],
+                "text": "240.00"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c6",
+                "bbox": [
+                  456,
+                  383,
+                  474,
+                  392
+                ],
+                "text": "3.00"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r4c1",
+                "bbox": [
+                  31,
+                  403,
+                  61,
+                  412
+                ],
+                "text": "TOTAL",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c2",
+                "bbox": [
+                  82,
+                  403,
+                  136,
+                  412
+                ],
+                "text": "Manifest sum",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c3",
+                "bbox": [
+                  229,
+                  403,
+                  233,
+                  412
+                ],
+                "text": "-",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c4",
+                "bbox": [
+                  308,
+                  403,
+                  319,
+                  412
+                ],
+                "text": "50",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c5",
+                "bbox": [
+                  371,
+                  403,
+                  399,
+                  412
+                ],
+                "text": "640.00",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c6",
+                "bbox": [
+                  456,
+                  403,
+                  474,
+                  412
+                ],
+                "text": "8.00",
+                "row_type": "total"
+              }
+            ]
+          }
+        ],
+        "text": "Line | Description | Marks | Packages | Weight KG | Volume CBM\n--- | --- | --- | --- | --- | ---\n1 | Aged alpine cheese wheels | AD-01 | 30 | 400.00 | 5.00\n2 | Cultured butter blocks | AD-02 | 20 | 240.00 | 3.00\nTOTAL | Manifest sum | - | 50 | 640.00 | 8.00"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 16,
+        "kind": "text_block",
+        "text": "## OCEAN TRANSPORT MANIFEST\n\n## Deepsea Carrier Dispatch Advice\n\nDocument Copy: ORIGINAL Manifest Ref: OMN-2026-801 Booking ID: MBK-2026-801 Exporting Shipper: Alpine Dairy AG Consigned Order: TO THE ORDER OF HELVETIA TRADE BANK Arrival Notify: Harbor Spices Pte Ship Name: MAPLE LEAF Voyage Ref: VY301 Load PortCode: Le Havre (FRLEH) Discharge PortCode: New York (USNYC)\n\n## Manifested Goods Schedule\n\n| Line   | Description               | Marks   |   Packages |   Weight KG |   Volume CBM |\n|--------|---------------------------|---------|------------|-------------|--------------|\n| 1      | Aged alpine cheese wheels | AD-01   |         30 |      400.00 |         5.00 |\n| 2      | Cultured butter blocks    | AD-02   |         20 |      240.00 |         3.00 |\n| TOTAL  | Manifest sum              | -       |         50 |      640.00 |         8.00 |"
+      }
+    ]
+  }
+}

@@ -47,7 +47,7 @@ class PackingListFixtureHarness:
         ]
         ordered = non_summary + [el for el in text_blocks if el not in non_summary]
 
-        def text(key: str, patterns: tuple[str, ...]) -> dict[str, Any]:
+        def text(key: str, field_id: str, patterns: tuple[str, ...]) -> dict[str, Any]:
             e = elements.get(key)
             if e is not None:
                 m = re.search(patterns[0], e.get("text", ""))
@@ -73,7 +73,14 @@ class PackingListFixtureHarness:
                                     "quote": line_s,
                                 }],
                             }
-            return {"normalized_value": None, "null_reason": "missing_source_element", "evidence": []}
+            from idp_platform.fixtures.declarative import search_text_field
+
+            ov_val, ov_ev, ov_null = search_text_field(
+                parse_artifact, {"field_id": field_id, "document_type_id": "packing_list"}
+            )
+            if ov_val is not None and ov_ev:
+                return {"normalized_value": ov_val, "null_reason": None, "evidence": ov_ev}
+            return {"normalized_value": None, "null_reason": ov_null or "missing_source_element", "evidence": []}
 
         if weight_val is None:
             for cand in ordered:
@@ -91,10 +98,19 @@ class PackingListFixtureHarness:
                         break
                 if weight_val is not None:
                     break
+            if weight_val is None:
+                from idp_platform.fixtures.declarative import search_text_field
+
+                ov_w, ov_w_ev, _ = search_text_field(
+                    parse_artifact, {"field_id": "gross_weight_kg", "document_type_id": "packing_list"}
+                )
+                if ov_w is not None and ov_w_ev:
+                    weight_val = format(Decimal(ov_w.replace(",", "")), f".{self.scale}f")
+                    weight_ev = ov_w_ev
 
         return {
-            "packing_list_number": text("pl_e01", (r"Packing List No:\s*(.+)$", r"Shipment\s+ref:\s*([^\n\r]+)")),
-            "beneficiary_name": text("pl_e02", (r"Beneficiary:\s*(.+)$", r"Seller:\s*([^\n\r]+)")),
+            "packing_list_number": text("pl_e01", "packing_list_number", (r"Packing List No:\s*(.+)$", r"Shipment\s+ref:\s*([^\n\r]+)")),
+            "beneficiary_name": text("pl_e02", "beneficiary_name", (r"Beneficiary:\s*(.+)$", r"Seller:\s*([^\n\r]+)")),
             "goods_lines": {
                 "normalized_value": rows or None,
                 "null_reason": None if rows else "missing_source_element",

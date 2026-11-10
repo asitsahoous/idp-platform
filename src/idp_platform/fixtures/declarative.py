@@ -64,6 +64,15 @@ def _normalize_extracted_value(field_id: str, raw_value: str) -> str:
     cleaned = raw_value.strip()
     if field_id in _DECIMAL_FIELDS:
         cleaned = cleaned.replace(",", "")
+        match = re.search(r"-?\d[\d,]*(?:\.\d+)?", cleaned)
+        if match:
+            return match.group(0).replace(",", "")
+    if field_id in {"port_of_loading", "port_of_discharge"}:
+        match = re.search(r"\(([A-Z]{5})\)", cleaned)
+        if match:
+            return match.group(1)
+        if re.fullmatch(r"[A-Z]{5}", cleaned):
+            return cleaned
     return cleaned
 
 
@@ -135,9 +144,16 @@ def _fallback_text_search(
 
 
 class DeclarativeFixtureHarness:
-    def __init__(self, contract: ElementContract, element_configs: dict[str, dict[str, Any]]) -> None:
+    def __init__(
+        self,
+        contract: ElementContract,
+        element_configs: dict[str, dict[str, Any]],
+        *,
+        document_type_id: str | None = None,
+    ) -> None:
         self.fields = contract["fields"]
         self.element_configs = element_configs
+        self.document_type_id = document_type_id
         for field in self.fields:
             if (field["kind"] not in {"Text", "CheckboxMarks", "Presence", "FreeText", "Handwriting"}
                     or "source_element_id" not in field or field["retry_eligible"]):
@@ -201,10 +217,15 @@ class DeclarativeFixtureHarness:
                         evidence = []
                         null_reason = "missing_source_element"
             else:
+                search_field = (
+                    {**field, "document_type_id": self.document_type_id}
+                    if self.document_type_id and "document_type_id" not in field
+                    else field
+                )
                 element = elements.get(field["source_element_id"])
                 if element is None:
                     if field["kind"] == "Text":
-                        value, evidence, null_reason = _fallback_text_search(parse_artifact, field)
+                        value, evidence, null_reason = _fallback_text_search(parse_artifact, search_field)
                     else:
                         value = None
                         evidence = []
@@ -227,7 +248,7 @@ class DeclarativeFixtureHarness:
                     elif "regex" in field:
                         match = re.search(field["regex"], text)
                         if match is None or match.group(1) is None:
-                            value, evidence, null_reason = _fallback_text_search(parse_artifact, field)
+                            value, evidence, null_reason = _fallback_text_search(parse_artifact, search_field)
                             if value is None:
                                 evidence = [{"element_id": element["element_id"], "page": element["page"],
                                              "bbox": element["bbox"], "quote": text}]

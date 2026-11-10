@@ -1,0 +1,865 @@
+{
+  "pdf_filename": "special_multipage_combined_lc_packet.pdf",
+  "source_sha256": "67626be81cdda91a1c5cf2cf60c1ee153d40513e9187e0cc8ee1dc3feaf81554",
+  "parse_seconds": 8.230244,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-67626be81cdda91a",
+    "source_artifact_id": "pdf/special_multipage_combined_lc_packet.pdf",
+    "source_sha256": "67626be81cdda91a1c5cf2cf60c1ee153d40513e9187e0cc8ee1dc3feaf81554",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      },
+      {
+        "page_number": 2,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      },
+      {
+        "page_number": 3,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          143,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "SALES ADVICE"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          225,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Settlement Schedule & Export Billing"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          207,
+          220
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "Inv Ref: SA-2026-2001"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          207,
+          220
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Vendor: Northwind Trading Ltd"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          207,
+          220
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Currency: USD"
+      },
+      {
+        "element_id": "docling-p1-t6",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          207,
+          220
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "Grand Sum: 5000.00"
+      },
+      {
+        "element_id": "docling-p1-t7",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          207,
+          220
+        ],
+        "reading_order": 7,
+        "kind": "text_block",
+        "text": "Load Harbour: Vancouver (CAVAN)"
+      },
+      {
+        "element_id": "docling-p1-t8",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          207,
+          220
+        ],
+        "reading_order": 8,
+        "kind": "text_block",
+        "text": "Discharge Harbour: Singapore (SGSIN)"
+      },
+      {
+        "element_id": "docling-p2-t1",
+        "page": 2,
+        "bbox": [
+          31,
+          56,
+          135,
+          71
+        ],
+        "reading_order": 9,
+        "kind": "text_block",
+        "text": "SEA WAYBILL"
+      },
+      {
+        "element_id": "docling-p2-t2",
+        "page": 2,
+        "bbox": [
+          31,
+          81,
+          182,
+          93
+        ],
+        "reading_order": 10,
+        "kind": "text_block",
+        "text": "Ocean Carrier Cargo Receipt"
+      },
+      {
+        "element_id": "docling-p2-t3",
+        "page": 2,
+        "bbox": [
+          31,
+          110,
+          336,
+          299
+        ],
+        "reading_order": 11,
+        "kind": "text_block",
+        "text": "Form Status: ORIGINAL"
+      },
+      {
+        "element_id": "docling-p2-t4",
+        "page": 2,
+        "bbox": [
+          31,
+          110,
+          336,
+          299
+        ],
+        "reading_order": 12,
+        "kind": "text_block",
+        "text": "Waybill Ref: SWB-2026-751"
+      },
+      {
+        "element_id": "docling-p2-t5",
+        "page": 2,
+        "bbox": [
+          31,
+          110,
+          336,
+          299
+        ],
+        "reading_order": 13,
+        "kind": "text_block",
+        "text": "Book Ref: BK-2026-751"
+      },
+      {
+        "element_id": "docling-p2-t6",
+        "page": 2,
+        "bbox": [
+          31,
+          110,
+          336,
+          299
+        ],
+        "reading_order": 14,
+        "kind": "text_block",
+        "text": "Consignor: Northwind Trading Ltd"
+      },
+      {
+        "element_id": "docling-p2-t7",
+        "page": 2,
+        "bbox": [
+          31,
+          110,
+          336,
+          299
+        ],
+        "reading_order": 15,
+        "kind": "text_block",
+        "text": "Order Party: TO THE ORDER OF SINGAPORE COMMERCE BANK"
+      },
+      {
+        "element_id": "docling-p2-t8",
+        "page": 2,
+        "bbox": [
+          31,
+          110,
+          336,
+          299
+        ],
+        "reading_order": 16,
+        "kind": "text_block",
+        "text": "Notify Contact: Lion City Medical Supplies Pte"
+      },
+      {
+        "element_id": "docling-p2-t9",
+        "page": 2,
+        "bbox": [
+          31,
+          110,
+          336,
+          299
+        ],
+        "reading_order": 17,
+        "kind": "text_block",
+        "text": "Ship Name: IRONBOUND"
+      },
+      {
+        "element_id": "docling-p2-t10",
+        "page": 2,
+        "bbox": [
+          31,
+          110,
+          336,
+          299
+        ],
+        "reading_order": 18,
+        "kind": "text_block",
+        "text": "Voyage Code: V501E"
+      },
+      {
+        "element_id": "docling-p2-t11",
+        "page": 2,
+        "bbox": [
+          31,
+          110,
+          336,
+          299
+        ],
+        "reading_order": 19,
+        "kind": "text_block",
+        "text": "Load Harbour: Vancouver (CAVAN)"
+      },
+      {
+        "element_id": "docling-p2-t12",
+        "page": 2,
+        "bbox": [
+          31,
+          110,
+          336,
+          299
+        ],
+        "reading_order": 20,
+        "kind": "text_block",
+        "text": "Discharge Harbour: Singapore (SGSIN)"
+      },
+      {
+        "element_id": "docling-p2-t13",
+        "page": 2,
+        "bbox": [
+          31,
+          321,
+          123,
+          332
+        ],
+        "reading_order": 21,
+        "kind": "text_block",
+        "text": "Cargo Particulars"
+      },
+      {
+        "element_id": "docling-p2-tbl1",
+        "page": 2,
+        "bbox": [
+          26,
+          336,
+          539,
+          418
+        ],
+        "reading_order": 22,
+        "kind": "table",
+        "rows": [
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p2-tbl1-r1c1",
+                "bbox": [
+                  31,
+                  343,
+                  50,
+                  352
+                ],
+                "text": "Line",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r1c2",
+                "bbox": [
+                  82,
+                  343,
+                  132,
+                  352
+                ],
+                "text": "Description",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r1c3",
+                "bbox": [
+                  229,
+                  343,
+                  256,
+                  352
+                ],
+                "text": "Marks",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r1c4",
+                "bbox": [
+                  308,
+                  343,
+                  351,
+                  352
+                ],
+                "text": "Packages",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r1c5",
+                "bbox": [
+                  371,
+                  343,
+                  418,
+                  352
+                ],
+                "text": "Weight KG",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r1c6",
+                "bbox": [
+                  456,
+                  343,
+                  512,
+                  352
+                ],
+                "text": "Volume CBM",
+                "row_type": "header"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p2-tbl1-r2c1",
+                "bbox": [
+                  31,
+                  363,
+                  37,
+                  372
+                ],
+                "text": "1"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r2c2",
+                "bbox": [
+                  82,
+                  363,
+                  170,
+                  372
+                ],
+                "text": "Surgical gloves sterile"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r2c3",
+                "bbox": [
+                  229,
+                  363,
+                  258,
+                  372
+                ],
+                "text": "NW-01"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r2c4",
+                "bbox": [
+                  308,
+                  363,
+                  319,
+                  372
+                ],
+                "text": "50"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r2c5",
+                "bbox": [
+                  371,
+                  363,
+                  399,
+                  372
+                ],
+                "text": "750.00"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r2c6",
+                "bbox": [
+                  456,
+                  363,
+                  479,
+                  372
+                ],
+                "text": "12.50"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p2-tbl1-r3c1",
+                "bbox": [
+                  31,
+                  383,
+                  37,
+                  392
+                ],
+                "text": "2"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r3c2",
+                "bbox": [
+                  82,
+                  383,
+                  158,
+                  392
+                ],
+                "text": "Exam nitrile gloves"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r3c3",
+                "bbox": [
+                  229,
+                  383,
+                  258,
+                  392
+                ],
+                "text": "NW-02"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r3c4",
+                "bbox": [
+                  308,
+                  383,
+                  319,
+                  392
+                ],
+                "text": "40"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r3c5",
+                "bbox": [
+                  371,
+                  383,
+                  399,
+                  392
+                ],
+                "text": "500.00"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r3c6",
+                "bbox": [
+                  456,
+                  383,
+                  474,
+                  392
+                ],
+                "text": "8.00"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p2-tbl1-r4c1",
+                "bbox": [
+                  31,
+                  403,
+                  61,
+                  412
+                ],
+                "text": "TOTAL",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r4c2",
+                "bbox": [
+                  82,
+                  403,
+                  114,
+                  412
+                ],
+                "text": "All lines",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r4c3",
+                "bbox": [
+                  229,
+                  403,
+                  233,
+                  412
+                ],
+                "text": "-",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r4c4",
+                "bbox": [
+                  308,
+                  403,
+                  319,
+                  412
+                ],
+                "text": "90",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r4c5",
+                "bbox": [
+                  371,
+                  403,
+                  404,
+                  412
+                ],
+                "text": "1250.00",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p2-tbl1-r4c6",
+                "bbox": [
+                  456,
+                  403,
+                  479,
+                  412
+                ],
+                "text": "20.50",
+                "row_type": "total"
+              }
+            ]
+          }
+        ],
+        "text": "Line | Description | Marks | Packages | Weight KG | Volume CBM\n--- | --- | --- | --- | --- | ---\n1 | Surgical gloves sterile | NW-01 | 50 | 750.00 | 12.50\n2 | Exam nitrile gloves | NW-02 | 40 | 500.00 | 8.00\nTOTAL | All lines | - | 90 | 1250.00 | 20.50"
+      },
+      {
+        "element_id": "docling-p3-t1",
+        "page": 3,
+        "bbox": [
+          31,
+          56,
+          228,
+          71
+        ],
+        "reading_order": 23,
+        "kind": "text_block",
+        "text": "CONTAINER TALLY SHEET"
+      },
+      {
+        "element_id": "docling-p3-t2",
+        "page": 3,
+        "bbox": [
+          31,
+          81,
+          232,
+          93
+        ],
+        "reading_order": 24,
+        "kind": "text_block",
+        "text": "Export Dispatch & Unit Weight Record"
+      },
+      {
+        "element_id": "docling-p3-t3",
+        "page": 3,
+        "bbox": [
+          31,
+          110,
+          209,
+          160
+        ],
+        "reading_order": 25,
+        "kind": "text_block",
+        "text": "Pack Ref: PS-2026-951"
+      },
+      {
+        "element_id": "docling-p3-t4",
+        "page": 3,
+        "bbox": [
+          31,
+          110,
+          209,
+          160
+        ],
+        "reading_order": 26,
+        "kind": "text_block",
+        "text": "Consignor Entity: Northwind Trading Ltd"
+      },
+      {
+        "element_id": "docling-p3-t5",
+        "page": 3,
+        "bbox": [
+          31,
+          110,
+          209,
+          160
+        ],
+        "reading_order": 27,
+        "kind": "text_block",
+        "text": "Cargo Weight: 1250.00"
+      },
+      {
+        "element_id": "docling-p3-t6",
+        "page": 3,
+        "bbox": [
+          31,
+          182,
+          145,
+          193
+        ],
+        "reading_order": 28,
+        "kind": "text_block",
+        "text": "Unit Load Breakdown"
+      },
+      {
+        "element_id": "docling-p3-tbl1",
+        "page": 3,
+        "bbox": [
+          26,
+          197,
+          526,
+          279
+        ],
+        "reading_order": 29,
+        "kind": "table",
+        "rows": [
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p3-tbl1-r1c1",
+                "bbox": [
+                  31,
+                  204,
+                  50,
+                  213
+                ],
+                "text": "Line",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p3-tbl1-r1c2",
+                "bbox": [
+                  102,
+                  204,
+                  152,
+                  213
+                ],
+                "text": "Description",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p3-tbl1-r1c3",
+                "bbox": [
+                  399,
+                  204,
+                  475,
+                  213
+                ],
+                "text": "Gross Weight KG",
+                "row_type": "header"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p3-tbl1-r2c1",
+                "bbox": [
+                  31,
+                  224,
+                  37,
+                  233
+                ],
+                "text": "1"
+              },
+              {
+                "cell_id": "docling-p3-tbl1-r2c2",
+                "bbox": [
+                  102,
+                  224,
+                  190,
+                  233
+                ],
+                "text": "Surgical gloves sterile"
+              },
+              {
+                "cell_id": "docling-p3-tbl1-r2c3",
+                "bbox": [
+                  399,
+                  224,
+                  428,
+                  233
+                ],
+                "text": "750.00"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p3-tbl1-r3c1",
+                "bbox": [
+                  31,
+                  244,
+                  37,
+                  253
+                ],
+                "text": "2"
+              },
+              {
+                "cell_id": "docling-p3-tbl1-r3c2",
+                "bbox": [
+                  102,
+                  244,
+                  178,
+                  253
+                ],
+                "text": "Exam nitrile gloves"
+              },
+              {
+                "cell_id": "docling-p3-tbl1-r3c3",
+                "bbox": [
+                  399,
+                  244,
+                  428,
+                  253
+                ],
+                "text": "500.00"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p3-tbl1-r4c1",
+                "bbox": [
+                  31,
+                  264,
+                  61,
+                  273
+                ],
+                "text": "TOTAL",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p3-tbl1-r4c2",
+                "bbox": [
+                  102,
+                  264,
+                  186,
+                  273
+                ],
+                "text": "Total Packed Weight",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p3-tbl1-r4c3",
+                "bbox": [
+                  399,
+                  264,
+                  433,
+                  273
+                ],
+                "text": "1250.00",
+                "row_type": "total"
+              }
+            ]
+          }
+        ],
+        "text": "Line | Description | Gross Weight KG\n--- | --- | ---\n1 | Surgical gloves sterile | 750.00\n2 | Exam nitrile gloves | 500.00\nTOTAL | Total Packed Weight | 1250.00"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 30,
+        "kind": "text_block",
+        "text": "## SALES ADVICE\n\n## Settlement Schedule &amp; Export Billing\n\nInv Ref: SA-2026-2001 Vendor: Northwind Trading Ltd Currency: USD Grand Sum: 5000.00 Load Harbour: Vancouver (CAVAN) Discharge Harbour: Singapore (SGSIN)"
+      },
+      {
+        "element_id": "docling-p2-summary",
+        "page": 2,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 31,
+        "kind": "text_block",
+        "text": "## SEA WAYBILL\n\n## Ocean Carrier Cargo Receipt\n\nForm Status: ORIGINAL Waybill Ref: SWB-2026-751 Book Ref: BK-2026-751 Consignor: Northwind Trading Ltd Order Party: TO THE ORDER OF SINGAPORE COMMERCE BANK Notify Contact: Lion City Medical Supplies Pte Ship Name: IRONBOUND Voyage Code: V501E Load Harbour: Vancouver (CAVAN) Discharge Harbour: Singapore (SGSIN)\n\n## Cargo Particulars\n\n| Line   | Description             | Marks   |   Packages |   Weight KG |   Volume CBM |\n|--------|-------------------------|---------|------------|-------------|--------------|\n| 1      | Surgical gloves sterile | NW-01   |         50 |      750.00 |        12.50 |\n| 2      | Exam nitrile gloves     | NW-02   |         40 |      500.00 |         8.00 |\n| TOTAL  | All lines               | -       |         90 |     1250.00 |        20.50 |"
+      },
+      {
+        "element_id": "docling-p3-summary",
+        "page": 3,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 32,
+        "kind": "text_block",
+        "text": "## CONTAINER TALLY SHEET\n\n## Export Dispatch &amp; Unit Weight Record\n\nPack Ref: PS-2026-951 Consignor Entity: Northwind Trading Ltd Cargo Weight: 1250.00\n\n## Unit Load Breakdown\n\n| Line   | Description             |   Gross Weight KG |\n|--------|-------------------------|-------------------|\n| 1      | Surgical gloves sterile |            750.00 |\n| 2      | Exam nitrile gloves     |            500.00 |\n| TOTAL  | Total Packed Weight     |           1250.00 |"
+      }
+    ]
+  }
+}

@@ -1,0 +1,486 @@
+{
+  "pdf_filename": "wave2_train_sea_waybill_02.pdf",
+  "source_sha256": "840b1fa35bf0552052c45807cd593ef9d3a09fcee3e42aa58c648448b398b114",
+  "parse_seconds": 7.260142,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-840b1fa35bf05520",
+    "source_artifact_id": "pdf/wave2_train_sea_waybill_02.pdf",
+    "source_sha256": "840b1fa35bf0552052c45807cd593ef9d3a09fcee3e42aa58c648448b398b114",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          135,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "SEA WAYBILL"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          182,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Ocean Carrier Cargo Receipt"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          316,
+          299
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "Form Status: ORIGINAL"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          316,
+          299
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Waybill Ref: SWB-2026-702"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          316,
+          299
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Book Ref: BK-2026-702"
+      },
+      {
+        "element_id": "docling-p1-t6",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          316,
+          299
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "Consignor: Contoso Exports GmbH"
+      },
+      {
+        "element_id": "docling-p1-t7",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          316,
+          299
+        ],
+        "reading_order": 7,
+        "kind": "text_block",
+        "text": "Order Party: TO THE ORDER OF NORDIC COMMERCE BANK"
+      },
+      {
+        "element_id": "docling-p1-t8",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          316,
+          299
+        ],
+        "reading_order": 8,
+        "kind": "text_block",
+        "text": "Notify Contact: Delta Industrial Rotterdam BV"
+      },
+      {
+        "element_id": "docling-p1-t9",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          316,
+          299
+        ],
+        "reading_order": 9,
+        "kind": "text_block",
+        "text": "Ship Name: RED HERRING"
+      },
+      {
+        "element_id": "docling-p1-t10",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          316,
+          299
+        ],
+        "reading_order": 10,
+        "kind": "text_block",
+        "text": "Voyage Code: V204W"
+      },
+      {
+        "element_id": "docling-p1-t11",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          316,
+          299
+        ],
+        "reading_order": 11,
+        "kind": "text_block",
+        "text": "Load Harbour: Hamburg (DEHAM)"
+      },
+      {
+        "element_id": "docling-p1-t12",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          316,
+          299
+        ],
+        "reading_order": 12,
+        "kind": "text_block",
+        "text": "Discharge Harbour: Rotterdam (NLRTM)"
+      },
+      {
+        "element_id": "docling-p1-t13",
+        "page": 1,
+        "bbox": [
+          31,
+          321,
+          123,
+          332
+        ],
+        "reading_order": 13,
+        "kind": "text_block",
+        "text": "Cargo Particulars"
+      },
+      {
+        "element_id": "docling-p1-tbl1",
+        "page": 1,
+        "bbox": [
+          26,
+          336,
+          539,
+          418
+        ],
+        "reading_order": 14,
+        "kind": "table",
+        "rows": [
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r1c1",
+                "bbox": [
+                  31,
+                  343,
+                  50,
+                  352
+                ],
+                "text": "Line",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c2",
+                "bbox": [
+                  82,
+                  343,
+                  132,
+                  352
+                ],
+                "text": "Description",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c3",
+                "bbox": [
+                  229,
+                  343,
+                  256,
+                  352
+                ],
+                "text": "Marks",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c4",
+                "bbox": [
+                  308,
+                  343,
+                  351,
+                  352
+                ],
+                "text": "Packages",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c5",
+                "bbox": [
+                  371,
+                  343,
+                  418,
+                  352
+                ],
+                "text": "Weight KG",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c6",
+                "bbox": [
+                  456,
+                  343,
+                  512,
+                  352
+                ],
+                "text": "Volume CBM",
+                "row_type": "header"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r2c1",
+                "bbox": [
+                  31,
+                  363,
+                  37,
+                  372
+                ],
+                "text": "1"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c2",
+                "bbox": [
+                  82,
+                  363,
+                  169,
+                  372
+                ],
+                "text": "Precision steel valves"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c3",
+                "bbox": [
+                  229,
+                  363,
+                  256,
+                  372
+                ],
+                "text": "CE-11"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c4",
+                "bbox": [
+                  308,
+                  363,
+                  319,
+                  372
+                ],
+                "text": "20"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c5",
+                "bbox": [
+                  371,
+                  363,
+                  399,
+                  372
+                ],
+                "text": "600.00"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c6",
+                "bbox": [
+                  456,
+                  363,
+                  474,
+                  372
+                ],
+                "text": "4.20"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r3c1",
+                "bbox": [
+                  31,
+                  383,
+                  37,
+                  392
+                ],
+                "text": "2"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c2",
+                "bbox": [
+                  82,
+                  383,
+                  151,
+                  392
+                ],
+                "text": "Flange couplings"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c3",
+                "bbox": [
+                  229,
+                  383,
+                  256,
+                  392
+                ],
+                "text": "CE-12"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c4",
+                "bbox": [
+                  308,
+                  383,
+                  319,
+                  392
+                ],
+                "text": "15"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c5",
+                "bbox": [
+                  371,
+                  383,
+                  399,
+                  392
+                ],
+                "text": "320.00"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c6",
+                "bbox": [
+                  456,
+                  383,
+                  474,
+                  392
+                ],
+                "text": "2.10"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r4c1",
+                "bbox": [
+                  31,
+                  403,
+                  61,
+                  412
+                ],
+                "text": "TOTAL",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c2",
+                "bbox": [
+                  82,
+                  403,
+                  114,
+                  412
+                ],
+                "text": "All lines",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c3",
+                "bbox": [
+                  229,
+                  403,
+                  233,
+                  412
+                ],
+                "text": "-",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c4",
+                "bbox": [
+                  308,
+                  403,
+                  319,
+                  412
+                ],
+                "text": "35",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c5",
+                "bbox": [
+                  371,
+                  403,
+                  399,
+                  412
+                ],
+                "text": "920.00",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c6",
+                "bbox": [
+                  456,
+                  403,
+                  474,
+                  412
+                ],
+                "text": "6.30",
+                "row_type": "total"
+              }
+            ]
+          }
+        ],
+        "text": "Line | Description | Marks | Packages | Weight KG | Volume CBM\n--- | --- | --- | --- | --- | ---\n1 | Precision steel valves | CE-11 | 20 | 600.00 | 4.20\n2 | Flange couplings | CE-12 | 15 | 320.00 | 2.10\nTOTAL | All lines | - | 35 | 920.00 | 6.30"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 15,
+        "kind": "text_block",
+        "text": "## SEA WAYBILL\n\n## Ocean Carrier Cargo Receipt\n\nForm Status: ORIGINAL Waybill Ref: SWB-2026-702 Book Ref: BK-2026-702 Consignor: Contoso Exports GmbH Order Party: TO THE ORDER OF NORDIC COMMERCE BANK Notify Contact: Delta Industrial Rotterdam BV Ship Name: RED HERRING Voyage Code: V204W Load Harbour: Hamburg (DEHAM) Discharge Harbour: Rotterdam (NLRTM)\n\n## Cargo Particulars\n\n| Line   | Description            | Marks   |   Packages |   Weight KG |   Volume CBM |\n|--------|------------------------|---------|------------|-------------|--------------|\n| 1      | Precision steel valves | CE-11   |         20 |      600.00 |         4.20 |\n| 2      | Flange couplings       | CE-12   |         15 |      320.00 |         2.10 |\n| TOTAL  | All lines              | -       |         35 |      920.00 |         6.30 |"
+      }
+    ]
+  }
+}

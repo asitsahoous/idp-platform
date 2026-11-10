@@ -55,7 +55,7 @@ def _split_line_segments(text: str) -> list[str]:
         if not cleaned:
             continue
         parts = re.split(
-            r"\s+(?=(?:Invoice\s+No|Invoice\s+Total|Total|Date|Incoterms|Seller|Buyer|Beneficiary|Exporter|Insurer|Insured(?:\s+value(?:\s*\([A-Z]{3}\))?)?|Policy\s+(?:holder|number|/)|Effective\s+date|Expiry\s+date|Sum\s+Insured|Coverage\s+(?:Basis|Status)|Port\s+of\s+(?:Loading|Discharge)|Currency|B/L\s+No|Booking\s+No|Shipper|Consignee|Notify\s+Party|Vessel|Voyage|Packing\s+List\s+No|Gross\s+[Ww]eight|Total\s+cartons|Shipment\s+ref|COO\s+Ref|Certificate\s+(?:No|Number)|Country\s+of\s+[Oo]rigin|HS\s+Code)\s*:)",
+            r"\s+(?=(?:Invoice\s+No|Inv\s+Ref|Advice\s+No|Invoice\s+Total|Grand\s+Sum|Net\s+Due|Total|Date|Incoterms|Seller|Vendor|Payee|Buyer|Beneficiary|Exporter|Exporting\s+(?:Beneficiary|Shipper)|Consignor(?:\s+Entity)?|Order\s+Party|Consigned\s+Order|Form\s+Status|Document\s+Copy|Insurer|Underwriter|Insured(?:\s+value(?:\s*\([A-Z]{3}\))?)?|Assured\s+Party|Policy\s+(?:holder|number|/)|Bordereau\s+Ref|Effective\s+date|Expiry\s+date|Sum\s+Insured|Covered\s+Valuation|Coverage\s+(?:Basis|Status)|Basis\s+Pct|Port\s+of\s+(?:Loading|Discharge)|Load\s+(?:Harbour|PortCode)|Discharge\s+(?:Harbour|PortCode)|Currency|B/L\s+No|Waybill\s+Ref|Manifest\s+Ref|Booking\s+(?:No|ID)|Book\s+Ref|Shipper|Consignee|Notify\s+(?:Party|Contact)|Arrival\s+Notify|Vessel|Ship\s+Name|Voyage(?:\s+(?:Code|Ref))?|Packing\s+List\s+No|Pack\s+Ref|Gross\s+[Ww]eight|Cargo\s+Weight|Total\s+cartons|Units\s+Count|Shipment\s+ref|COO\s+Ref|Origin\s+Cert\s+Ref|Certificate\s+(?:No|Number)|Country\s+of\s+[Oo]rigin|Manufactured\s+Country|HS\s+Code|WR\s+No|Depositor|Bonded\s+Location)\s*:)",
             cleaned,
             flags=re.IGNORECASE,
         )

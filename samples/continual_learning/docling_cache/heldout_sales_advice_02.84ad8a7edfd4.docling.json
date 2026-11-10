@@ -1,0 +1,138 @@
+{
+  "pdf_filename": "heldout_sales_advice_02.pdf",
+  "source_sha256": "84ad8a7edfd475bf4550c13f52b8d32b9e71db71248d31a7df6ebb1e677e63b0",
+  "parse_seconds": 6.826101,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-84ad8a7edfd475bf",
+    "source_artifact_id": "pdf/heldout_sales_advice_02.pdf",
+    "source_sha256": "84ad8a7edfd475bf4550c13f52b8d32b9e71db71248d31a7df6ebb1e677e63b0",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          143,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "SALES ADVICE"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          225,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Settlement Schedule & Export Billing"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          204,
+          220
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "Inv Ref: SA-2026-2002"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          204,
+          220
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Vendor: Prairie Grain Co"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          204,
+          220
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Currency: CAD"
+      },
+      {
+        "element_id": "docling-p1-t6",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          204,
+          220
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "Grand Sum: 3100.00"
+      },
+      {
+        "element_id": "docling-p1-t7",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          204,
+          220
+        ],
+        "reading_order": 7,
+        "kind": "text_block",
+        "text": "Load Harbour: Vancouver (CAVAN)"
+      },
+      {
+        "element_id": "docling-p1-t8",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          204,
+          220
+        ],
+        "reading_order": 8,
+        "kind": "text_block",
+        "text": "Discharge Harbour: Houston (USHOU)"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 9,
+        "kind": "text_block",
+        "text": "## SALES ADVICE\n\n## Settlement Schedule &amp; Export Billing\n\nInv Ref: SA-2026-2002 Vendor: Prairie Grain Co Currency: CAD Grand Sum: 3100.00 Load Harbour: Vancouver (CAVAN) Discharge Harbour: Houston (USHOU)"
+      }
+    ]
+  }
+}

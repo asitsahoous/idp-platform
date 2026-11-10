@@ -1,0 +1,112 @@
+{
+  "pdf_filename": "wave2_train_origin_decl_02.pdf",
+  "source_sha256": "c3559f9232707bc440d31ce3f6bb8a6c40eee73d52fed2fcac0265d88fc8bc7e",
+  "parse_seconds": 6.474201,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-c3559f9232707bc4",
+    "source_artifact_id": "pdf/wave2_train_origin_decl_02.pdf",
+    "source_sha256": "c3559f9232707bc440d31ce3f6bb8a6c40eee73d52fed2fcac0265d88fc8bc7e",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          279,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "CHAMBER ORIGIN DECLARATION"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          211,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Export Goods Provenance Record"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          237,
+          160
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "Origin Cert Ref: COD-2026-502"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          237,
+          160
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Exporting"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          237,
+          160
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Beneficiary: Contoso Exports GmbH"
+      },
+      {
+        "element_id": "docling-p1-t6",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          237,
+          160
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "Manufactured Country: GERMANY"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 7,
+        "kind": "text_block",
+        "text": "## CHAMBER ORIGIN DECLARATION\n\n## Export Goods Provenance Record\n\nOrigin Cert Ref: COD-2026-502 Exporting Beneficiary: Contoso Exports GmbH Manufactured Country: GERMANY"
+      }
+    ]
+  }
+}

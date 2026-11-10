@@ -1,0 +1,499 @@
+{
+  "pdf_filename": "heldout_ocean_manifest_01.pdf",
+  "source_sha256": "a11ecab84310108b23b83ce53006f76e7aa1e1560d1cd653e6271be21203290a",
+  "parse_seconds": 7.304279,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-a11ecab84310108b",
+    "source_artifact_id": "pdf/heldout_ocean_manifest_01.pdf",
+    "source_sha256": "a11ecab84310108b23b83ce53006f76e7aa1e1560d1cd653e6271be21203290a",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          264,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "OCEAN TRANSPORT MANIFEST"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          205,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Deepsea Carrier Dispatch Advice"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          341,
+          299
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "Document Copy: ORIGINAL"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          341,
+          299
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Manifest Ref: OMN-2026-851"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          341,
+          299
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Booking ID: MBK-2026-851"
+      },
+      {
+        "element_id": "docling-p1-t6",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          341,
+          299
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "Exporting"
+      },
+      {
+        "element_id": "docling-p1-t7",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          341,
+          299
+        ],
+        "reading_order": 7,
+        "kind": "text_block",
+        "text": "Shipper: Wayne Imports Ltd"
+      },
+      {
+        "element_id": "docling-p1-t8",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          341,
+          299
+        ],
+        "reading_order": 8,
+        "kind": "text_block",
+        "text": "Consigned Order: TO THE ORDER OF ATLANTIC CLEARING BANK"
+      },
+      {
+        "element_id": "docling-p1-t9",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          341,
+          299
+        ],
+        "reading_order": 9,
+        "kind": "text_block",
+        "text": "Arrival Notify: Gotham Distribution LLC"
+      },
+      {
+        "element_id": "docling-p1-t10",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          341,
+          299
+        ],
+        "reading_order": 10,
+        "kind": "text_block",
+        "text": "Ship Name: GREEN ISTHMUS"
+      },
+      {
+        "element_id": "docling-p1-t11",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          341,
+          299
+        ],
+        "reading_order": 11,
+        "kind": "text_block",
+        "text": "Voyage Ref: VY401"
+      },
+      {
+        "element_id": "docling-p1-t12",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          341,
+          299
+        ],
+        "reading_order": 12,
+        "kind": "text_block",
+        "text": "Load PortCode: Le Havre (FRLEH)"
+      },
+      {
+        "element_id": "docling-p1-t13",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          341,
+          299
+        ],
+        "reading_order": 13,
+        "kind": "text_block",
+        "text": "Discharge PortCode: Houston (USHOU)"
+      },
+      {
+        "element_id": "docling-p1-t14",
+        "page": 1,
+        "bbox": [
+          31,
+          321,
+          179,
+          332
+        ],
+        "reading_order": 14,
+        "kind": "text_block",
+        "text": "Manifested Goods Schedule"
+      },
+      {
+        "element_id": "docling-p1-tbl1",
+        "page": 1,
+        "bbox": [
+          26,
+          336,
+          540,
+          418
+        ],
+        "reading_order": 15,
+        "kind": "table",
+        "rows": [
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r1c1",
+                "bbox": [
+                  31,
+                  343,
+                  50,
+                  352
+                ],
+                "text": "Line",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c2",
+                "bbox": [
+                  82,
+                  343,
+                  132,
+                  352
+                ],
+                "text": "Description",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c3",
+                "bbox": [
+                  229,
+                  343,
+                  256,
+                  352
+                ],
+                "text": "Marks",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c4",
+                "bbox": [
+                  308,
+                  343,
+                  351,
+                  352
+                ],
+                "text": "Packages",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c5",
+                "bbox": [
+                  371,
+                  343,
+                  418,
+                  352
+                ],
+                "text": "Weight KG",
+                "row_type": "header"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r1c6",
+                "bbox": [
+                  456,
+                  343,
+                  512,
+                  352
+                ],
+                "text": "Volume CBM",
+                "row_type": "header"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r2c1",
+                "bbox": [
+                  31,
+                  363,
+                  37,
+                  372
+                ],
+                "text": "1"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c2",
+                "bbox": [
+                  82,
+                  363,
+                  188,
+                  372
+                ],
+                "text": "Optical sensor assemblies"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c3",
+                "bbox": [
+                  229,
+                  363,
+                  254,
+                  372
+                ],
+                "text": "WI-01"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c4",
+                "bbox": [
+                  308,
+                  363,
+                  319,
+                  372
+                ],
+                "text": "25"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c5",
+                "bbox": [
+                  371,
+                  363,
+                  399,
+                  372
+                ],
+                "text": "520.00"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r2c6",
+                "bbox": [
+                  456,
+                  363,
+                  474,
+                  372
+                ],
+                "text": "6.00"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r3c1",
+                "bbox": [
+                  31,
+                  383,
+                  37,
+                  392
+                ],
+                "text": "2"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c2",
+                "bbox": [
+                  82,
+                  383,
+                  171,
+                  392
+                ],
+                "text": "Carbon fiber housings"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c3",
+                "bbox": [
+                  229,
+                  383,
+                  254,
+                  392
+                ],
+                "text": "WI-02"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c4",
+                "bbox": [
+                  308,
+                  383,
+                  319,
+                  392
+                ],
+                "text": "18"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c5",
+                "bbox": [
+                  371,
+                  383,
+                  399,
+                  392
+                ],
+                "text": "360.00"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r3c6",
+                "bbox": [
+                  456,
+                  383,
+                  474,
+                  392
+                ],
+                "text": "4.50"
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "cell_id": "docling-p1-tbl1-r4c1",
+                "bbox": [
+                  31,
+                  403,
+                  61,
+                  412
+                ],
+                "text": "TOTAL",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c2",
+                "bbox": [
+                  82,
+                  403,
+                  136,
+                  412
+                ],
+                "text": "Manifest sum",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c3",
+                "bbox": [
+                  229,
+                  403,
+                  233,
+                  412
+                ],
+                "text": "-",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c4",
+                "bbox": [
+                  308,
+                  403,
+                  319,
+                  412
+                ],
+                "text": "43",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c5",
+                "bbox": [
+                  371,
+                  403,
+                  399,
+                  412
+                ],
+                "text": "880.00",
+                "row_type": "total"
+              },
+              {
+                "cell_id": "docling-p1-tbl1-r4c6",
+                "bbox": [
+                  456,
+                  403,
+                  479,
+                  412
+                ],
+                "text": "10.50",
+                "row_type": "total"
+              }
+            ]
+          }
+        ],
+        "text": "Line | Description | Marks | Packages | Weight KG | Volume CBM\n--- | --- | --- | --- | --- | ---\n1 | Optical sensor assemblies | WI-01 | 25 | 520.00 | 6.00\n2 | Carbon fiber housings | WI-02 | 18 | 360.00 | 4.50\nTOTAL | Manifest sum | - | 43 | 880.00 | 10.50"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 16,
+        "kind": "text_block",
+        "text": "## OCEAN TRANSPORT MANIFEST\n\n## Deepsea Carrier Dispatch Advice\n\nDocument Copy: ORIGINAL Manifest Ref: OMN-2026-851 Booking ID: MBK-2026-851 Exporting Shipper: Wayne Imports Ltd Consigned Order: TO THE ORDER OF ATLANTIC CLEARING BANK Arrival Notify: Gotham Distribution LLC Ship Name: GREEN ISTHMUS Voyage Ref: VY401 Load PortCode: Le Havre (FRLEH) Discharge PortCode: Houston (USHOU)\n\n## Manifested Goods Schedule\n\n| Line   | Description               | Marks   |   Packages |   Weight KG |   Volume CBM |\n|--------|---------------------------|---------|------------|-------------|--------------|\n| 1      | Optical sensor assemblies | WI-01   |         25 |      520.00 |         6.00 |\n| 2      | Carbon fiber housings     | WI-02   |         18 |      360.00 |         4.50 |\n| TOTAL  | Manifest sum              | -       |         43 |      880.00 |        10.50 |"
+      }
+    ]
+  }
+}

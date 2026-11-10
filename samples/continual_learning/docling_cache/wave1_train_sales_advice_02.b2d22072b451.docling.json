@@ -1,0 +1,138 @@
+{
+  "pdf_filename": "wave1_train_sales_advice_02.pdf",
+  "source_sha256": "b2d22072b451eb7e2c0c150a7efe9906eda6db43c514bde7bb1543c2acd6a616",
+  "parse_seconds": 6.511711,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-b2d22072b451eb7e",
+    "source_artifact_id": "pdf/wave1_train_sales_advice_02.pdf",
+    "source_sha256": "b2d22072b451eb7e2c0c150a7efe9906eda6db43c514bde7bb1543c2acd6a616",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          143,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "SALES ADVICE"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          225,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Settlement Schedule & Export Billing"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          212,
+          220
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "Inv Ref: SA-2026-1002"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          212,
+          220
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Vendor: Contoso Exports GmbH"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          212,
+          220
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Currency: EUR"
+      },
+      {
+        "element_id": "docling-p1-t6",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          212,
+          220
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "Grand Sum: 1850.50"
+      },
+      {
+        "element_id": "docling-p1-t7",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          212,
+          220
+        ],
+        "reading_order": 7,
+        "kind": "text_block",
+        "text": "Load Harbour: Hamburg (DEHAM)"
+      },
+      {
+        "element_id": "docling-p1-t8",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          212,
+          220
+        ],
+        "reading_order": 8,
+        "kind": "text_block",
+        "text": "Discharge Harbour: Rotterdam (NLRTM)"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 9,
+        "kind": "text_block",
+        "text": "## SALES ADVICE\n\n## Settlement Schedule &amp; Export Billing\n\nInv Ref: SA-2026-1002 Vendor: Contoso Exports GmbH Currency: EUR Grand Sum: 1850.50 Load Harbour: Hamburg (DEHAM) Discharge Harbour: Rotterdam (NLRTM)"
+      }
+    ]
+  }
+}

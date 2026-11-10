@@ -1,0 +1,112 @@
+{
+  "pdf_filename": "wave2_train_origin_decl_01.pdf",
+  "source_sha256": "18a2d074920e82536022f54871f736b677b34ebe1c1ac8ceb85e1d0f7f1d4fde",
+  "parse_seconds": 6.308642,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-18a2d074920e8253",
+    "source_artifact_id": "pdf/wave2_train_origin_decl_01.pdf",
+    "source_sha256": "18a2d074920e82536022f54871f736b677b34ebe1c1ac8ceb85e1d0f7f1d4fde",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          279,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "CHAMBER ORIGIN DECLARATION"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          211,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Export Goods Provenance Record"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          230,
+          160
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "Origin Cert Ref: COD-2026-501"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          230,
+          160
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Exporting"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          230,
+          160
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Beneficiary: Northwind Trading Ltd"
+      },
+      {
+        "element_id": "docling-p1-t6",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          230,
+          160
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "Manufactured Country: CANADA"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 7,
+        "kind": "text_block",
+        "text": "## CHAMBER ORIGIN DECLARATION\n\n## Export Goods Provenance Record\n\nOrigin Cert Ref: COD-2026-501 Exporting Beneficiary: Northwind Trading Ltd Manufactured Country: CANADA"
+      }
+    ]
+  }
+}

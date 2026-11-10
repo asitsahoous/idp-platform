@@ -1,0 +1,138 @@
+{
+  "pdf_filename": "heldout_bordereau_02.pdf",
+  "source_sha256": "f5df41de3dfd8ee4a5cc2e28b160d1f79d1a3159574b2bcfbe9aa8aaaa386a1b",
+  "parse_seconds": 6.40039,
+  "parse_artifact": {
+    "artifact_id": "parse-docling-f5df41de3dfd8ee4",
+    "source_artifact_id": "pdf/heldout_bordereau_02.pdf",
+    "source_sha256": "f5df41de3dfd8ee4a5cc2e28b160d1f79d1a3159574b2bcfbe9aa8aaaa386a1b",
+    "pages": [
+      {
+        "page_number": 1,
+        "width": 595,
+        "height": 842,
+        "coordinate_system": "image_pixels",
+        "rotation": 0
+      }
+    ],
+    "elements": [
+      {
+        "element_id": "docling-p1-t1",
+        "page": 1,
+        "bbox": [
+          31,
+          56,
+          311,
+          71
+        ],
+        "reading_order": 1,
+        "kind": "text_block",
+        "text": "CARGO UNDERWRITING BORDEREAU"
+      },
+      {
+        "element_id": "docling-p1-t2",
+        "page": 1,
+        "bbox": [
+          31,
+          81,
+          196,
+          93
+        ],
+        "reading_order": 2,
+        "kind": "text_block",
+        "text": "Marine Open Cover Declaration"
+      },
+      {
+        "element_id": "docling-p1-t3",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          230,
+          220
+        ],
+        "reading_order": 3,
+        "kind": "text_block",
+        "text": "Bordereau Ref: BRD-2026-402"
+      },
+      {
+        "element_id": "docling-p1-t4",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          230,
+          220
+        ],
+        "reading_order": 4,
+        "kind": "text_block",
+        "text": "Underwriter: Lloyd Maritime Cover Syndicate"
+      },
+      {
+        "element_id": "docling-p1-t5",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          230,
+          220
+        ],
+        "reading_order": 5,
+        "kind": "text_block",
+        "text": "Assured Party: Prairie Grain Co"
+      },
+      {
+        "element_id": "docling-p1-t6",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          230,
+          220
+        ],
+        "reading_order": 6,
+        "kind": "text_block",
+        "text": "Currency: CAD"
+      },
+      {
+        "element_id": "docling-p1-t7",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          230,
+          220
+        ],
+        "reading_order": 7,
+        "kind": "text_block",
+        "text": "Covered Valuation: 3410.00"
+      },
+      {
+        "element_id": "docling-p1-t8",
+        "page": 1,
+        "bbox": [
+          31,
+          110,
+          230,
+          220
+        ],
+        "reading_order": 8,
+        "kind": "text_block",
+        "text": "Basis Pct: 110"
+      },
+      {
+        "element_id": "docling-text-1",
+        "page": 1,
+        "bbox": [
+          1,
+          1,
+          594,
+          841
+        ],
+        "reading_order": 9,
+        "kind": "text_block",
+        "text": "## CARGO UNDERWRITING BORDEREAU\n\n## Marine Open Cover Declaration\n\nBordereau Ref: BRD-2026-402 Underwriter: Lloyd Maritime Cover Syndicate Assured Party: Prairie Grain Co Currency: CAD Covered Valuation: 3410.00 Basis Pct: 110"
+      }
+    ]
+  }
+}

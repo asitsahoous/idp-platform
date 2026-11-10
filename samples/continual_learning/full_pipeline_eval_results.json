@@ -1,0 +1,3651 @@
+{
+  "suite": "full-pipeline-docling-qwen-postgres-continual-learning",
+  "executed_at": "2026-11-10T00:24:18.574411+00:00",
+  "models_and_services_used": {
+    "parser": "DoclingSandboxParser (idp_platform.providers.docling_sandbox_worker)",
+    "llm": "OllamaModelGateway (qwen3.5:4b via http://localhost:11434/api/chat)",
+    "database": "PostgreSQL 16 (M0-M5 schema, release & pattern memory repositories)",
+    "pipeline_graph": "LangGraph build_package_graph + RoutedDomainHarness"
+  },
+  "docling_parse_telemetry": {
+    "total_pdfs_parsed": 26,
+    "total_parse_seconds": 181.382,
+    "mean_parse_seconds_per_pdf": 6.9762,
+    "per_pdf_seconds": {
+      "sa-train-1": 6.8811,
+      "sa-train-2": 6.5117,
+      "br-train-1": 6.5581,
+      "br-train-2": 6.8016,
+      "od-train-1": 6.3086,
+      "od-train-2": 6.4742,
+      "sw-train-1": 8.2205,
+      "sw-train-2": 7.2601,
+      "om-train-1": 7.251,
+      "om-train-2": 7.734,
+      "ct-train-1": 7.1433,
+      "ct-train-2": 7.0612,
+      "sa-heldout-1": 6.5332,
+      "sa-heldout-2": 6.8261,
+      "br-heldout-1": 6.4221,
+      "br-heldout-2": 6.4004,
+      "od-heldout-1": 6.5246,
+      "od-heldout-2": 6.6053,
+      "sw-heldout-1": 7.6163,
+      "sw-heldout-2": 7.5049,
+      "om-heldout-1": 7.3043,
+      "om-heldout-2": 6.8865,
+      "ct-heldout-1": 6.8937,
+      "ct-heldout-2": 6.7641,
+      "lc-combined-3page": 8.2302,
+      "wr-unmodeled-1": 6.6649
+    }
+  },
+  "cost_tariff_disclosure": "All metrics under measured_metrics (Docling parse seconds, intake classification accuracy, Tier 0 field accuracy, Qwen-assisted field accuracy, live Qwen HTTP call counts, prompt/completion tokens, inference seconds, multi-page split segments, LC comparison rule outcomes, and PostgreSQL release IDs) are empirically observed from live execution. Metrics under modeled_cost_projection apply COST_TARIFF planning assumptions to the observed review and model counts.",
+  "cost_tariff": {
+    "reviewer_hourly_rate": "45",
+    "compute_cost_per_page": "0.03",
+    "model_cost_per_missed_field": "0.008",
+    "overhead_per_page": "0.12",
+    "type_review_minutes": "4.0",
+    "field_review_minutes": "1.25"
+  },
+  "wave_promotions": [
+    {
+      "wave": 1,
+      "captured_type_errors": 4,
+      "captured_field_errors": 20,
+      "promoted_type_markers_count": 8,
+      "promoted_cell_patterns_count": 10,
+      "promoted_element_patterns_count": 0,
+      "promoted_type_markers": {
+        "commercial_invoice": [
+          "\\bsales\\s+advice\\b",
+          "\\bsettlement\\s+schedule\\b",
+          "\\bexport\\s+billing\\b",
+          "\\binv\\s+ref\\b"
+        ],
+        "insurance_document": [
+          "\\bcargo\\s+underwriting\\s+bordereau\\b",
+          "\\bcargo\\s+underwriting\\b",
+          "\\bunderwriting\\s+bordereau\\b",
+          "\\bmarine\\s+open\\s+cover\\s+declaration\\b"
+        ]
+      },
+      "promoted_cell_patterns": {
+        "commercial_invoice/invoice_number": [
+          "Inv\\s+Ref:(.+)"
+        ],
+        "commercial_invoice/beneficiary_name": [
+          "Vendor:(.+)"
+        ],
+        "commercial_invoice/invoice_total": [
+          "Grand\\s+Sum:(.+)"
+        ],
+        "commercial_invoice/port_of_loading": [
+          "Load\\s+Harbour:(.+)"
+        ],
+        "commercial_invoice/port_of_discharge": [
+          "Discharge\\s+Harbour:(.+)"
+        ],
+        "insurance_document/insurance_document_number": [
+          "Bordereau\\s+Ref:(.+)"
+        ],
+        "insurance_document/insurer_name": [
+          "Underwriter:(.+)"
+        ],
+        "insurance_document/insured_name": [
+          "Assured\\s+Party:(.+)"
+        ],
+        "insurance_document/coverage_amount": [
+          "Covered\\s+Valuation:(.+)"
+        ],
+        "insurance_document/coverage_basis_percent": [
+          "Basis\\s+Pct:(.+)"
+        ]
+      },
+      "promoted_element_skills": {},
+      "overlay_digest": "38939aea34572a5e4079b2de018261a75c09741c96aa3eb50e0f8af956b6a75a"
+    },
+    {
+      "wave": 2,
+      "captured_type_errors": 4,
+      "captured_field_errors": 20,
+      "promoted_type_markers_count": 8,
+      "promoted_cell_patterns_count": 10,
+      "promoted_element_patterns_count": 1,
+      "promoted_type_markers": {
+        "certificate_of_origin": [
+          "\\bchamber\\s+origin\\s+declaration\\b",
+          "\\bchamber\\s+origin\\b",
+          "\\borigin\\s+declaration\\b",
+          "\\bexport\\s+goods\\s+provenance\\s+record\\b"
+        ],
+        "bill_of_lading": [
+          "\\bsea\\s+waybill\\b",
+          "\\bocean\\s+carrier\\s+cargo\\s+receipt\\b",
+          "\\bocean\\s+carrier\\b",
+          "\\bcarrier\\s+cargo\\b"
+        ]
+      },
+      "promoted_cell_patterns": {
+        "certificate_of_origin/certificate_number": [
+          "Origin\\s+Cert\\s+Ref:(.+)"
+        ],
+        "certificate_of_origin/country_of_origin": [
+          "Manufactured\\s+Country:(.+)"
+        ],
+        "bill_of_lading/bl_number": [
+          "Waybill\\s+Ref:(.+)"
+        ],
+        "bill_of_lading/booking_number": [
+          "Book\\s+Ref:(.+)"
+        ],
+        "bill_of_lading/shipper_name": [
+          "Consignor:(.+)"
+        ],
+        "bill_of_lading/notify_party": [
+          "Notify\\s+Contact:(.+)"
+        ],
+        "bill_of_lading/vessel_name": [
+          "Ship\\s+Name:(.+)"
+        ],
+        "bill_of_lading/voyage_number": [
+          "Voyage\\s+Code:(.+)"
+        ],
+        "bill_of_lading/port_of_loading": [
+          "Load\\s+Harbour:(.+)"
+        ],
+        "bill_of_lading/port_of_discharge": [
+          "Discharge\\s+Harbour:(.+)"
+        ]
+      },
+      "promoted_element_skills": {
+        "vessel_name": [
+          "Ship\\s+Name:(.+)"
+        ]
+      },
+      "overlay_digest": "90450d1d3378bc0cf35058adecd54d0f2a8bb307dbac906f2cb8761dd8ce06bd"
+    },
+    {
+      "wave": 3,
+      "captured_type_errors": 4,
+      "captured_field_errors": 16,
+      "promoted_type_markers_count": 8,
+      "promoted_cell_patterns_count": 8,
+      "promoted_element_patterns_count": 0,
+      "promoted_type_markers": {
+        "bill_of_lading": [
+          "\\bocean\\s+transport\\s+manifest\\b",
+          "\\bocean\\s+transport\\b",
+          "\\btransport\\s+manifest\\b",
+          "\\bdeepsea\\s+carrier\\s+dispatch\\s+advice\\b"
+        ],
+        "packing_list": [
+          "\\bcontainer\\s+tally\\s+sheet\\b",
+          "\\bcontainer\\s+tally\\b",
+          "\\btally\\s+sheet\\b",
+          "\\bexport\\s+dispatch\\b"
+        ]
+      },
+      "promoted_cell_patterns": {
+        "bill_of_lading/bl_number": [
+          "Manifest\\s+Ref:(.+)"
+        ],
+        "bill_of_lading/booking_number": [
+          "Booking\\s+ID:(.+)"
+        ],
+        "bill_of_lading/notify_party": [
+          "Arrival\\s+Notify:(.+)"
+        ],
+        "bill_of_lading/voyage_number": [
+          "Voyage\\s+Ref:(.+)"
+        ],
+        "bill_of_lading/port_of_loading": [
+          "Load\\s+PortCode:(.+)"
+        ],
+        "bill_of_lading/port_of_discharge": [
+          "Discharge\\s+PortCode:(.+)"
+        ],
+        "packing_list/packing_list_number": [
+          "Pack\\s+Ref:(.+)"
+        ],
+        "packing_list/beneficiary_name": [
+          "Consignor\\s+Entity:(.+)"
+        ]
+      },
+      "promoted_element_skills": {},
+      "overlay_digest": "7ddfad60ee3a5081ce1a1aa5c947b8862d9035bb76dbf1402ff3e2662d597efd"
+    }
+  ],
+  "postgres_m5_governance": [
+    {
+      "wave": 1,
+      "pattern_snapshot_id": "7f6c68d8-8f0d-40ac-9f37-8c4174210577",
+      "proposal_id": "9763b754-f9be-4d2d-b695-ea7a071d5a46",
+      "training_dataset_id": "a905376c-690c-4753-bfee-4ebd4bf5cd50",
+      "heldout_dataset_id": "3223743e-daeb-41b3-ae31-a7393c8c55ad",
+      "calibration_report_sha256": "3f19bfca096b74e607213ca21e87a2fa6e5decfc6d684cda1aa6ffb68174d444",
+      "calibration_ece": 0.0,
+      "release_id": "16496f4b-10f2-40b6-80e2-586b0420f0a0",
+      "evaluation_outcome": "PASS",
+      "approval_snapshot_sha256": "16ed14ee2aa18da14dc948d75f97db0be50294dce1ea0f477111635eec3cabbf",
+      "final_release_state": "ACTIVE",
+      "improvement_ledger_count": 4
+    },
+    {
+      "wave": 2,
+      "pattern_snapshot_id": "8f176953-db05-4e04-ba76-e461b0bd6d95",
+      "proposal_id": "669b49d9-c784-4512-a8e9-c032f9f33a71",
+      "training_dataset_id": "0eae040b-9356-4914-a605-27cd3c781502",
+      "heldout_dataset_id": "e89e3ac3-85b9-4ea8-bfe6-bc2e3952b64e",
+      "calibration_report_sha256": "c0eb85d61ac97f5097c0f592e75e6f34d0cc7cc6201cf117fba754cace8b9b12",
+      "calibration_ece": 0.0,
+      "release_id": "58254f59-92e2-4cc1-b0f9-d3abe39e83d8",
+      "evaluation_outcome": "PASS",
+      "approval_snapshot_sha256": "d09fa5c91c25b54542050d976fbc9683c8c29e917be74e5ee74899b77662b39b",
+      "final_release_state": "ACTIVE",
+      "improvement_ledger_count": 4
+    },
+    {
+      "wave": 3,
+      "pattern_snapshot_id": "408ed217-042d-49ce-a75b-9e182706e71a",
+      "proposal_id": "abd56ff4-8d04-47a4-b08d-7fa0e1fd5d85",
+      "training_dataset_id": "c76e860c-7706-4ea7-ac42-73df83377a5b",
+      "heldout_dataset_id": "f0ef23e9-d1d5-47c1-9d4d-c0ceb81d2928",
+      "calibration_report_sha256": "e9f6964784b1011dd4042837222a39cfee655f47d89545dc210071ad570a3494",
+      "calibration_ece": 0.0,
+      "release_id": "4b0b5259-ed28-4799-a595-3f70cdbba5ba",
+      "evaluation_outcome": "PASS",
+      "approval_snapshot_sha256": "598d9119678ca2ec5df7b4fa29e7cae00db51e20e12ae0216e1ab5251dd7d791",
+      "final_release_state": "ACTIVE",
+      "improvement_ledger_count": 4
+    }
+  ],
+  "iterations": [
+    {
+      "iteration": 0,
+      "wave": 0,
+      "measured_metrics": {
+        "documents_evaluated": 12,
+        "intake_type_correct": 0,
+        "intake_type_total": 12,
+        "intake_type_accuracy": 0.0,
+        "tier0_field_correct": 14,
+        "tier0_field_total": 72,
+        "tier0_field_accuracy": 0.1944,
+        "e2e_qwen_assisted_field_correct": 43,
+        "e2e_qwen_assisted_field_total": 72,
+        "e2e_qwen_assisted_field_accuracy": 0.5972,
+        "tier0_auto_accepted_docs": 0,
+        "e2e_auto_accepted_docs": 0,
+        "qwen_live_http_calls": 66,
+        "qwen_prompt_tokens": 55892,
+        "qwen_completion_tokens": 3212,
+        "qwen_total_tokens": 59104,
+        "qwen_inference_seconds": 507.8797,
+        "tier0_pipeline_seconds": 0.18,
+        "e2e_pipeline_seconds": 42.4074,
+        "multipage_packet_segments_detected": 0,
+        "multipage_packet_segments": [],
+        "lc_packet_status": "INCOMPLETE (Missing comparison field: bill_of_lading.port_of_loading)",
+        "lc_comparison_rules_passed": 0,
+        "lc_comparison_rules_total": 4,
+        "lc_comparison_findings": [
+          {
+            "error": "Missing comparison field: bill_of_lading.port_of_loading"
+          }
+        ],
+        "unmodeled_onboarding_proposed_type": "bonded_warehouse_baltic",
+        "unmodeled_best_effort_elements": 6
+      },
+      "modeled_cost_projection": {
+        "cost_basis": "MODELED_FROM_TARIFF_ASSUMPTIONS",
+        "tier0_missed_fields": 58,
+        "modeled_review_minutes": 48.0,
+        "modeled_model_cost_usd": 0.528,
+        "modeled_compute_cost_usd": 0.36,
+        "modeled_overhead_usd": 1.44,
+        "modeled_total_cost_usd": 38.328,
+        "modeled_cost_per_processed_page_usd": 3.194,
+        "modeled_cost_per_accepted_page_usd": null
+      },
+      "documents": [
+        {
+          "id": "sa-heldout-1",
+          "layout_family": "sales_advice",
+          "expected_type": "commercial_invoice",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 4,
+          "fields_total": 6,
+          "qwen_calls": 6,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "invoice_number": {
+              "expected": "SA-2026-2001",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "beneficiary_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "currency": {
+              "expected": "USD",
+              "tier0_value": "USD",
+              "tier0_match": true,
+              "e2e_value": "USD",
+              "e2e_match": true
+            },
+            "invoice_total": {
+              "expected": "5000.00",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "5000.00",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "SGSIN",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "SGSIN",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "sa-heldout-2",
+          "layout_family": "sales_advice",
+          "expected_type": "commercial_invoice",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 5,
+          "fields_total": 6,
+          "qwen_calls": 6,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "invoice_number": {
+              "expected": "SA-2026-2002",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "SA-2026-2002",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "currency": {
+              "expected": "CAD",
+              "tier0_value": "CAD",
+              "tier0_match": true,
+              "e2e_value": "CAD",
+              "e2e_match": true
+            },
+            "invoice_total": {
+              "expected": "3100.00",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "3100.00",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "USHOU",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "USHOU",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "br-heldout-1",
+          "layout_family": "cargo_bordereau",
+          "expected_type": "insurance_document",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 3,
+          "fields_total": 6,
+          "qwen_calls": 6,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "insurance_document_number": {
+              "expected": "BRD-2026-401",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "insurer_name": {
+              "expected": "Pacific Marine Assurance PLC",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "insured_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "USD",
+              "tier0_value": "USD",
+              "tier0_match": true,
+              "e2e_value": "USD",
+              "e2e_match": true
+            },
+            "coverage_amount": {
+              "expected": "5500.00",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "coverage_basis_percent": {
+              "expected": "110",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "110",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "br-heldout-2",
+          "layout_family": "cargo_bordereau",
+          "expected_type": "insurance_document",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 3,
+          "fields_total": 6,
+          "qwen_calls": 6,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "insurance_document_number": {
+              "expected": "BRD-2026-402",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "insurer_name": {
+              "expected": "Lloyd Maritime Cover Syndicate",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "insured_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "CAD",
+              "tier0_value": "CAD",
+              "tier0_match": true,
+              "e2e_value": "CAD",
+              "e2e_match": true
+            },
+            "coverage_amount": {
+              "expected": "3410.00",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "coverage_basis_percent": {
+              "expected": "110",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "110",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "od-heldout-1",
+          "layout_family": "chamber_origin_declaration",
+          "expected_type": "certificate_of_origin",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 3,
+          "fields_total": 3,
+          "qwen_calls": 3,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "certificate_number": {
+              "expected": "COD-2026-601",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "COD-2026-601",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "country_of_origin": {
+              "expected": "CANADA",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "CANADA",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "od-heldout-2",
+          "layout_family": "chamber_origin_declaration",
+          "expected_type": "certificate_of_origin",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 3,
+          "fields_total": 3,
+          "qwen_calls": 3,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "certificate_number": {
+              "expected": "COD-2026-602",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "COD-2026-602",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "country_of_origin": {
+              "expected": "CANADA",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "CANADA",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "sw-heldout-1",
+          "layout_family": "sea_waybill",
+          "expected_type": "bill_of_lading",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 4,
+          "fields_total": 9,
+          "qwen_calls": 8,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "bl_number": {
+              "expected": "SWB-2026-751",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "booking_number": {
+              "expected": "BK-2026-751",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "shipper_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "notify_party": {
+              "expected": "Lion City Medical Supplies Pte",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "vessel_name": {
+              "expected": "IRONBOUND",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "IRONBOUND",
+              "e2e_match": true
+            },
+            "voyage_number": {
+              "expected": "V501E",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "SGSIN",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "SGSIN",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1250.00",
+              "tier0_value": "1250.00",
+              "tier0_match": true,
+              "e2e_value": "1250.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "sw-heldout-2",
+          "layout_family": "sea_waybill",
+          "expected_type": "bill_of_lading",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 4,
+          "fields_total": 9,
+          "qwen_calls": 8,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "bl_number": {
+              "expected": "SWB-2026-752",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "booking_number": {
+              "expected": "BK-2026-752",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "shipper_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "notify_party": {
+              "expected": "Texan Milling Corp",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "vessel_name": {
+              "expected": "SILVER CURRENT",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "SILVER CURRENT",
+              "e2e_match": true
+            },
+            "voyage_number": {
+              "expected": "V508S",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "USHOU",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "USHOU",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1800.00",
+              "tier0_value": "1800.00",
+              "tier0_match": true,
+              "e2e_value": "1800.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "om-heldout-1",
+          "layout_family": "ocean_manifest",
+          "expected_type": "bill_of_lading",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 2,
+          "e2e_fields_correct": 6,
+          "fields_total": 9,
+          "qwen_calls": 8,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "bl_number": {
+              "expected": "OMN-2026-851",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "booking_number": {
+              "expected": "MBK-2026-851",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "MBK-2026-851",
+              "e2e_match": true
+            },
+            "shipper_name": {
+              "expected": "Wayne Imports Ltd",
+              "tier0_value": "Wayne Imports Ltd",
+              "tier0_match": true,
+              "e2e_value": "Wayne Imports Ltd",
+              "e2e_match": true
+            },
+            "notify_party": {
+              "expected": "Gotham Distribution LLC",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "vessel_name": {
+              "expected": "GREEN ISTHMUS",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "voyage_number": {
+              "expected": "VY401",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "VY401",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "FRLEH",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "FRLEH",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "USHOU",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "USHOU",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "880.00",
+              "tier0_value": "880.00",
+              "tier0_match": true,
+              "e2e_value": "880.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "om-heldout-2",
+          "layout_family": "ocean_manifest",
+          "expected_type": "bill_of_lading",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 2,
+          "e2e_fields_correct": 6,
+          "fields_total": 9,
+          "qwen_calls": 8,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "bl_number": {
+              "expected": "OMN-2026-852",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "booking_number": {
+              "expected": "MBK-2026-852",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "MBK-2026-852",
+              "e2e_match": true
+            },
+            "shipper_name": {
+              "expected": "Oscorp Marine Korea",
+              "tier0_value": "Oscorp Marine Korea",
+              "tier0_match": true,
+              "e2e_value": "Oscorp Marine Korea",
+              "e2e_match": true
+            },
+            "notify_party": {
+              "expected": "Albion Logistics PLC",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "vessel_name": {
+              "expected": "BLUE HORIZON",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "voyage_number": {
+              "expected": "VY409",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "VY409",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "KRPUS",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "KRPUS",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "GBFXT",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "GBFXT",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1420.00",
+              "tier0_value": "1420.00",
+              "tier0_match": true,
+              "e2e_value": "1420.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "ct-heldout-1",
+          "layout_family": "container_tally",
+          "expected_type": "packing_list",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 1,
+          "fields_total": 3,
+          "qwen_calls": 2,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "packing_list_number": {
+              "expected": "PS-2026-951",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "beneficiary_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "gross_weight_kg": {
+              "expected": "1250.00",
+              "tier0_value": "1250.00",
+              "tier0_match": true,
+              "e2e_value": "1250.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "ct-heldout-2",
+          "layout_family": "container_tally",
+          "expected_type": "packing_list",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 1,
+          "fields_total": 3,
+          "qwen_calls": 2,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "packing_list_number": {
+              "expected": "PS-2026-952",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "beneficiary_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "gross_weight_kg": {
+              "expected": "1800.00",
+              "tier0_value": "1800.00",
+              "tier0_match": true,
+              "e2e_value": "1800.00",
+              "e2e_match": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "iteration": 1,
+      "wave": 1,
+      "measured_metrics": {
+        "documents_evaluated": 12,
+        "intake_type_correct": 4,
+        "intake_type_total": 12,
+        "intake_type_accuracy": 0.3333,
+        "tier0_field_correct": 34,
+        "tier0_field_total": 72,
+        "tier0_field_accuracy": 0.4722,
+        "e2e_qwen_assisted_field_correct": 52,
+        "e2e_qwen_assisted_field_total": 72,
+        "e2e_qwen_assisted_field_accuracy": 0.7222,
+        "tier0_auto_accepted_docs": 4,
+        "e2e_auto_accepted_docs": 4,
+        "qwen_live_http_calls": 38,
+        "qwen_prompt_tokens": 38863,
+        "qwen_completion_tokens": 1823,
+        "qwen_total_tokens": 40686,
+        "qwen_inference_seconds": 314.6167,
+        "tier0_pipeline_seconds": 0.1638,
+        "e2e_pipeline_seconds": 0.1659,
+        "multipage_packet_segments_detected": 1,
+        "multipage_packet_segments": [
+          {
+            "document_type_id": "commercial_invoice",
+            "pages": [
+              1,
+              2,
+              3
+            ]
+          }
+        ],
+        "lc_packet_status": "INCOMPLETE (Missing comparison field: bill_of_lading.port_of_loading)",
+        "lc_comparison_rules_passed": 0,
+        "lc_comparison_rules_total": 4,
+        "lc_comparison_findings": [
+          {
+            "error": "Missing comparison field: bill_of_lading.port_of_loading"
+          }
+        ],
+        "unmodeled_onboarding_proposed_type": "bonded_warehouse_baltic",
+        "unmodeled_best_effort_elements": 6
+      },
+      "modeled_cost_projection": {
+        "cost_basis": "MODELED_FROM_TARIFF_ASSUMPTIONS",
+        "tier0_missed_fields": 38,
+        "modeled_review_minutes": 32.0,
+        "modeled_model_cost_usd": 0.304,
+        "modeled_compute_cost_usd": 0.36,
+        "modeled_overhead_usd": 1.44,
+        "modeled_total_cost_usd": 26.104,
+        "modeled_cost_per_processed_page_usd": 2.175333,
+        "modeled_cost_per_accepted_page_usd": 6.526
+      },
+      "documents": [
+        {
+          "id": "sa-heldout-1",
+          "layout_family": "sales_advice",
+          "expected_type": "commercial_invoice",
+          "predicted_type": "commercial_invoice",
+          "type_match": true,
+          "tier0_fields_correct": 6,
+          "e2e_fields_correct": 6,
+          "fields_total": 6,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "invoice_number": {
+              "expected": "SA-2026-2001",
+              "tier0_value": "SA-2026-2001",
+              "tier0_match": true,
+              "e2e_value": "SA-2026-2001",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "USD",
+              "tier0_value": "USD",
+              "tier0_match": true,
+              "e2e_value": "USD",
+              "e2e_match": true
+            },
+            "invoice_total": {
+              "expected": "5000.00",
+              "tier0_value": "5000.00",
+              "tier0_match": true,
+              "e2e_value": "5000.00",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": "CAVAN",
+              "tier0_match": true,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "SGSIN",
+              "tier0_value": "SGSIN",
+              "tier0_match": true,
+              "e2e_value": "SGSIN",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "sa-heldout-2",
+          "layout_family": "sales_advice",
+          "expected_type": "commercial_invoice",
+          "predicted_type": "commercial_invoice",
+          "type_match": true,
+          "tier0_fields_correct": 6,
+          "e2e_fields_correct": 6,
+          "fields_total": 6,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "invoice_number": {
+              "expected": "SA-2026-2002",
+              "tier0_value": "SA-2026-2002",
+              "tier0_match": true,
+              "e2e_value": "SA-2026-2002",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "CAD",
+              "tier0_value": "CAD",
+              "tier0_match": true,
+              "e2e_value": "CAD",
+              "e2e_match": true
+            },
+            "invoice_total": {
+              "expected": "3100.00",
+              "tier0_value": "3100.00",
+              "tier0_match": true,
+              "e2e_value": "3100.00",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": "CAVAN",
+              "tier0_match": true,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "USHOU",
+              "tier0_value": "USHOU",
+              "tier0_match": true,
+              "e2e_value": "USHOU",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "br-heldout-1",
+          "layout_family": "cargo_bordereau",
+          "expected_type": "insurance_document",
+          "predicted_type": "insurance_document",
+          "type_match": true,
+          "tier0_fields_correct": 6,
+          "e2e_fields_correct": 6,
+          "fields_total": 6,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "insurance_document_number": {
+              "expected": "BRD-2026-401",
+              "tier0_value": "BRD-2026-401",
+              "tier0_match": true,
+              "e2e_value": "BRD-2026-401",
+              "e2e_match": true
+            },
+            "insurer_name": {
+              "expected": "Pacific Marine Assurance PLC",
+              "tier0_value": "Pacific Marine Assurance PLC",
+              "tier0_match": true,
+              "e2e_value": "Pacific Marine Assurance PLC",
+              "e2e_match": true
+            },
+            "insured_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "USD",
+              "tier0_value": "USD",
+              "tier0_match": true,
+              "e2e_value": "USD",
+              "e2e_match": true
+            },
+            "coverage_amount": {
+              "expected": "5500.00",
+              "tier0_value": "5500.00",
+              "tier0_match": true,
+              "e2e_value": "5500.00",
+              "e2e_match": true
+            },
+            "coverage_basis_percent": {
+              "expected": "110",
+              "tier0_value": "110",
+              "tier0_match": true,
+              "e2e_value": "110",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "br-heldout-2",
+          "layout_family": "cargo_bordereau",
+          "expected_type": "insurance_document",
+          "predicted_type": "insurance_document",
+          "type_match": true,
+          "tier0_fields_correct": 6,
+          "e2e_fields_correct": 6,
+          "fields_total": 6,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "insurance_document_number": {
+              "expected": "BRD-2026-402",
+              "tier0_value": "BRD-2026-402",
+              "tier0_match": true,
+              "e2e_value": "BRD-2026-402",
+              "e2e_match": true
+            },
+            "insurer_name": {
+              "expected": "Lloyd Maritime Cover Syndicate",
+              "tier0_value": "Lloyd Maritime Cover Syndicate",
+              "tier0_match": true,
+              "e2e_value": "Lloyd Maritime Cover Syndicate",
+              "e2e_match": true
+            },
+            "insured_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "CAD",
+              "tier0_value": "CAD",
+              "tier0_match": true,
+              "e2e_value": "CAD",
+              "e2e_match": true
+            },
+            "coverage_amount": {
+              "expected": "3410.00",
+              "tier0_value": "3410.00",
+              "tier0_match": true,
+              "e2e_value": "3410.00",
+              "e2e_match": true
+            },
+            "coverage_basis_percent": {
+              "expected": "110",
+              "tier0_value": "110",
+              "tier0_match": true,
+              "e2e_value": "110",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "od-heldout-1",
+          "layout_family": "chamber_origin_declaration",
+          "expected_type": "certificate_of_origin",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 3,
+          "fields_total": 3,
+          "qwen_calls": 2,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "certificate_number": {
+              "expected": "COD-2026-601",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "COD-2026-601",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "country_of_origin": {
+              "expected": "CANADA",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "CANADA",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "od-heldout-2",
+          "layout_family": "chamber_origin_declaration",
+          "expected_type": "certificate_of_origin",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 3,
+          "fields_total": 3,
+          "qwen_calls": 2,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "certificate_number": {
+              "expected": "COD-2026-602",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "COD-2026-602",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "country_of_origin": {
+              "expected": "CANADA",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "CANADA",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "sw-heldout-1",
+          "layout_family": "sea_waybill",
+          "expected_type": "bill_of_lading",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 4,
+          "fields_total": 9,
+          "qwen_calls": 8,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "bl_number": {
+              "expected": "SWB-2026-751",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "booking_number": {
+              "expected": "BK-2026-751",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "shipper_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "notify_party": {
+              "expected": "Lion City Medical Supplies Pte",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "vessel_name": {
+              "expected": "IRONBOUND",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "IRONBOUND",
+              "e2e_match": true
+            },
+            "voyage_number": {
+              "expected": "V501E",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "SGSIN",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "SGSIN",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1250.00",
+              "tier0_value": "1250.00",
+              "tier0_match": true,
+              "e2e_value": "1250.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "sw-heldout-2",
+          "layout_family": "sea_waybill",
+          "expected_type": "bill_of_lading",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 4,
+          "fields_total": 9,
+          "qwen_calls": 8,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "bl_number": {
+              "expected": "SWB-2026-752",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "booking_number": {
+              "expected": "BK-2026-752",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "shipper_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "notify_party": {
+              "expected": "Texan Milling Corp",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "vessel_name": {
+              "expected": "SILVER CURRENT",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "SILVER CURRENT",
+              "e2e_match": true
+            },
+            "voyage_number": {
+              "expected": "V508S",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "USHOU",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "USHOU",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1800.00",
+              "tier0_value": "1800.00",
+              "tier0_match": true,
+              "e2e_value": "1800.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "om-heldout-1",
+          "layout_family": "ocean_manifest",
+          "expected_type": "bill_of_lading",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 2,
+          "e2e_fields_correct": 6,
+          "fields_total": 9,
+          "qwen_calls": 7,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "bl_number": {
+              "expected": "OMN-2026-851",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "booking_number": {
+              "expected": "MBK-2026-851",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "MBK-2026-851",
+              "e2e_match": true
+            },
+            "shipper_name": {
+              "expected": "Wayne Imports Ltd",
+              "tier0_value": "Wayne Imports Ltd",
+              "tier0_match": true,
+              "e2e_value": "Wayne Imports Ltd",
+              "e2e_match": true
+            },
+            "notify_party": {
+              "expected": "Gotham Distribution LLC",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "vessel_name": {
+              "expected": "GREEN ISTHMUS",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "voyage_number": {
+              "expected": "VY401",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "VY401",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "FRLEH",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "FRLEH",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "USHOU",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "USHOU",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "880.00",
+              "tier0_value": "880.00",
+              "tier0_match": true,
+              "e2e_value": "880.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "om-heldout-2",
+          "layout_family": "ocean_manifest",
+          "expected_type": "bill_of_lading",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 2,
+          "e2e_fields_correct": 6,
+          "fields_total": 9,
+          "qwen_calls": 7,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "bl_number": {
+              "expected": "OMN-2026-852",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "booking_number": {
+              "expected": "MBK-2026-852",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "MBK-2026-852",
+              "e2e_match": true
+            },
+            "shipper_name": {
+              "expected": "Oscorp Marine Korea",
+              "tier0_value": "Oscorp Marine Korea",
+              "tier0_match": true,
+              "e2e_value": "Oscorp Marine Korea",
+              "e2e_match": true
+            },
+            "notify_party": {
+              "expected": "Albion Logistics PLC",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "vessel_name": {
+              "expected": "BLUE HORIZON",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "voyage_number": {
+              "expected": "VY409",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "VY409",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "KRPUS",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "KRPUS",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "GBFXT",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "GBFXT",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1420.00",
+              "tier0_value": "1420.00",
+              "tier0_match": true,
+              "e2e_value": "1420.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "ct-heldout-1",
+          "layout_family": "container_tally",
+          "expected_type": "packing_list",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 1,
+          "fields_total": 3,
+          "qwen_calls": 2,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "packing_list_number": {
+              "expected": "PS-2026-951",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "beneficiary_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "gross_weight_kg": {
+              "expected": "1250.00",
+              "tier0_value": "1250.00",
+              "tier0_match": true,
+              "e2e_value": "1250.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "ct-heldout-2",
+          "layout_family": "container_tally",
+          "expected_type": "packing_list",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 1,
+          "fields_total": 3,
+          "qwen_calls": 2,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "packing_list_number": {
+              "expected": "PS-2026-952",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "beneficiary_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "gross_weight_kg": {
+              "expected": "1800.00",
+              "tier0_value": "1800.00",
+              "tier0_match": true,
+              "e2e_value": "1800.00",
+              "e2e_match": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "iteration": 2,
+      "wave": 2,
+      "measured_metrics": {
+        "documents_evaluated": 12,
+        "intake_type_correct": 8,
+        "intake_type_total": 12,
+        "intake_type_accuracy": 0.6667,
+        "tier0_field_correct": 56,
+        "tier0_field_total": 72,
+        "tier0_field_accuracy": 0.7778,
+        "e2e_qwen_assisted_field_correct": 64,
+        "e2e_qwen_assisted_field_total": 72,
+        "e2e_qwen_assisted_field_accuracy": 0.8889,
+        "tier0_auto_accepted_docs": 8,
+        "e2e_auto_accepted_docs": 8,
+        "qwen_live_http_calls": 16,
+        "qwen_prompt_tokens": 16538,
+        "qwen_completion_tokens": 792,
+        "qwen_total_tokens": 17330,
+        "qwen_inference_seconds": 136.4719,
+        "tier0_pipeline_seconds": 0.1656,
+        "e2e_pipeline_seconds": 0.1671,
+        "multipage_packet_segments_detected": 2,
+        "multipage_packet_segments": [
+          {
+            "document_type_id": "commercial_invoice",
+            "pages": [
+              1
+            ]
+          },
+          {
+            "document_type_id": "bill_of_lading",
+            "pages": [
+              2,
+              3
+            ]
+          }
+        ],
+        "lc_packet_status": "INCOMPLETE (Missing comparison field: packing_list.gross_weight_kg)",
+        "lc_comparison_rules_passed": 0,
+        "lc_comparison_rules_total": 4,
+        "lc_comparison_findings": [
+          {
+            "error": "Missing comparison field: packing_list.gross_weight_kg"
+          }
+        ],
+        "unmodeled_onboarding_proposed_type": "bonded_warehouse_baltic",
+        "unmodeled_best_effort_elements": 6
+      },
+      "modeled_cost_projection": {
+        "cost_basis": "MODELED_FROM_TARIFF_ASSUMPTIONS",
+        "tier0_missed_fields": 16,
+        "modeled_review_minutes": 16.0,
+        "modeled_model_cost_usd": 0.128,
+        "modeled_compute_cost_usd": 0.36,
+        "modeled_overhead_usd": 1.44,
+        "modeled_total_cost_usd": 13.928,
+        "modeled_cost_per_processed_page_usd": 1.160667,
+        "modeled_cost_per_accepted_page_usd": 1.741
+      },
+      "documents": [
+        {
+          "id": "sa-heldout-1",
+          "layout_family": "sales_advice",
+          "expected_type": "commercial_invoice",
+          "predicted_type": "commercial_invoice",
+          "type_match": true,
+          "tier0_fields_correct": 6,
+          "e2e_fields_correct": 6,
+          "fields_total": 6,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "invoice_number": {
+              "expected": "SA-2026-2001",
+              "tier0_value": "SA-2026-2001",
+              "tier0_match": true,
+              "e2e_value": "SA-2026-2001",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "USD",
+              "tier0_value": "USD",
+              "tier0_match": true,
+              "e2e_value": "USD",
+              "e2e_match": true
+            },
+            "invoice_total": {
+              "expected": "5000.00",
+              "tier0_value": "5000.00",
+              "tier0_match": true,
+              "e2e_value": "5000.00",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": "CAVAN",
+              "tier0_match": true,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "SGSIN",
+              "tier0_value": "SGSIN",
+              "tier0_match": true,
+              "e2e_value": "SGSIN",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "sa-heldout-2",
+          "layout_family": "sales_advice",
+          "expected_type": "commercial_invoice",
+          "predicted_type": "commercial_invoice",
+          "type_match": true,
+          "tier0_fields_correct": 6,
+          "e2e_fields_correct": 6,
+          "fields_total": 6,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "invoice_number": {
+              "expected": "SA-2026-2002",
+              "tier0_value": "SA-2026-2002",
+              "tier0_match": true,
+              "e2e_value": "SA-2026-2002",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "CAD",
+              "tier0_value": "CAD",
+              "tier0_match": true,
+              "e2e_value": "CAD",
+              "e2e_match": true
+            },
+            "invoice_total": {
+              "expected": "3100.00",
+              "tier0_value": "3100.00",
+              "tier0_match": true,
+              "e2e_value": "3100.00",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": "CAVAN",
+              "tier0_match": true,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "USHOU",
+              "tier0_value": "USHOU",
+              "tier0_match": true,
+              "e2e_value": "USHOU",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "br-heldout-1",
+          "layout_family": "cargo_bordereau",
+          "expected_type": "insurance_document",
+          "predicted_type": "insurance_document",
+          "type_match": true,
+          "tier0_fields_correct": 6,
+          "e2e_fields_correct": 6,
+          "fields_total": 6,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "insurance_document_number": {
+              "expected": "BRD-2026-401",
+              "tier0_value": "BRD-2026-401",
+              "tier0_match": true,
+              "e2e_value": "BRD-2026-401",
+              "e2e_match": true
+            },
+            "insurer_name": {
+              "expected": "Pacific Marine Assurance PLC",
+              "tier0_value": "Pacific Marine Assurance PLC",
+              "tier0_match": true,
+              "e2e_value": "Pacific Marine Assurance PLC",
+              "e2e_match": true
+            },
+            "insured_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "USD",
+              "tier0_value": "USD",
+              "tier0_match": true,
+              "e2e_value": "USD",
+              "e2e_match": true
+            },
+            "coverage_amount": {
+              "expected": "5500.00",
+              "tier0_value": "5500.00",
+              "tier0_match": true,
+              "e2e_value": "5500.00",
+              "e2e_match": true
+            },
+            "coverage_basis_percent": {
+              "expected": "110",
+              "tier0_value": "110",
+              "tier0_match": true,
+              "e2e_value": "110",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "br-heldout-2",
+          "layout_family": "cargo_bordereau",
+          "expected_type": "insurance_document",
+          "predicted_type": "insurance_document",
+          "type_match": true,
+          "tier0_fields_correct": 6,
+          "e2e_fields_correct": 6,
+          "fields_total": 6,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "insurance_document_number": {
+              "expected": "BRD-2026-402",
+              "tier0_value": "BRD-2026-402",
+              "tier0_match": true,
+              "e2e_value": "BRD-2026-402",
+              "e2e_match": true
+            },
+            "insurer_name": {
+              "expected": "Lloyd Maritime Cover Syndicate",
+              "tier0_value": "Lloyd Maritime Cover Syndicate",
+              "tier0_match": true,
+              "e2e_value": "Lloyd Maritime Cover Syndicate",
+              "e2e_match": true
+            },
+            "insured_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "CAD",
+              "tier0_value": "CAD",
+              "tier0_match": true,
+              "e2e_value": "CAD",
+              "e2e_match": true
+            },
+            "coverage_amount": {
+              "expected": "3410.00",
+              "tier0_value": "3410.00",
+              "tier0_match": true,
+              "e2e_value": "3410.00",
+              "e2e_match": true
+            },
+            "coverage_basis_percent": {
+              "expected": "110",
+              "tier0_value": "110",
+              "tier0_match": true,
+              "e2e_value": "110",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "od-heldout-1",
+          "layout_family": "chamber_origin_declaration",
+          "expected_type": "certificate_of_origin",
+          "predicted_type": "certificate_of_origin",
+          "type_match": true,
+          "tier0_fields_correct": 3,
+          "e2e_fields_correct": 3,
+          "fields_total": 3,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "certificate_number": {
+              "expected": "COD-2026-601",
+              "tier0_value": "COD-2026-601",
+              "tier0_match": true,
+              "e2e_value": "COD-2026-601",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "country_of_origin": {
+              "expected": "CANADA",
+              "tier0_value": "CANADA",
+              "tier0_match": true,
+              "e2e_value": "CANADA",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "od-heldout-2",
+          "layout_family": "chamber_origin_declaration",
+          "expected_type": "certificate_of_origin",
+          "predicted_type": "certificate_of_origin",
+          "type_match": true,
+          "tier0_fields_correct": 3,
+          "e2e_fields_correct": 3,
+          "fields_total": 3,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "certificate_number": {
+              "expected": "COD-2026-602",
+              "tier0_value": "COD-2026-602",
+              "tier0_match": true,
+              "e2e_value": "COD-2026-602",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "country_of_origin": {
+              "expected": "CANADA",
+              "tier0_value": "CANADA",
+              "tier0_match": true,
+              "e2e_value": "CANADA",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "sw-heldout-1",
+          "layout_family": "sea_waybill",
+          "expected_type": "bill_of_lading",
+          "predicted_type": "bill_of_lading",
+          "type_match": true,
+          "tier0_fields_correct": 9,
+          "e2e_fields_correct": 9,
+          "fields_total": 9,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "bl_number": {
+              "expected": "SWB-2026-751",
+              "tier0_value": "SWB-2026-751",
+              "tier0_match": true,
+              "e2e_value": "SWB-2026-751",
+              "e2e_match": true
+            },
+            "booking_number": {
+              "expected": "BK-2026-751",
+              "tier0_value": "BK-2026-751",
+              "tier0_match": true,
+              "e2e_value": "BK-2026-751",
+              "e2e_match": true
+            },
+            "shipper_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "notify_party": {
+              "expected": "Lion City Medical Supplies Pte",
+              "tier0_value": "Lion City Medical Supplies Pte",
+              "tier0_match": true,
+              "e2e_value": "Lion City Medical Supplies Pte",
+              "e2e_match": true
+            },
+            "vessel_name": {
+              "expected": "IRONBOUND",
+              "tier0_value": "IRONBOUND",
+              "tier0_match": true,
+              "e2e_value": "IRONBOUND",
+              "e2e_match": true
+            },
+            "voyage_number": {
+              "expected": "V501E",
+              "tier0_value": "V501E",
+              "tier0_match": true,
+              "e2e_value": "V501E",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": "CAVAN",
+              "tier0_match": true,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "SGSIN",
+              "tier0_value": "SGSIN",
+              "tier0_match": true,
+              "e2e_value": "SGSIN",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1250.00",
+              "tier0_value": "1250.00",
+              "tier0_match": true,
+              "e2e_value": "1250.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "sw-heldout-2",
+          "layout_family": "sea_waybill",
+          "expected_type": "bill_of_lading",
+          "predicted_type": "bill_of_lading",
+          "type_match": true,
+          "tier0_fields_correct": 9,
+          "e2e_fields_correct": 9,
+          "fields_total": 9,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "bl_number": {
+              "expected": "SWB-2026-752",
+              "tier0_value": "SWB-2026-752",
+              "tier0_match": true,
+              "e2e_value": "SWB-2026-752",
+              "e2e_match": true
+            },
+            "booking_number": {
+              "expected": "BK-2026-752",
+              "tier0_value": "BK-2026-752",
+              "tier0_match": true,
+              "e2e_value": "BK-2026-752",
+              "e2e_match": true
+            },
+            "shipper_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "notify_party": {
+              "expected": "Texan Milling Corp",
+              "tier0_value": "Texan Milling Corp",
+              "tier0_match": true,
+              "e2e_value": "Texan Milling Corp",
+              "e2e_match": true
+            },
+            "vessel_name": {
+              "expected": "SILVER CURRENT",
+              "tier0_value": "SILVER CURRENT",
+              "tier0_match": true,
+              "e2e_value": "SILVER CURRENT",
+              "e2e_match": true
+            },
+            "voyage_number": {
+              "expected": "V508S",
+              "tier0_value": "V508S",
+              "tier0_match": true,
+              "e2e_value": "V508S",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": "CAVAN",
+              "tier0_match": true,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "USHOU",
+              "tier0_value": "USHOU",
+              "tier0_match": true,
+              "e2e_value": "USHOU",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1800.00",
+              "tier0_value": "1800.00",
+              "tier0_match": true,
+              "e2e_value": "1800.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "om-heldout-1",
+          "layout_family": "ocean_manifest",
+          "expected_type": "bill_of_lading",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 3,
+          "e2e_fields_correct": 7,
+          "fields_total": 9,
+          "qwen_calls": 6,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "bl_number": {
+              "expected": "OMN-2026-851",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "booking_number": {
+              "expected": "MBK-2026-851",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "MBK-2026-851",
+              "e2e_match": true
+            },
+            "shipper_name": {
+              "expected": "Wayne Imports Ltd",
+              "tier0_value": "Wayne Imports Ltd",
+              "tier0_match": true,
+              "e2e_value": "Wayne Imports Ltd",
+              "e2e_match": true
+            },
+            "notify_party": {
+              "expected": "Gotham Distribution LLC",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "vessel_name": {
+              "expected": "GREEN ISTHMUS",
+              "tier0_value": "GREEN ISTHMUS",
+              "tier0_match": true,
+              "e2e_value": "GREEN ISTHMUS",
+              "e2e_match": true
+            },
+            "voyage_number": {
+              "expected": "VY401",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "VY401",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "FRLEH",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "FRLEH",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "USHOU",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "USHOU",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "880.00",
+              "tier0_value": "880.00",
+              "tier0_match": true,
+              "e2e_value": "880.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "om-heldout-2",
+          "layout_family": "ocean_manifest",
+          "expected_type": "bill_of_lading",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 3,
+          "e2e_fields_correct": 7,
+          "fields_total": 9,
+          "qwen_calls": 6,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "bl_number": {
+              "expected": "OMN-2026-852",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "booking_number": {
+              "expected": "MBK-2026-852",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "MBK-2026-852",
+              "e2e_match": true
+            },
+            "shipper_name": {
+              "expected": "Oscorp Marine Korea",
+              "tier0_value": "Oscorp Marine Korea",
+              "tier0_match": true,
+              "e2e_value": "Oscorp Marine Korea",
+              "e2e_match": true
+            },
+            "notify_party": {
+              "expected": "Albion Logistics PLC",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "vessel_name": {
+              "expected": "BLUE HORIZON",
+              "tier0_value": "BLUE HORIZON",
+              "tier0_match": true,
+              "e2e_value": "BLUE HORIZON",
+              "e2e_match": true
+            },
+            "voyage_number": {
+              "expected": "VY409",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "VY409",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "KRPUS",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "KRPUS",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "GBFXT",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": "GBFXT",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1420.00",
+              "tier0_value": "1420.00",
+              "tier0_match": true,
+              "e2e_value": "1420.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "ct-heldout-1",
+          "layout_family": "container_tally",
+          "expected_type": "packing_list",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 1,
+          "fields_total": 3,
+          "qwen_calls": 2,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "packing_list_number": {
+              "expected": "PS-2026-951",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "beneficiary_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "gross_weight_kg": {
+              "expected": "1250.00",
+              "tier0_value": "1250.00",
+              "tier0_match": true,
+              "e2e_value": "1250.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "ct-heldout-2",
+          "layout_family": "container_tally",
+          "expected_type": "packing_list",
+          "predicted_type": null,
+          "type_match": false,
+          "tier0_fields_correct": 1,
+          "e2e_fields_correct": 1,
+          "fields_total": 3,
+          "qwen_calls": 2,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "packing_list_number": {
+              "expected": "PS-2026-952",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "beneficiary_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": null,
+              "tier0_match": false,
+              "e2e_value": null,
+              "e2e_match": false
+            },
+            "gross_weight_kg": {
+              "expected": "1800.00",
+              "tier0_value": "1800.00",
+              "tier0_match": true,
+              "e2e_value": "1800.00",
+              "e2e_match": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "iteration": 3,
+      "wave": 3,
+      "measured_metrics": {
+        "documents_evaluated": 12,
+        "intake_type_correct": 12,
+        "intake_type_total": 12,
+        "intake_type_accuracy": 1.0,
+        "tier0_field_correct": 72,
+        "tier0_field_total": 72,
+        "tier0_field_accuracy": 1.0,
+        "e2e_qwen_assisted_field_correct": 72,
+        "e2e_qwen_assisted_field_total": 72,
+        "e2e_qwen_assisted_field_accuracy": 1.0,
+        "tier0_auto_accepted_docs": 12,
+        "e2e_auto_accepted_docs": 12,
+        "qwen_live_http_calls": 0,
+        "qwen_prompt_tokens": 0,
+        "qwen_completion_tokens": 0,
+        "qwen_total_tokens": 0,
+        "qwen_inference_seconds": 0.0,
+        "tier0_pipeline_seconds": 0.1632,
+        "e2e_pipeline_seconds": 0.1657,
+        "multipage_packet_segments_detected": 3,
+        "multipage_packet_segments": [
+          {
+            "document_type_id": "commercial_invoice",
+            "pages": [
+              1
+            ]
+          },
+          {
+            "document_type_id": "bill_of_lading",
+            "pages": [
+              2
+            ]
+          },
+          {
+            "document_type_id": "packing_list",
+            "pages": [
+              3
+            ]
+          }
+        ],
+        "lc_packet_status": "COMPLETE_AND_COMPARED",
+        "lc_comparison_rules_passed": 4,
+        "lc_comparison_rules_total": 4,
+        "lc_comparison_findings": [
+          {
+            "rule_id": "ports_match_credit",
+            "disposition": "PASS",
+            "reason_code": null,
+            "evidence": [
+              {
+                "document_type_id": "bill_of_lading",
+                "field_id": "port_of_loading",
+                "normalized_value": "CAVAN",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-t11",
+                    "page": 1,
+                    "bbox": [
+                      31,
+                      110,
+                      336,
+                      299
+                    ],
+                    "quote": "Load Harbour: Vancouver (CAVAN)"
+                  }
+                ]
+              },
+              {
+                "document_type_id": "bill_of_lading",
+                "field_id": "port_of_discharge",
+                "normalized_value": "SGSIN",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-t12",
+                    "page": 1,
+                    "bbox": [
+                      31,
+                      110,
+                      336,
+                      299
+                    ],
+                    "quote": "Discharge Harbour: Singapore (SGSIN)"
+                  }
+                ]
+              },
+              {
+                "document_type_id": "commercial_invoice",
+                "field_id": "port_of_loading",
+                "normalized_value": "CAVAN",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-t7",
+                    "page": 1,
+                    "bbox": [
+                      31,
+                      110,
+                      207,
+                      220
+                    ],
+                    "quote": "Load Harbour: Vancouver (CAVAN)"
+                  }
+                ]
+              },
+              {
+                "document_type_id": "commercial_invoice",
+                "field_id": "port_of_discharge",
+                "normalized_value": "SGSIN",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-t8",
+                    "page": 1,
+                    "bbox": [
+                      31,
+                      110,
+                      207,
+                      220
+                    ],
+                    "quote": "Discharge Harbour: Singapore (SGSIN)"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "rule_id": "gross_weight_consistent",
+            "disposition": "PASS",
+            "reason_code": null,
+            "evidence": [
+              {
+                "document_type_id": "bill_of_lading",
+                "field_id": "gross_weight_kg",
+                "normalized_value": "1250.00",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-tbl1",
+                    "page": 1,
+                    "bbox": [
+                      371,
+                      363,
+                      399,
+                      372
+                    ],
+                    "quote": "750.00",
+                    "cell_id": "docling-p1-tbl1-r2c5",
+                    "row_type": "data"
+                  },
+                  {
+                    "element_id": "docling-p1-tbl1",
+                    "page": 1,
+                    "bbox": [
+                      371,
+                      383,
+                      399,
+                      392
+                    ],
+                    "quote": "500.00",
+                    "cell_id": "docling-p1-tbl1-r3c5",
+                    "row_type": "data"
+                  }
+                ]
+              },
+              {
+                "document_type_id": "packing_list",
+                "field_id": "gross_weight_kg",
+                "normalized_value": "1250.00",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-tbl1",
+                    "page": 1,
+                    "bbox": [
+                      399,
+                      224,
+                      428,
+                      233
+                    ],
+                    "quote": "750.00",
+                    "cell_id": "docling-p1-tbl1-r2c3",
+                    "row_type": "data"
+                  },
+                  {
+                    "element_id": "docling-p1-tbl1",
+                    "page": 1,
+                    "bbox": [
+                      399,
+                      244,
+                      428,
+                      253
+                    ],
+                    "quote": "500.00",
+                    "cell_id": "docling-p1-tbl1-r3c3",
+                    "row_type": "data"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "rule_id": "beneficiary_name_variance",
+            "disposition": "PASS",
+            "reason_code": null,
+            "evidence": [
+              {
+                "document_type_id": "certificate_of_origin",
+                "field_id": "beneficiary_name",
+                "normalized_value": "Northwind Trading Ltd",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-t5",
+                    "page": 1,
+                    "bbox": [
+                      31,
+                      110,
+                      230,
+                      160
+                    ],
+                    "quote": "Beneficiary: Northwind Trading Ltd"
+                  }
+                ]
+              },
+              {
+                "document_type_id": "commercial_invoice",
+                "field_id": "beneficiary_name",
+                "normalized_value": "Northwind Trading Ltd",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-t4",
+                    "page": 1,
+                    "bbox": [
+                      31,
+                      110,
+                      207,
+                      220
+                    ],
+                    "quote": "Vendor: Northwind Trading Ltd"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "rule_id": "insurance_coverage_matches_cif",
+            "disposition": "PASS",
+            "reason_code": null,
+            "evidence": [
+              {
+                "document_type_id": "insurance_document",
+                "field_id": "currency",
+                "normalized_value": "USD",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-t6",
+                    "page": 1,
+                    "bbox": [
+                      31,
+                      110,
+                      224,
+                      220
+                    ],
+                    "quote": "Currency: USD"
+                  }
+                ]
+              },
+              {
+                "document_type_id": "insurance_document",
+                "field_id": "coverage_amount",
+                "normalized_value": "5500.00",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-t7",
+                    "page": 1,
+                    "bbox": [
+                      31,
+                      110,
+                      224,
+                      220
+                    ],
+                    "quote": "Covered Valuation: 5500.00"
+                  }
+                ]
+              },
+              {
+                "document_type_id": "insurance_document",
+                "field_id": "coverage_basis_percent",
+                "normalized_value": "110",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-t8",
+                    "page": 1,
+                    "bbox": [
+                      31,
+                      110,
+                      224,
+                      220
+                    ],
+                    "quote": "Basis Pct: 110"
+                  }
+                ]
+              },
+              {
+                "document_type_id": "commercial_invoice",
+                "field_id": "currency",
+                "normalized_value": "USD",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-t5",
+                    "page": 1,
+                    "bbox": [
+                      31,
+                      110,
+                      207,
+                      220
+                    ],
+                    "quote": "Currency: USD"
+                  }
+                ]
+              },
+              {
+                "document_type_id": "commercial_invoice",
+                "field_id": "invoice_total",
+                "normalized_value": "5000.00",
+                "regions": [
+                  {
+                    "element_id": "docling-p1-t6",
+                    "page": 1,
+                    "bbox": [
+                      31,
+                      110,
+                      207,
+                      220
+                    ],
+                    "quote": "Grand Sum: 5000.00"
+                  }
+                ]
+              }
+            ],
+            "required_coverage": "5500.00"
+          }
+        ],
+        "unmodeled_onboarding_proposed_type": "bonded_warehouse_baltic",
+        "unmodeled_best_effort_elements": 6
+      },
+      "modeled_cost_projection": {
+        "cost_basis": "MODELED_FROM_TARIFF_ASSUMPTIONS",
+        "tier0_missed_fields": 0,
+        "modeled_review_minutes": 0.0,
+        "modeled_model_cost_usd": 0.0,
+        "modeled_compute_cost_usd": 0.36,
+        "modeled_overhead_usd": 1.44,
+        "modeled_total_cost_usd": 1.8,
+        "modeled_cost_per_processed_page_usd": 0.15,
+        "modeled_cost_per_accepted_page_usd": 0.15
+      },
+      "documents": [
+        {
+          "id": "sa-heldout-1",
+          "layout_family": "sales_advice",
+          "expected_type": "commercial_invoice",
+          "predicted_type": "commercial_invoice",
+          "type_match": true,
+          "tier0_fields_correct": 6,
+          "e2e_fields_correct": 6,
+          "fields_total": 6,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "invoice_number": {
+              "expected": "SA-2026-2001",
+              "tier0_value": "SA-2026-2001",
+              "tier0_match": true,
+              "e2e_value": "SA-2026-2001",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "USD",
+              "tier0_value": "USD",
+              "tier0_match": true,
+              "e2e_value": "USD",
+              "e2e_match": true
+            },
+            "invoice_total": {
+              "expected": "5000.00",
+              "tier0_value": "5000.00",
+              "tier0_match": true,
+              "e2e_value": "5000.00",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": "CAVAN",
+              "tier0_match": true,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "SGSIN",
+              "tier0_value": "SGSIN",
+              "tier0_match": true,
+              "e2e_value": "SGSIN",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "sa-heldout-2",
+          "layout_family": "sales_advice",
+          "expected_type": "commercial_invoice",
+          "predicted_type": "commercial_invoice",
+          "type_match": true,
+          "tier0_fields_correct": 6,
+          "e2e_fields_correct": 6,
+          "fields_total": 6,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "invoice_number": {
+              "expected": "SA-2026-2002",
+              "tier0_value": "SA-2026-2002",
+              "tier0_match": true,
+              "e2e_value": "SA-2026-2002",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "CAD",
+              "tier0_value": "CAD",
+              "tier0_match": true,
+              "e2e_value": "CAD",
+              "e2e_match": true
+            },
+            "invoice_total": {
+              "expected": "3100.00",
+              "tier0_value": "3100.00",
+              "tier0_match": true,
+              "e2e_value": "3100.00",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": "CAVAN",
+              "tier0_match": true,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "USHOU",
+              "tier0_value": "USHOU",
+              "tier0_match": true,
+              "e2e_value": "USHOU",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "br-heldout-1",
+          "layout_family": "cargo_bordereau",
+          "expected_type": "insurance_document",
+          "predicted_type": "insurance_document",
+          "type_match": true,
+          "tier0_fields_correct": 6,
+          "e2e_fields_correct": 6,
+          "fields_total": 6,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "insurance_document_number": {
+              "expected": "BRD-2026-401",
+              "tier0_value": "BRD-2026-401",
+              "tier0_match": true,
+              "e2e_value": "BRD-2026-401",
+              "e2e_match": true
+            },
+            "insurer_name": {
+              "expected": "Pacific Marine Assurance PLC",
+              "tier0_value": "Pacific Marine Assurance PLC",
+              "tier0_match": true,
+              "e2e_value": "Pacific Marine Assurance PLC",
+              "e2e_match": true
+            },
+            "insured_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "USD",
+              "tier0_value": "USD",
+              "tier0_match": true,
+              "e2e_value": "USD",
+              "e2e_match": true
+            },
+            "coverage_amount": {
+              "expected": "5500.00",
+              "tier0_value": "5500.00",
+              "tier0_match": true,
+              "e2e_value": "5500.00",
+              "e2e_match": true
+            },
+            "coverage_basis_percent": {
+              "expected": "110",
+              "tier0_value": "110",
+              "tier0_match": true,
+              "e2e_value": "110",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "br-heldout-2",
+          "layout_family": "cargo_bordereau",
+          "expected_type": "insurance_document",
+          "predicted_type": "insurance_document",
+          "type_match": true,
+          "tier0_fields_correct": 6,
+          "e2e_fields_correct": 6,
+          "fields_total": 6,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "insurance_document_number": {
+              "expected": "BRD-2026-402",
+              "tier0_value": "BRD-2026-402",
+              "tier0_match": true,
+              "e2e_value": "BRD-2026-402",
+              "e2e_match": true
+            },
+            "insurer_name": {
+              "expected": "Lloyd Maritime Cover Syndicate",
+              "tier0_value": "Lloyd Maritime Cover Syndicate",
+              "tier0_match": true,
+              "e2e_value": "Lloyd Maritime Cover Syndicate",
+              "e2e_match": true
+            },
+            "insured_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "currency": {
+              "expected": "CAD",
+              "tier0_value": "CAD",
+              "tier0_match": true,
+              "e2e_value": "CAD",
+              "e2e_match": true
+            },
+            "coverage_amount": {
+              "expected": "3410.00",
+              "tier0_value": "3410.00",
+              "tier0_match": true,
+              "e2e_value": "3410.00",
+              "e2e_match": true
+            },
+            "coverage_basis_percent": {
+              "expected": "110",
+              "tier0_value": "110",
+              "tier0_match": true,
+              "e2e_value": "110",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "od-heldout-1",
+          "layout_family": "chamber_origin_declaration",
+          "expected_type": "certificate_of_origin",
+          "predicted_type": "certificate_of_origin",
+          "type_match": true,
+          "tier0_fields_correct": 3,
+          "e2e_fields_correct": 3,
+          "fields_total": 3,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "certificate_number": {
+              "expected": "COD-2026-601",
+              "tier0_value": "COD-2026-601",
+              "tier0_match": true,
+              "e2e_value": "COD-2026-601",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "country_of_origin": {
+              "expected": "CANADA",
+              "tier0_value": "CANADA",
+              "tier0_match": true,
+              "e2e_value": "CANADA",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "od-heldout-2",
+          "layout_family": "chamber_origin_declaration",
+          "expected_type": "certificate_of_origin",
+          "predicted_type": "certificate_of_origin",
+          "type_match": true,
+          "tier0_fields_correct": 3,
+          "e2e_fields_correct": 3,
+          "fields_total": 3,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "PENDING_REVIEW",
+          "e2e_acceptance_state": "PENDING_REVIEW",
+          "fields": {
+            "certificate_number": {
+              "expected": "COD-2026-602",
+              "tier0_value": "COD-2026-602",
+              "tier0_match": true,
+              "e2e_value": "COD-2026-602",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "country_of_origin": {
+              "expected": "CANADA",
+              "tier0_value": "CANADA",
+              "tier0_match": true,
+              "e2e_value": "CANADA",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "sw-heldout-1",
+          "layout_family": "sea_waybill",
+          "expected_type": "bill_of_lading",
+          "predicted_type": "bill_of_lading",
+          "type_match": true,
+          "tier0_fields_correct": 9,
+          "e2e_fields_correct": 9,
+          "fields_total": 9,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "bl_number": {
+              "expected": "SWB-2026-751",
+              "tier0_value": "SWB-2026-751",
+              "tier0_match": true,
+              "e2e_value": "SWB-2026-751",
+              "e2e_match": true
+            },
+            "booking_number": {
+              "expected": "BK-2026-751",
+              "tier0_value": "BK-2026-751",
+              "tier0_match": true,
+              "e2e_value": "BK-2026-751",
+              "e2e_match": true
+            },
+            "shipper_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "notify_party": {
+              "expected": "Lion City Medical Supplies Pte",
+              "tier0_value": "Lion City Medical Supplies Pte",
+              "tier0_match": true,
+              "e2e_value": "Lion City Medical Supplies Pte",
+              "e2e_match": true
+            },
+            "vessel_name": {
+              "expected": "IRONBOUND",
+              "tier0_value": "IRONBOUND",
+              "tier0_match": true,
+              "e2e_value": "IRONBOUND",
+              "e2e_match": true
+            },
+            "voyage_number": {
+              "expected": "V501E",
+              "tier0_value": "V501E",
+              "tier0_match": true,
+              "e2e_value": "V501E",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": "CAVAN",
+              "tier0_match": true,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "SGSIN",
+              "tier0_value": "SGSIN",
+              "tier0_match": true,
+              "e2e_value": "SGSIN",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1250.00",
+              "tier0_value": "1250.00",
+              "tier0_match": true,
+              "e2e_value": "1250.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "sw-heldout-2",
+          "layout_family": "sea_waybill",
+          "expected_type": "bill_of_lading",
+          "predicted_type": "bill_of_lading",
+          "type_match": true,
+          "tier0_fields_correct": 9,
+          "e2e_fields_correct": 9,
+          "fields_total": 9,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "bl_number": {
+              "expected": "SWB-2026-752",
+              "tier0_value": "SWB-2026-752",
+              "tier0_match": true,
+              "e2e_value": "SWB-2026-752",
+              "e2e_match": true
+            },
+            "booking_number": {
+              "expected": "BK-2026-752",
+              "tier0_value": "BK-2026-752",
+              "tier0_match": true,
+              "e2e_value": "BK-2026-752",
+              "e2e_match": true
+            },
+            "shipper_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "notify_party": {
+              "expected": "Texan Milling Corp",
+              "tier0_value": "Texan Milling Corp",
+              "tier0_match": true,
+              "e2e_value": "Texan Milling Corp",
+              "e2e_match": true
+            },
+            "vessel_name": {
+              "expected": "SILVER CURRENT",
+              "tier0_value": "SILVER CURRENT",
+              "tier0_match": true,
+              "e2e_value": "SILVER CURRENT",
+              "e2e_match": true
+            },
+            "voyage_number": {
+              "expected": "V508S",
+              "tier0_value": "V508S",
+              "tier0_match": true,
+              "e2e_value": "V508S",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "CAVAN",
+              "tier0_value": "CAVAN",
+              "tier0_match": true,
+              "e2e_value": "CAVAN",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "USHOU",
+              "tier0_value": "USHOU",
+              "tier0_match": true,
+              "e2e_value": "USHOU",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1800.00",
+              "tier0_value": "1800.00",
+              "tier0_match": true,
+              "e2e_value": "1800.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "om-heldout-1",
+          "layout_family": "ocean_manifest",
+          "expected_type": "bill_of_lading",
+          "predicted_type": "bill_of_lading",
+          "type_match": true,
+          "tier0_fields_correct": 9,
+          "e2e_fields_correct": 9,
+          "fields_total": 9,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "bl_number": {
+              "expected": "OMN-2026-851",
+              "tier0_value": "OMN-2026-851",
+              "tier0_match": true,
+              "e2e_value": "OMN-2026-851",
+              "e2e_match": true
+            },
+            "booking_number": {
+              "expected": "MBK-2026-851",
+              "tier0_value": "MBK-2026-851",
+              "tier0_match": true,
+              "e2e_value": "MBK-2026-851",
+              "e2e_match": true
+            },
+            "shipper_name": {
+              "expected": "Wayne Imports Ltd",
+              "tier0_value": "Wayne Imports Ltd",
+              "tier0_match": true,
+              "e2e_value": "Wayne Imports Ltd",
+              "e2e_match": true
+            },
+            "notify_party": {
+              "expected": "Gotham Distribution LLC",
+              "tier0_value": "Gotham Distribution LLC",
+              "tier0_match": true,
+              "e2e_value": "Gotham Distribution LLC",
+              "e2e_match": true
+            },
+            "vessel_name": {
+              "expected": "GREEN ISTHMUS",
+              "tier0_value": "GREEN ISTHMUS",
+              "tier0_match": true,
+              "e2e_value": "GREEN ISTHMUS",
+              "e2e_match": true
+            },
+            "voyage_number": {
+              "expected": "VY401",
+              "tier0_value": "VY401",
+              "tier0_match": true,
+              "e2e_value": "VY401",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "FRLEH",
+              "tier0_value": "FRLEH",
+              "tier0_match": true,
+              "e2e_value": "FRLEH",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "USHOU",
+              "tier0_value": "USHOU",
+              "tier0_match": true,
+              "e2e_value": "USHOU",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "880.00",
+              "tier0_value": "880.00",
+              "tier0_match": true,
+              "e2e_value": "880.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "om-heldout-2",
+          "layout_family": "ocean_manifest",
+          "expected_type": "bill_of_lading",
+          "predicted_type": "bill_of_lading",
+          "type_match": true,
+          "tier0_fields_correct": 9,
+          "e2e_fields_correct": 9,
+          "fields_total": 9,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "bl_number": {
+              "expected": "OMN-2026-852",
+              "tier0_value": "OMN-2026-852",
+              "tier0_match": true,
+              "e2e_value": "OMN-2026-852",
+              "e2e_match": true
+            },
+            "booking_number": {
+              "expected": "MBK-2026-852",
+              "tier0_value": "MBK-2026-852",
+              "tier0_match": true,
+              "e2e_value": "MBK-2026-852",
+              "e2e_match": true
+            },
+            "shipper_name": {
+              "expected": "Oscorp Marine Korea",
+              "tier0_value": "Oscorp Marine Korea",
+              "tier0_match": true,
+              "e2e_value": "Oscorp Marine Korea",
+              "e2e_match": true
+            },
+            "notify_party": {
+              "expected": "Albion Logistics PLC",
+              "tier0_value": "Albion Logistics PLC",
+              "tier0_match": true,
+              "e2e_value": "Albion Logistics PLC",
+              "e2e_match": true
+            },
+            "vessel_name": {
+              "expected": "BLUE HORIZON",
+              "tier0_value": "BLUE HORIZON",
+              "tier0_match": true,
+              "e2e_value": "BLUE HORIZON",
+              "e2e_match": true
+            },
+            "voyage_number": {
+              "expected": "VY409",
+              "tier0_value": "VY409",
+              "tier0_match": true,
+              "e2e_value": "VY409",
+              "e2e_match": true
+            },
+            "port_of_loading": {
+              "expected": "KRPUS",
+              "tier0_value": "KRPUS",
+              "tier0_match": true,
+              "e2e_value": "KRPUS",
+              "e2e_match": true
+            },
+            "port_of_discharge": {
+              "expected": "GBFXT",
+              "tier0_value": "GBFXT",
+              "tier0_match": true,
+              "e2e_value": "GBFXT",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1420.00",
+              "tier0_value": "1420.00",
+              "tier0_match": true,
+              "e2e_value": "1420.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "ct-heldout-1",
+          "layout_family": "container_tally",
+          "expected_type": "packing_list",
+          "predicted_type": "packing_list",
+          "type_match": true,
+          "tier0_fields_correct": 3,
+          "e2e_fields_correct": 3,
+          "fields_total": 3,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "packing_list_number": {
+              "expected": "PS-2026-951",
+              "tier0_value": "PS-2026-951",
+              "tier0_match": true,
+              "e2e_value": "PS-2026-951",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Northwind Trading Ltd",
+              "tier0_value": "Northwind Trading Ltd",
+              "tier0_match": true,
+              "e2e_value": "Northwind Trading Ltd",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1250.00",
+              "tier0_value": "1250.00",
+              "tier0_match": true,
+              "e2e_value": "1250.00",
+              "e2e_match": true
+            }
+          }
+        },
+        {
+          "id": "ct-heldout-2",
+          "layout_family": "container_tally",
+          "expected_type": "packing_list",
+          "predicted_type": "packing_list",
+          "type_match": true,
+          "tier0_fields_correct": 3,
+          "e2e_fields_correct": 3,
+          "fields_total": 3,
+          "qwen_calls": 0,
+          "tier0_acceptance_state": "AUTO_ACCEPTED",
+          "e2e_acceptance_state": "AUTO_ACCEPTED",
+          "fields": {
+            "packing_list_number": {
+              "expected": "PS-2026-952",
+              "tier0_value": "PS-2026-952",
+              "tier0_match": true,
+              "e2e_value": "PS-2026-952",
+              "e2e_match": true
+            },
+            "beneficiary_name": {
+              "expected": "Prairie Grain Co",
+              "tier0_value": "Prairie Grain Co",
+              "tier0_match": true,
+              "e2e_value": "Prairie Grain Co",
+              "e2e_match": true
+            },
+            "gross_weight_kg": {
+              "expected": "1800.00",
+              "tier0_value": "1800.00",
+              "tier0_match": true,
+              "e2e_value": "1800.00",
+              "e2e_match": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "final_overlay_snapshot": {
+    "markers": {
+      "commercial_invoice": [
+        "\\bsales\\s+advice\\b",
+        "\\bsettlement\\s+schedule\\b",
+        "\\bexport\\s+billing\\b",
+        "\\binv\\s+ref\\b"
+      ],
+      "insurance_document": [
+        "\\bcargo\\s+underwriting\\s+bordereau\\b",
+        "\\bcargo\\s+underwriting\\b",
+        "\\bunderwriting\\s+bordereau\\b",
+        "\\bmarine\\s+open\\s+cover\\s+declaration\\b"
+      ],
+      "certificate_of_origin": [
+        "\\bchamber\\s+origin\\s+declaration\\b",
+        "\\bchamber\\s+origin\\b",
+        "\\borigin\\s+declaration\\b",
+        "\\bexport\\s+goods\\s+provenance\\s+record\\b"
+      ],
+      "bill_of_lading": [
+        "\\bsea\\s+waybill\\b",
+        "\\bocean\\s+carrier\\s+cargo\\s+receipt\\b",
+        "\\bocean\\s+carrier\\b",
+        "\\bcarrier\\s+cargo\\b",
+        "\\bocean\\s+transport\\s+manifest\\b",
+        "\\bocean\\s+transport\\b",
+        "\\btransport\\s+manifest\\b",
+        "\\bdeepsea\\s+carrier\\s+dispatch\\s+advice\\b"
+      ],
+      "packing_list": [
+        "\\bcontainer\\s+tally\\s+sheet\\b",
+        "\\bcontainer\\s+tally\\b",
+        "\\btally\\s+sheet\\b",
+        "\\bexport\\s+dispatch\\b"
+      ]
+    },
+    "field_patterns": {
+      "vessel_name": [
+        "Ship\\s+Name:(.+)"
+      ]
+    },
+    "cell_patterns": {
+      "commercial_invoice/invoice_number": [
+        "Inv\\s+Ref:(.+)"
+      ],
+      "commercial_invoice/beneficiary_name": [
+        "Vendor:(.+)"
+      ],
+      "commercial_invoice/invoice_total": [
+        "Grand\\s+Sum:(.+)"
+      ],
+      "commercial_invoice/port_of_loading": [
+        "Load\\s+Harbour:(.+)"
+      ],
+      "commercial_invoice/port_of_discharge": [
+        "Discharge\\s+Harbour:(.+)"
+      ],
+      "insurance_document/insurance_document_number": [
+        "Bordereau\\s+Ref:(.+)"
+      ],
+      "insurance_document/insurer_name": [
+        "Underwriter:(.+)"
+      ],
+      "insurance_document/insured_name": [
+        "Assured\\s+Party:(.+)"
+      ],
+      "insurance_document/coverage_amount": [
+        "Covered\\s+Valuation:(.+)"
+      ],
+      "insurance_document/coverage_basis_percent": [
+        "Basis\\s+Pct:(.+)"
+      ],
+      "certificate_of_origin/certificate_number": [
+        "Origin\\s+Cert\\s+Ref:(.+)"
+      ],
+      "certificate_of_origin/country_of_origin": [
+        "Manufactured\\s+Country:(.+)"
+      ],
+      "bill_of_lading/bl_number": [
+        "Waybill\\s+Ref:(.+)",
+        "Manifest\\s+Ref:(.+)"
+      ],
+      "bill_of_lading/booking_number": [
+        "Book\\s+Ref:(.+)",
+        "Booking\\s+ID:(.+)"
+      ],
+      "bill_of_lading/shipper_name": [
+        "Consignor:(.+)"
+      ],
+      "bill_of_lading/notify_party": [
+        "Notify\\s+Contact:(.+)",
+        "Arrival\\s+Notify:(.+)"
+      ],
+      "bill_of_lading/vessel_name": [
+        "Ship\\s+Name:(.+)"
+      ],
+      "bill_of_lading/voyage_number": [
+        "Voyage\\s+Code:(.+)",
+        "Voyage\\s+Ref:(.+)"
+      ],
+      "bill_of_lading/port_of_loading": [
+        "Load\\s+Harbour:(.+)",
+        "Load\\s+PortCode:(.+)"
+      ],
+      "bill_of_lading/port_of_discharge": [
+        "Discharge\\s+Harbour:(.+)",
+        "Discharge\\s+PortCode:(.+)"
+      ],
+      "packing_list/packing_list_number": [
+        "Pack\\s+Ref:(.+)"
+      ],
+      "packing_list/beneficiary_name": [
+        "Consignor\\s+Entity:(.+)"
+      ]
+    }
+  }
+}
