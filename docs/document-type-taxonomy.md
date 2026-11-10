@@ -78,10 +78,15 @@ onboarding proposal capturing:
 - `salient_terms` — candidate marker phrases mined from the page text
 - `competing_candidates` — nearest known types and their scores
 
-This proposal is recorded as a **`DOCUMENT_TYPE`** learning candidate
-(`CandidateKind.DOCUMENT_TYPE`), so it flows through the same immutable-evidence →
-human-approval → governed-promotion loop as element/cell candidates (see
-[`learning-loop.md`](learning-loop.md)).
+Studio records `TYPE_ONBOARDING_PROPOSED` plus `BEST_EFFORT_EXTRACTION_RECORDED` with
+`proposed_fields` (LLM when Ollama is on, otherwise label/value mining). A reviewer
+confirms the type **and** the field list (`POST /v1/playground/runs/{run_id}/onboarding/decision`).
+That writes a **tenant** document type (`tenant_document_types`) with markers and a draft
+declarative schema. Later uploads for that tenant classify as the new type and extract
+against the confirmed fields. This does **not** edit platform `_PROFILES`.
+
+Platform promotion remains a reviewed pack + `_BINDINGS` change. The CLI below exports a
+skeleton for that later step.
 
 ### From approved proposal to a learnable pack
 

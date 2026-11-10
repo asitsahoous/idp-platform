@@ -2,6 +2,12 @@
 
 This is the durable decision and rationale log for the local IDP platform build. It records inputs, decisions, reasons, and open questions to make the approach repeatable; it does not attempt to reproduce private hidden chain-of-thought.
 
+## 2026-11-09 — Staged unknown-document onboarding
+
+Unknown uploads now infer a type heading, propose fields (Qwen when `model_provider=ollama`, else label/value mining), and park for Studio confirmation. Approving writes a tenant document type plus markers/overlays (`tenant_document_types`, `tenant_learning_overlays`) without editing platform `_PROFILES`. The next document of that type classifies as the tenant id and extracts through a runtime declarative binding. Graph resume is not used for `classify_split` parks.
+
+Verified: unit tests for type inference, field mining, tenant routing; playground acceptance `test_unknown_parse_intake_queues_review_job` (propose → approve → second CV intake `single_extraction`).
+
 ## 2026-11-04 — Initial scope and plan
 
 ### User intent

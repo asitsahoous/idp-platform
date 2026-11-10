@@ -959,34 +959,115 @@ function onboardingLoopPane(data) {
     return el("p", { class: "hint" }, "Trade Finance identification did not match. No Non-Identified stack recorded yet.");
   }
   const items = [
-    el("p", {}, chip("Non-Identified IDP", "amber"), " ", chip("runtime unchanged", "neutral"),
-      loop.auto_registered ? chip("auto-registered", "red") : chip("not registered", "teal")),
+    el("p", {}, chip("Non-Identified IDP", "amber"),
+      loop.human_registered ? chip("tenant type created", "teal") : chip("awaiting confirmation", "amber"),
+      loop.auto_registered ? chip("auto-registered", "red") : chip("not auto-registered", "teal")),
   ];
+  const typeInput = el("input", { class: "onboard-input-sm", value: (proposal && (proposal.proposed_type_id || "")) || "" });
+  const nameInput = el("input", { class: "onboard-input-sm", value: (proposal && (proposal.proposed_display_name || "")) || "" });
   if (proposal) {
     items.push(
-      el("p", {}, "Proposed type ", el("code", {}, proposal.proposed_type_id || "unidentified_document"),
-        " · ", proposal.reason_code || proposal.disposition || ""),
+      el("p", {}, "Inferred type"),
+      el("p", {}, el("label", {}, "Type id ", typeInput)),
+      el("p", {}, el("label", {}, "Display name ", nameInput)),
+      el("p", { class: "hint" }, "Markers: ", (proposal.suggested_markers || []).join(" · ") || "none"),
       el("p", { class: "hint" }, "Salient terms: ", (proposal.salient_terms || []).join(", ") || "none"),
-      el("p", { class: "hint" }, "Observed elements: ", (proposal.observed_element_kinds || []).join(", ") || "none"),
     );
   }
-  if (effort) items.push(bestEffortExtractPane(effort));
-  items.push(el("p", { class: "hint" }, "This proposal is reviewable evidence only. It does not create a document type or change pins."));
+  const fieldRows = [];
+  const proposed = (effort && effort.proposed_fields) || [];
+  proposed.forEach((field) => {
+    const keep = el("input", { type: "checkbox", checked: "checked" });
+    const label = el("input", { value: field.label || field.field_id || "" });
+    const defn = el("input", { class: "onboard-input-md", value: field.definition || "" });
+    const id = el("input", { value: field.field_id || "" });
+    fieldRows.push({ keep, id, label, defn, valueType: field.value_type || "string", sample: field.value || "" });
+  });
+  const tableHost = el("div");
+  const renderFields = () => {
+    tableHost.replaceChildren(proposed.length || fieldRows.length ? table([
+      { label: "Keep", render: (r) => r.keep },
+      { label: "Field id", render: (r) => r.id },
+      { label: "Label", render: (r) => r.label },
+      { label: "Definition", render: (r) => r.defn },
+    ], fieldRows) : el("p", { class: "hint" }, "No proposed fields. Add one below or approve as classify-only."));
+  };
+  renderFields();
+  const addId = el("input", { placeholder: "field_id" });
+  const addLabel = el("input", { placeholder: "Label" });
+  const addDef = el("input", { class: "onboard-input-md", placeholder: "Definition" });
+  const addBtn = el("button", { type: "button", onclick: () => {
+    const keep = el("input", { type: "checkbox", checked: "checked" });
+    const id = el("input", { value: addId.value || "" });
+    const label = el("input", { value: addLabel.value || "" });
+    const defn = el("input", { value: addDef.value || "" });
+    fieldRows.push({ keep, id, label, defn, valueType: "string", sample: "" });
+    renderFields();
+  } }, "Add field");
+  if (effort) items.push(bestEffortExtractPane(effort), el("p", {}, "Confirm fields to extract on later documents"), tableHost,
+    el("p", {}, addId, " ", addLabel, " ", addDef, " ", addBtn));
+  const note = el("p", { class: "hint" });
+  if (!loop.human_registered && data.run && data.run.status === "WAITING_REVIEW") {
+    items.push(
+      el("button", { type: "button", onclick: async () => {
+        try {
+          const fields = fieldRows.filter((r) => r.keep.checked).map((r) => ({
+            field_id: r.id.value, label: r.label.value, definition: r.defn.value || r.label.value,
+            value_type: r.valueType || "string", sample_value: r.sample || "",
+          }));
+          await api("/v1/playground/runs/" + data.run.run_id + "/onboarding/decision", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "approve",
+              type_id: typeInput.value,
+              display_name: nameInput.value,
+              sector_id: "general",
+              markers: (proposal && proposal.suggested_markers) || [],
+              fields,
+            }),
+          });
+          note.textContent = "Tenant document type created. Later uploads of this type will classify here.";
+          showRun(data.run.run_id, "classify");
+        } catch (err) {
+          note.textContent = err.message;
+        }
+      } }, "Create document type"),
+      el("button", { type: "button", onclick: async () => {
+        try {
+          await api("/v1/playground/runs/" + data.run.run_id + "/onboarding/decision", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "reject" }),
+          });
+          showRun(data.run.run_id, "classify");
+        } catch (err) {
+          note.textContent = err.message;
+        }
+      } }, "Dismiss"),
+      note,
+    );
+  } else if (loop.human_registered) {
+    items.push(el("p", { class: "hint" }, "Confirmed tenant type: ", (loop.decision && loop.decision.type_id) || ""));
+  }
   return section("Onboarding loop", ...items);
 }
 
 function bestEffortExtractPane(effort) {
   const preview = (effort.reading_order_text || "").slice(0, 1200);
+  const fields = effort.proposed_fields || [];
   return el("div", { class: "card" },
     el("strong", {}, "Best-effort extraction"),
     el("p", {}, chip(effort.acceptance_state || "REVIEW_REQUIRED", "amber"),
+      " · source ", effort.field_proposal_source || "none",
       " · pages ", String(effort.page_count ?? "—"),
       " · elements ", String(effort.element_count ?? "—")),
-    el("p", { class: "hint" }, (effort.observed_element_kinds || []).join(", ") || "no mapped element kinds"),
+    fields.length ? el("ul", {}, ...fields.slice(0, 12).map((f) => el("li", {}, (f.label || f.field_id) + ": " + (f.value || "")))) : null,
     preview ? el("pre", {}, preview) : el("p", {}, "No reading-order text."));
 }
 
-function packageResumePanel(runId, status) {
+function packageResumePanel(runId, status, currentNode) {
+  if (currentNode === "classify_split") return el("p", { class: "hint" }, "This run is parked for type onboarding. Use Create document type on the Classify lens instead of graph resume.");
   if (!["PARKED", "WAITING_REVIEW"].includes(status)) return null;
   const note = el("p", { class: "hint" });
   return section("Package review gate",
@@ -1183,7 +1264,7 @@ async function showRun(runId, lens) {
           " ", copyNote),
         intakeBanner(intakeMeta),
         section("Run " + data.run.run_id, el("p", {}, "Status: ", statusChip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
-        packageResumePanel(runId, data.run.status),
+        packageResumePanel(runId, data.run.status, data.run.current_node),
       section("Immutable pins", pinsTable(data.pins)),
       routingSection(data.routing_decisions),
       section("Run canvas", runWorkspace(runId, data, currentLens)),

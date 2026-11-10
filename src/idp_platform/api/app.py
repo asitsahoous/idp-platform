@@ -329,13 +329,33 @@ def _register_package(
     intake_meta: dict[str, Any] | None = None,
 ) -> JSONResponse:
     settings = request.app.state.settings
+    from idp_platform.domains.tenant_pack import (
+        load_tenant_runtime,
+        make_tenant_binding,
+        tenant_element_snapshot_refs,
+        tenant_retry_policy,
+        tenant_routing_profile,
+        tenant_type_snapshot,
+    )
+    from idp_platform.learning.tenant_overlays import hydrate_tenant_overlays
+
+    hydrate_tenant_overlays(request.app.state.pool, tenant)
+    tenant_row = load_tenant_runtime(request.app.state.pool, tenant, document_type_id)
     try:
-        snapshot = resolve_type_snapshot(sector_id, document_type_id, type_version)
-        binding = resolve_domain_binding(sector_id, document_type_id, type_version)
-        retry_policy = resolve_retry_policy(binding)
-        routing_profile = resolve_routing_profile(binding)
-        element_contract = binding.element_contract
-        element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
+        if tenant_row and tenant_row.get("status") == "draft_extract":
+            snapshot = tenant_type_snapshot(tenant_row)
+            binding = make_tenant_binding(tenant_row)
+            retry_policy = tenant_retry_policy(tenant_row)
+            routing_profile = tenant_routing_profile(tenant_row)
+            element_contract = binding.element_contract
+            element_skill_snapshots, element_cell_snapshots = tenant_element_snapshot_refs(tenant_row)
+        else:
+            snapshot = resolve_type_snapshot(sector_id, document_type_id, type_version)
+            binding = resolve_domain_binding(sector_id, document_type_id, type_version)
+            retry_policy = resolve_retry_policy(binding)
+            routing_profile = resolve_routing_profile(binding)
+            element_contract = binding.element_contract
+            element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
     except (UnknownTypeSnapshot, UnknownElementSnapshot) as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
@@ -430,6 +450,9 @@ def submit_intake(
         raise HTTPException(400, "Idempotency-Key must contain 1–200 characters")
     settings = request.app.state.settings
     content, media_type = _read_upload(settings, file)
+    from idp_platform.learning.tenant_overlays import hydrate_tenant_overlays
+
+    hydrate_tenant_overlays(request.app.state.pool, tenant)
     try:
         route, _parse = route_automatic_intake(media_type=media_type, content=content, tenant_id=tenant)
     except IntakeRoutingError as exc:

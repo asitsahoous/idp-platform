@@ -139,6 +139,9 @@ class LocalWorker:
                 if row is None:
                     repository.mark_outbox_published(event["event_id"], claim_token)
                     return True
+                from idp_platform.learning.tenant_overlays import hydrate_tenant_overlays
+
+                hydrate_tenant_overlays(pool, row["tenant_id"])
                 if row["status"] in {"COMPLETED", "FAILED"}:
                     repository.mark_outbox_published(event["event_id"], claim_token)
                     return True
@@ -336,12 +339,33 @@ class LocalWorker:
         # Reject unavailable builds before interpreting their domain pins.
         context = row["execution_context"]
         require_compatible_graph(context)
-        binding = resolve_domain_binding(row["sector_id"], row["document_type_id"], row["type_version"])
-        retry_policy = resolve_retry_policy(binding)
-        routing_profile = resolve_routing_profile(binding)
-        element_contract = binding.element_contract
-        element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
-        snapshot = resolve_type_snapshot(row["sector_id"], row["document_type_id"], row["type_version"])
+        from idp_platform.domains.tenant_pack import (
+            load_tenant_runtime,
+            make_tenant_binding,
+            tenant_element_snapshot_refs,
+            tenant_retry_policy,
+            tenant_routing_profile,
+            tenant_type_snapshot,
+        )
+        from idp_platform.learning.tenant_overlays import hydrate_tenant_overlays
+
+        hydrate_tenant_overlays(repository.pool, row["tenant_id"])
+        tenant_row = load_tenant_runtime(repository.pool, row["tenant_id"], row["document_type_id"])
+        tenant_runtime = bool(tenant_row and tenant_row.get("status") == "draft_extract")
+        if tenant_runtime:
+            binding = make_tenant_binding(tenant_row)
+            retry_policy = tenant_retry_policy(tenant_row)
+            routing_profile = tenant_routing_profile(tenant_row)
+            element_contract = binding.element_contract
+            element_skill_snapshots, element_cell_snapshots = tenant_element_snapshot_refs(tenant_row)
+            snapshot = tenant_type_snapshot(tenant_row)
+        else:
+            binding = resolve_domain_binding(row["sector_id"], row["document_type_id"], row["type_version"])
+            retry_policy = resolve_retry_policy(binding)
+            routing_profile = resolve_routing_profile(binding)
+            element_contract = binding.element_contract
+            element_skill_snapshots, element_cell_snapshots = resolve_element_snapshot_refs(binding)
+            snapshot = resolve_type_snapshot(row["sector_id"], row["document_type_id"], row["type_version"])
         if snapshot.digest != row["type_digest"]:
             raise UnsupportedInput("Pinned type snapshot digest does not match the local pack")
         from idp_platform.evaluation.routing import canonical_routing_profile_dict
@@ -361,12 +385,18 @@ class LocalWorker:
             raise UnsupportedInput("Pinned execution context does not match package version fields")
         ref = ArtifactRef(**row["source_artifact"])
         raw = LocalFilesystemArtifactStore(self.settings.artifact_root).get(ref)
-        pack = domain_pack_path(row["sector_id"], row["document_type_id"], row["type_version"])
-        fixture_digest = hashlib.sha256((pack / binding.fixture_filename).read_bytes()).hexdigest()
-        is_saved_parse_json = (
-            ref.media_type in {"application/json", "application/vnd.idp.parse+json"}
-            or ref.sha256 == fixture_digest
-        )
+        if tenant_runtime:
+            fixture_digest = ""
+            is_saved_parse_json = ref.media_type in {"application/json", "application/vnd.idp.parse+json"}
+            schema = dict(tenant_row["schema_json"])
+        else:
+            pack = domain_pack_path(row["sector_id"], row["document_type_id"], row["type_version"])
+            fixture_digest = hashlib.sha256((pack / binding.fixture_filename).read_bytes()).hexdigest()
+            is_saved_parse_json = (
+                ref.media_type in {"application/json", "application/vnd.idp.parse+json"}
+                or ref.sha256 == fixture_digest
+            )
+            schema = json.loads((pack / "schema.json").read_text(encoding="utf-8"))
         try:
             parse_artifact = (
                 SavedParseArtifactParser().parse(ref, raw)
@@ -386,9 +416,7 @@ class LocalWorker:
                     run_id, lease["fencing_token"], lease["generation"], "PARSE_ARTIFACT_RECORDED",
                     {"parse_artifact_id": parse_ref.artifact_id, "parse_artifact_sha256": parse_ref.sha256,
                      "source_artifact_sha256": ref.sha256})
-        schema = json.loads((pack / "schema.json").read_text(encoding="utf-8"))
-
-        skip_intake_stages = is_saved_parse_json and ref.sha256 == fixture_digest
+        skip_intake_stages = (not tenant_runtime) and is_saved_parse_json and ref.sha256 == fixture_digest
         if resume_decision is None and not skip_intake_stages:
             intake_outcome = record_worker_intake_stages(
                 repository,
@@ -457,7 +485,17 @@ class LocalWorker:
                         run_id, lease["fencing_token"], lease["generation"],
                         "TYPE_ONBOARDING_PROPOSED", proposal,
                     )
-                effort = best_effort_extraction(parse_artifact)
+                field_gateway = (
+                    OllamaModelGateway(
+                        model=self.settings.ollama_model,
+                        structured_model=self.settings.ollama_structured_model,
+                        vision_model=self.settings.ollama_vision_model,
+                        base_url=self.settings.ollama_base_url,
+                    )
+                    if self.settings.model_provider == "ollama"
+                    else None
+                )
+                effort = best_effort_extraction(parse_artifact, model_gateway=field_gateway)
                 if not repository.event_exists(run_id, "BEST_EFFORT_EXTRACTION_RECORDED"):
                     repository.append_fenced_event(
                         run_id, lease["fencing_token"], lease["generation"],

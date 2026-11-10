@@ -847,12 +847,17 @@ def _create_base_harness(binding: DomainBinding) -> DomainHarness:
         )
     if binding.harness_id == "declarative.fixture.v1":
         contract = binding.element_contract
-        configs = {
-            kind: load_element_cell(binding, kind).executor_config
-            for kind in {field["kind"] for field in contract["fields"]}
-            if kind in {"FreeText", "Handwriting"}
-        }
-        return DeclarativeFixtureHarness(contract, configs)
+        configs: dict[str, dict[str, Any]] = {}
+        for kind in {field["kind"] for field in contract["fields"]}:
+            if kind not in {"FreeText", "Handwriting"}:
+                continue
+            if getattr(binding, "runtime_cells", None) and kind in (binding.runtime_cells or {}):
+                configs[kind] = dict((binding.runtime_cells[kind] or {}).get("executor_config") or {})
+            else:
+                configs[kind] = load_element_cell(binding, kind).executor_config
+        return DeclarativeFixtureHarness(
+            contract, configs, document_type_id=binding.document_type_id
+        )
     raise LookupError(f"Unknown registered domain harness: {binding.harness_id}")
 
 

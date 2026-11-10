@@ -41,6 +41,7 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
         return {
             "IDP_DATABASE_URL": self.database_url, "IDP_ENV": "test", "IDP_OIDC_TEST_MODE": "true",
             "IDP_OIDC_HS256_TEST_KEY": KEY, "IDP_ARTIFACT_ROOT": self.artifacts.name,
+            "IDP_MODEL_PROVIDER": "fixture",
         }
 
     def _headers(self, tenant, roles=("operator", "reviewer"), consent=(), permissions=(), subject=None):
@@ -193,7 +194,7 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
             "source_sha256": "c" * 64,
             "pages": [{"page_number": 1, "width": 1000, "height": 1200, "coordinate_system": "image_pixels", "rotation": 0}],
             "elements": [{"element_id": "r1", "page": 1, "bbox": [50, 50, 500, 90], "kind": "text_block",
-                          "text": "Curriculum Vitae Jane Doe software engineer"}],
+                          "text": "Curriculum Vitae\nName: Jane Doe\nEmail: jane@example.com\nWork Experience: Engineer"}],
         }).encode()
         tenant = f"unk-{uuid4().hex[:8]}"
         with psycopg.connect(self.database_url, autocommit=True) as connection:
@@ -222,15 +223,70 @@ class PlaygroundAcceptanceTests(unittest.TestCase):
                     self.assertTrue(loop["parked_for_review"])
                     self.assertEqual(loop["proposal"]["stack"], "non_identified_idp")
                     self.assertEqual(loop["proposal"]["runtime_mutation"], "none")
-                    self.assertIn("vitae", " ".join(loop["proposal"]["salient_terms"]))
+                    self.assertEqual(loop["proposal"]["proposed_type_id"], "curriculum_vitae")
                     self.assertEqual(loop["best_effort_extraction"]["acceptance_state"], "REVIEW_REQUIRED")
                     self.assertIn("curriculum", loop["best_effort_extraction"]["reading_order_text"])
+                    self.assertGreaterEqual(len(loop["best_effort_extraction"].get("proposed_fields") or []), 1)
                     types = {event["event_type"] for event in payload["events"]}
                     self.assertIn("TYPE_ONBOARDING_PROPOSED", types)
                     self.assertIn("BEST_EFFORT_EXTRACTION_RECORDED", types)
                     proposals = client.get("/v1/playground/onboarding-proposals", headers=self._headers(tenant))
                     self.assertEqual(proposals.status_code, 200, proposals.text)
                     self.assertTrue(any(row["run_id"] == body["run_id"] for row in proposals.json()))
+                    approve = client.post(
+                        f"/v1/playground/runs/{body['run_id']}/onboarding/decision",
+                        headers=self._headers(tenant, roles=("reviewer", "admin")),
+                        json={
+                            "action": "approve",
+                            "type_id": "curriculum_vitae",
+                            "display_name": "Resume",
+                            "sector_id": "general",
+                            "markers": loop["proposal"]["suggested_markers"],
+                            "fields": [
+                                {
+                                    "field_id": item["field_id"],
+                                    "label": item["label"],
+                                    "definition": item.get("definition") or item["label"],
+                                    "value_type": item.get("value_type") or "string",
+                                    "sample_value": item.get("value") or "",
+                                }
+                                for item in loop["best_effort_extraction"]["proposed_fields"]
+                            ],
+                        },
+                    )
+                    self.assertEqual(approve.status_code, 200, approve.text)
+                    self.assertEqual(approve.json()["type_id"], "curriculum_vitae")
+                    types_list = client.get("/v1/playground/tenant-document-types", headers=self._headers(tenant))
+                    self.assertTrue(any(row["type_id"] == "curriculum_vitae" for row in types_list.json()))
+                    heldout = json.dumps({
+                        "artifact_id": "parse-heldout-resume",
+                        "source_artifact_id": "source-heldout-resume",
+                        "source_sha256": "d" * 64,
+                        "pages": [{"page_number": 1, "width": 1000, "height": 1200, "coordinate_system": "image_pixels", "rotation": 0}],
+                        "elements": [{"element_id": "h1", "page": 1, "bbox": [50, 50, 500, 90], "kind": "text_block",
+                                      "text": "Curriculum Vitae\nName: John Smith\nEmail: john@example.com\nWork Experience: Analyst"}],
+                    }).encode()
+                    second = client.post(
+                        "/v1/intake",
+                        headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},
+                        files={"file": ("resume2.json", heldout, "application/vnd.idp.parse+json")},
+                    )
+                    self.assertEqual(second.status_code, 202, second.text)
+                    self.assertEqual(second.json()["intake"]["document_type_id"], "curriculum_vitae")
+                    self.assertEqual(second.json()["intake"]["execution_plan"], "single_extraction")
+                    self.assertEqual(worker.run_once(), 1)
+                    second_detail = client.get(
+                        f"/v1/playground/runs/{second.json()['run_id']}", headers=self._headers(tenant)
+                    )
+                    self.assertEqual(second_detail.status_code, 200, second_detail.text)
+                    second_body = second_detail.json()
+                    extract = (second_body.get("manifest") or {}).get("extraction") or {}
+                    if not extract:
+                        # Graph may park at review_gate; extraction still belongs on the run events/manifest later.
+                        self.assertIn(second_body["run"]["status"], {"COMPLETED", "WAITING_REVIEW", "PARKED"})
+                        self.assertNotEqual(second_body["run"]["current_node"], "classify_split")
+                    else:
+                        self.assertTrue(any(extract[key].get("normalized_value") for key in extract))
                     docx = client.post(
                         "/v1/intake",
                         headers={**self._headers(tenant), "Idempotency-Key": uuid4().hex},

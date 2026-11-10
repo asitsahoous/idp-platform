@@ -75,7 +75,8 @@ def _field_search_patterns(field: dict[str, Any]) -> list[str]:
     patterns.extend(_FIELD_REGEX_ALIASES.get(field_id, ()))
     from idp_platform.learning.overlays import overlay_field_patterns
 
-    patterns.extend(overlay_field_patterns(field_id))
+    doc_type = field.get("document_type_id") if isinstance(field.get("document_type_id"), str) else None
+    patterns.extend(overlay_field_patterns(field_id, document_type_id=doc_type))
     return list(dict.fromkeys(patterns))
 
 
@@ -134,9 +135,16 @@ def _fallback_text_search(
 
 
 class DeclarativeFixtureHarness:
-    def __init__(self, contract: ElementContract, element_configs: dict[str, dict[str, Any]]) -> None:
+    def __init__(
+        self,
+        contract: ElementContract,
+        element_configs: dict[str, dict[str, Any]],
+        *,
+        document_type_id: str | None = None,
+    ) -> None:
         self.fields = contract["fields"]
         self.element_configs = element_configs
+        self.document_type_id = document_type_id
         for field in self.fields:
             if (field["kind"] not in {"Text", "CheckboxMarks", "Presence", "FreeText", "Handwriting"}
                     or "source_element_id" not in field or field["retry_eligible"]):
@@ -203,7 +211,8 @@ class DeclarativeFixtureHarness:
                 element = elements.get(field["source_element_id"])
                 if element is None:
                     if field["kind"] == "Text":
-                        value, evidence, null_reason = _fallback_text_search(parse_artifact, field)
+                        search_field = {**field, "document_type_id": self.document_type_id}
+                        value, evidence, null_reason = _fallback_text_search(parse_artifact, search_field)
                     else:
                         value = None
                         evidence = []

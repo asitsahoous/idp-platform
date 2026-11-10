@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -53,11 +53,22 @@ class DomainBinding:
     retry_policy_filename: str
     element_contract_filename: str
     routing_profile_filename: str = "routing_profile.json"
+    runtime_schema: dict[str, Any] | None = None
+    runtime_element_contract: ElementContract | None = None
+    runtime_retry_policy: RetryPolicy | None = None
+    runtime_routing_profile: dict[str, Any] | None = None
+    runtime_cells: dict[str, Any] | None = field(default=None)
 
     @property
     def element_contract(self) -> ElementContract:
         """Resolve and validate this binding's complete element declaration."""
+        if self.runtime_element_contract is not None:
+            return self.runtime_element_contract
         return resolve_element_contract(self)
+
+    @property
+    def is_tenant_runtime(self) -> bool:
+        return self.runtime_element_contract is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -287,7 +298,7 @@ def resolve_element_allowed_profiles(
 
 def resolve_field_allowed_profiles(binding: DomainBinding) -> dict[str, tuple[str, ...]]:
     """Map every declared field in a binding to its element skill's allowed model profiles."""
-    contract = resolve_element_contract(binding)
+    contract = binding.element_contract
     cache: dict[str, tuple[str, ...]] = {}
     result: dict[str, tuple[str, ...]] = {}
     for field in contract["fields"]:
@@ -412,6 +423,8 @@ def resolve_executable_binding(document_type_id: str, version: str = "v1") -> Do
 
 def resolve_retry_policy(binding: DomainBinding) -> RetryPolicy:
     """Load the registered pack's declarative attempt limits or fail closed."""
+    if binding.runtime_retry_policy is not None:
+        return binding.runtime_retry_policy
     pack = domain_pack_path(binding.sector_id, binding.document_type_id, binding.version)
     policy = json.loads((pack / binding.retry_policy_filename).read_text(encoding="utf-8"))
     if not isinstance(policy, dict) or set(policy) != {
@@ -439,6 +452,15 @@ def resolve_retry_policy(binding: DomainBinding) -> RetryPolicy:
 
 def resolve_routing_profile(binding: DomainBinding) -> RoutingProfile:
     """Load the registered pack's type-level routing prior or fail closed."""
+    if binding.runtime_routing_profile is not None:
+        profile = binding.runtime_routing_profile
+        classes = profile.get("field_consequence_class") or {}
+        return RoutingProfile(
+            str(profile.get("profile_version") or "1"),
+            int(profile.get("baseline_tier") or 0),
+            int(profile.get("max_document_budget_units") or 0),
+            tuple(sorted((str(key), str(value)) for key, value in classes.items())),
+        )
     pack = domain_pack_path(binding.sector_id, binding.document_type_id, binding.version)
     profile = json.loads((pack / binding.routing_profile_filename).read_text(encoding="utf-8"))
     if not isinstance(profile, dict) or set(profile) != {
