@@ -18,7 +18,15 @@
 | R1 | Review queue | `#/review` | Open | runs filtered REVIEW_STATES |
 | E1 | Evaluate | `#/evaluate` | — | `GET /v1/playground/evaluations` |
 | G1 | Govern | `#/govern` | Candidates / Patterns | promotion + releases |
-| I1 | Integrate | `#/integrate` | Intake / fixture snippets | static recipes + events |
+| I1 | Integrate | `#/integrate` | Intake / fixture snippets | static recipes + MCP 6.2 ref |
+| J3 | Run provenance | `#/jobs/{id}` | Govern link | Epic 05 chain + pins |
+| J4 | Run router | `#/jobs/{id}` | Govern gates | Epic 02 tier table |
+| E2 | Evaluate scores | `#/evaluate` | — | four-score tiles + baselines |
+| G2 | Govern flywheel | `#/govern` | Ledger / Patterns | Epic 11 consent + releases |
+| K3 | Packets hub | `#/packets` | mixed_lc CTA | packet KPIs + Journey C |
+| X1 | Roadmap drawer | Process, Review, … | Drive links only | parked epics 04, 07–10 |
+
+Drive traceability: [drive-ux-screen-traceability.md](drive-ux-screen-traceability.md).
 
 ## J2 canvas wire
 
