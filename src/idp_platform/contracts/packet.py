@@ -31,11 +31,12 @@ class PacketComparisonDisposition(StrEnum):
     INPUT_INCOMPLETE = "INPUT_INCOMPLETE"
 
 
-class PacketManifest(TypedDict):
+class PacketManifest(TypedDict, total=False):
     """Pinned policy for required documents and future set-scoped rules."""
 
     packet_type_id: str
     version: str
+    rulebook_id: str
     required_document_types: list[str]
     comparison_rules: list[dict[str, object]]
 

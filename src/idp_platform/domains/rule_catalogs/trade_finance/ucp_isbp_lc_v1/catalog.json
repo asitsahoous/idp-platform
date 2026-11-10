@@ -1,0 +1,147 @@
+{
+  "rulebook_id": "ucp_isbp_lc_v1",
+  "sector_id": "trade_finance",
+  "version": "1",
+  "display_name": "UCP 600 / ISBP 821 — letter of credit document examination",
+  "summary": "Cross-document discrepancy checks used in LC presentation review. Outcomes are review candidates for a document checker; they do not approve or refuse payment.",
+  "standards": [
+    {
+      "corpus_id": "UCP600",
+      "title": "Uniform Customs and Practice for Documentary Credits",
+      "revision": "2007",
+      "publisher": "ICC"
+    },
+    {
+      "corpus_id": "ISBP821",
+      "title": "International Standard Banking Practice for the Examination of Documents",
+      "revision": "821",
+      "publisher": "ICC"
+    }
+  ],
+  "rules": [
+    {
+      "rule_id": "ports_match_credit",
+      "version": "1",
+      "title": "Ports of loading and discharge consistent across transport and commercial documents",
+      "standard_refs": [
+        {"corpus_id": "UCP600", "cite": "Art. 14(d)", "note": "Consistency between documents in a presentation"},
+        {"corpus_id": "ISBP821", "cite": "transport documents — ports", "note": "Practice on port naming across set"}
+      ],
+      "depends_on": ["bill_of_lading", "commercial_invoice"],
+      "executable": true,
+      "check": {
+        "op": "and",
+        "checks": [
+          {
+            "op": "eq",
+            "fields": ["bill_of_lading.port_of_loading", "commercial_invoice.port_of_loading"]
+          },
+          {
+            "op": "eq",
+            "fields": ["bill_of_lading.port_of_discharge", "commercial_invoice.port_of_discharge"]
+          }
+        ]
+      },
+      "fail": {"reason_code": "PORT_VARIANCE"}
+    },
+    {
+      "rule_id": "gross_weight_consistent",
+      "version": "1",
+      "title": "Gross weight consistent between bill of lading and packing list",
+      "standard_refs": [
+        {"corpus_id": "ISBP821", "cite": "packing list vs transport", "note": "Weight alignment in the document set"}
+      ],
+      "depends_on": ["bill_of_lading", "packing_list"],
+      "executable": true,
+      "check": {
+        "op": "decimal_eq",
+        "fields": ["bill_of_lading.gross_weight_kg", "packing_list.gross_weight_kg"]
+      },
+      "fail": {"reason_code": "GROSS_WEIGHT_VARIANCE"}
+    },
+    {
+      "rule_id": "beneficiary_name_variance",
+      "version": "1",
+      "title": "Beneficiary name consistent between certificate of origin and commercial invoice",
+      "standard_refs": [
+        {"corpus_id": "UCP600", "cite": "Art. 14(j)", "note": "Addresses need not repeat but data must not conflict"},
+        {"corpus_id": "ISBP821", "cite": "beneficiary / applicant names", "note": "When not identical, examiner judgment"}
+      ],
+      "depends_on": ["certificate_of_origin", "commercial_invoice"],
+      "executable": true,
+      "check": {
+        "op": "eq",
+        "fields": ["certificate_of_origin.beneficiary_name", "commercial_invoice.beneficiary_name"]
+      },
+      "fail": {"reason_code": "BENEFICIARY_NAME_VARIANCE"}
+    },
+    {
+      "rule_id": "insurance_coverage_matches_cif",
+      "version": "1",
+      "title": "Insurance coverage amount meets basis percentage of commercial invoice (CIF-style check)",
+      "standard_refs": [
+        {"corpus_id": "UCP600", "cite": "Art. 28", "note": "Insurance document amounts and currency"},
+        {"corpus_id": "ISBP821", "cite": "insurance documents", "note": "Coverage relative to invoice/shipment value"}
+      ],
+      "depends_on": ["insurance_document", "commercial_invoice"],
+      "executable": true,
+      "check": {
+        "op": "insurance_min_percent",
+        "amount": "insurance_document.coverage_amount",
+        "amount_currency": "insurance_document.currency",
+        "basis_percent": "insurance_document.coverage_basis_percent",
+        "of_total": "commercial_invoice.invoice_total",
+        "total_currency": "commercial_invoice.currency",
+        "require_currency_match": true
+      },
+      "fail": {"reason_code": "INSURANCE_COVERAGE_VARIANCE"}
+    },
+    {
+      "rule_id": "invoice_amount_within_lc_tolerance",
+      "version": "1",
+      "title": "Commercial invoice amount within documentary credit tolerance",
+      "standard_refs": [
+        {"corpus_id": "UCP600", "cite": "Art. 14(b), 30", "note": "Amount/currency vs credit; tolerance field 39A"}
+      ],
+      "depends_on": ["commercial_invoice", "documentary_credit"],
+      "executable": false,
+      "deferred_reason": "documentary_credit extraction harness not modeled in platform v1",
+      "check": {
+        "op": "amount_within_lc_tolerance",
+        "invoice_total": "commercial_invoice.invoice_total",
+        "lc_amount": "documentary_credit.amount",
+        "lc_tolerance": "documentary_credit.amount_tolerance_percent"
+      },
+      "fail": {"reason_code": "LC_AMOUNT_VARIANCE"}
+    },
+    {
+      "rule_id": "beneficiary_matches_lc",
+      "version": "1",
+      "title": "Beneficiary on documents matches documentary credit beneficiary",
+      "standard_refs": [{"corpus_id": "UCP600", "cite": "Art. 14(a), (d)", "note": "Strict compliance on LC terms"}],
+      "depends_on": ["commercial_invoice", "documentary_credit"],
+      "executable": false,
+      "deferred_reason": "Requires grounded documentary_credit.beneficiary_name",
+      "check": {
+        "op": "eq",
+        "fields": ["commercial_invoice.beneficiary_name", "documentary_credit.beneficiary_name"]
+      },
+      "fail": {"reason_code": "LC_BENEFICIARY_VARIANCE"}
+    },
+    {
+      "rule_id": "latest_shipment_date_respected",
+      "version": "1",
+      "title": "On-board or shipment date not later than latest date of shipment in the credit",
+      "standard_refs": [{"corpus_id": "UCP600", "cite": "Art. 14, field 44C", "note": "Shipment period / latest shipment date"}],
+      "depends_on": ["bill_of_lading", "documentary_credit"],
+      "executable": false,
+      "deferred_reason": "Requires documentary_credit.latest_shipment_date and B/L shipment date fields",
+      "check": {
+        "op": "date_on_or_before",
+        "left": "bill_of_lading.shipment_date",
+        "right": "documentary_credit.latest_shipment_date"
+      },
+      "fail": {"reason_code": "LATE_SHIPMENT_CANDIDATE"}
+    }
+  ]
+}
