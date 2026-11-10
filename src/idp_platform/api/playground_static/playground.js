@@ -39,6 +39,19 @@ const short = (text) => (text ? String(text).slice(0, 12) : "");
 const textOf = (v) => (v === null || v === undefined ? "null" : typeof v === "string" ? v : JSON.stringify(v));
 const chip = (text, kind) => el("span", { class: "chip " + (kind || "neutral") }, text);
 
+function studioWarnBanner() {
+  return el("div", { class: "studio-warn" },
+    el("strong", {}, "Local Studio."),
+    " Authenticate with a Bearer JWT (mint below). Hosted signup and outcome pricing are contract scope (Drive Epic 4 / 6.5) — not enabled here. Review and promotion stay governed.");
+}
+
+function reasonCountChips(row) {
+  const counts = row.reason_counts || {};
+  const keys = Object.keys(counts);
+  if (!keys.length) return el("span", { class: "hint" }, "—");
+  return el("span", {}, keys.map((key) => chip(key + " ×" + counts[key], "reason")));
+}
+
 function table(columns, rows, onClick) {
   const head = el("tr", {}, columns.map((c) => el("th", {}, c.label)));
   const body = rows.map((row) => el("tr", onClick ? { class: "click", onclick: () => onClick(row) } : {},
@@ -202,15 +215,24 @@ function originBase() {
   return window.location.origin || "http://127.0.0.1:8000";
 }
 
+function medianReviewMs(runs) {
+  const times = runs.filter((r) => r.status === "COMPLETED").map((r) => Date.parse(r.updated_at) - Date.parse(r.created_at))
+    .filter((t) => Number.isFinite(t) && t >= 0).sort((a, b) => a - b);
+  if (!times.length) return null;
+  return times[Math.floor(times.length / 2)];
+}
+
 function kpis(runs) {
   const today = new Date().toDateString();
   const open = runs.filter((r) => OPEN_STATES.includes(r.status));
   const oldest = open.length ? Math.min(...open.map((r) => Date.parse(r.created_at))) : null;
+  const median = medianReviewMs(runs);
   return el("div", { class: "tiles" },
     tile("Open", open.length),
     tile("Resolved today", runs.filter((r) => r.status === "COMPLETED" && new Date(r.updated_at).toDateString() === today).length),
+    tile("Median review time", median === null ? "—" : duration(median), "from completed runs on this tenant"),
     tile("Needing review", runs.filter((r) => REVIEW_STATES.includes(r.status)).length),
-    tile("Oldest open wait", oldest === null ? "none" : duration(Date.now() - oldest), "elapsed time only; no SLA target is configured"));
+    tile("SLA at risk", "not configured", "Epic 01.4 — no SLA target in local Studio"));
 }
 
 function uploadCard(contract) {
@@ -232,7 +254,9 @@ function uploadCard(contract) {
   type.addEventListener("change", fillVersions);
   fillTypes();
   const limitMb = Math.round(contract.max_upload_bytes / 1048576);
-  const drop = el("div", { class: "drop", tabindex: "0" }, "Drop a document here or choose a file");
+  const drop = el("div", { class: "drop", tabindex: "0" },
+    "Click or drop PDF, PNG, JPEG, TIFF, or parse JSON",
+    el("div", { class: "hint" }, "Automatic intake — no sector/type picker on this path"));
   const show = () => {
     if (file.files.length) setNotice(status, file.files[0].name + " (" + file.files[0].size + " bytes)", false);
     else setNotice(status, "", false);
@@ -250,8 +274,8 @@ function uploadCard(contract) {
     el("details", {}, el("summary", {}, "Fixture routing (developer override)"),
       el("label", {}, fixtureOverride, " Force sector / document type / version (skips automatic classify)"),
       el("label", {}, "Sector ", sector), el("label", {}, "Document type ", type), el("label", {}, "Version ", version)),
-    drop, el("label", {}, "File ", file), el("button", { type: "submit" }, "Run intake"));
-  return section("Upload document or packet", form, status,
+    drop, el("label", {}, "File ", file), el("button", { type: "submit", class: "run-primary" }, "Run intake"));
+  return section("1 · Document", form, status,
     el("p", { class: "hint" }, "Accepted: " + contract.accepted_media_types.join(", ") + ". Maximum " + limitMb + " MB. "
       + contract.tier + " Local-first processing; data stays on this machine."));
 }
@@ -260,14 +284,18 @@ async function showReviewQueue() {
   renderTabs("Review");
   const runs = await json("/v1/playground/runs");
   const needs = runs.filter((r) => REVIEW_STATES.includes(r.status));
+  const queueTable = needs.length ? table([
+    { label: "Run", render: (r) => short(r.run_id) },
+    { label: "Status", render: (r) => statusChip(r.status) },
+    { label: "Type", render: (r) => r.sector_id + "/" + r.document_type_id },
+    { label: "Wait", render: (r) => elapsedLabel(r) },
+    { label: "Reasons", render: (r) => reasonCountChips(r) },
+    { label: "Open", render: (r) => el("button", { type: "button", onclick: () => showRun(r.run_id, "extract") }, "Open workspace") },
+  ], needs) : el("p", {}, "No runs waiting for review.");
   view.replaceChildren(
-    section("Needs attention", needs.length ? table([
-      { label: "Run", render: (r) => short(r.run_id) },
-      { label: "Status", render: (r) => chip(r.status, "amber") },
-      { label: "Type", render: (r) => r.sector_id + "/" + r.document_type_id },
-      { label: "Open", render: (r) => el("button", { onclick: () => showRun(r.run_id) }, "Open") },
-    ], needs) : el("p", {}, "No runs waiting for review.")),
-  );
+    studioWarnBanner(),
+    section("Epic 01 · Review queue", el("p", { class: "hint" }, "Story 1.1 queue entry — open workspace on the Extract lens to see evidence beside fields."),
+      kpis(runs), queueTable));
 }
 
 async function submitQuickRun(sampleId, status, lens) {
@@ -301,8 +329,8 @@ function playgroundProcessorCards() {
     setHash("playground/" + processor);
     showProcessorWorkspace(processor).catch(fail);
   };
-  return section("Open Playground",
-    el("p", { class: "hint" }, "Test one processor. The same run is a Job."),
+  return section("2 · Playground processors",
+    el("p", { class: "hint" }, "Epic 6.4 · Test one processor; the same run is a Job."),
     el("div", { class: "try-grid" }, LENSES.map((processor) => el("div", { class: "try-card" },
       el("h3", {}, processorTitle(processor)),
       el("p", {}, "Workspace for ", processor, " results on a governed run."),
@@ -562,7 +590,7 @@ async function showRuleCatalogs(rulebookRef) {
         el("p", {}, catalog.summary || ""),
         el("p", { class: "hint" }, "Cross-document checks produce review candidates only — same discrepancy engine as LC packets."),
         (catalog.standards || []).length ? el("details", {}, el("summary", {}, "Referenced standards"), el("pre", {}, pretty(catalog.standards))) : null),
-      section("Rules", rules)));
+      section("Rules", rules));
   };
   view.replaceChildren(typesSubnav("rulebooks"),
     section("Rule catalogs", el("p", { class: "hint" }, "Selectable rulebooks per sector (UCP/ISBP for trade finance, coding guides for healthcare). Packet manifests pin which rules run."),
@@ -639,7 +667,8 @@ async function showIntegrate() {
     evidence: { method: "GET", path: "/v1/playground/runs/{run_id}" },
     review: { method: "POST", path: "/v1/packages/{run_id}/review-decision", note: "human or authorized agent only" },
   };
-  view.replaceChildren(
+  view.replaceChildren(studioWarnBanner(),
+    el("p", { class: "hint" }, "Journey A · After your first run, copy poll + artifacts recipes here (Bearer only)."),
     section("Rule catalogs", el("p", { class: "hint" }, "Sector rulebooks for cross-document discrepancy checks (UCP/ISBP, clinical scrub, …)."),
       el("button", { type: "button", onclick: () => setHash("types/rulebooks") }, "Browse rule catalogs"),
       el("p", {}, "API: GET /v1/playground/rule-catalogs · POST /v1/packets/{packet_id}/comparisons after assembly.")),
@@ -753,9 +782,29 @@ function sourceDocumentPane(runId, data) {
   const source = (data.artifacts || []).find((a) => a.role === "source");
   const ui = (documentUi[runId] = documentUi[runId] || { page: 1, maxPage: 1 });
   const stage = el("div", { class: "stage" });
+  const canvas = el("canvas", { class: "overlay" });
   const pageLabel = el("span", {});
   const pageNote = el("p", { class: "hint" });
   const ctx = { image: null, pageW: 0, pageH: 0, pdfFailed: false };
+  const redrawOverlay = () => {
+    const image = ctx.image;
+    if (!image || !image.clientWidth) return;
+    canvas.width = image.clientWidth;
+    canvas.height = image.clientHeight;
+    const scale = image.clientWidth / ctx.pageW;
+    const g = canvas.getContext("2d");
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.font = "bold 13px system-ui";
+    for (const hl of manifestFieldHighlights(data, ui.page)) {
+      const color = hl.flag ? "#B7791F" : "#0E9B8B";
+      const b = hl.bbox;
+      g.strokeStyle = color;
+      g.lineWidth = hl.flag ? 3 : 2;
+      g.strokeRect(b[0] * scale, b[1] * scale, (b[2] - b[0]) * scale, (b[3] - b[1]) * scale);
+      g.fillStyle = color;
+      g.fillText(hl.label, b[0] * scale + 2, Math.max(12, b[1] * scale - 3));
+    }
+  };
   const parseArt = (data.artifacts || []).find((a) => a.role === "parse");
   const isImage = !!(source && source.media_type.startsWith("image/"));
   const isPdf = !!(source && source.media_type === "application/pdf");
@@ -786,12 +835,14 @@ function sourceDocumentPane(runId, data) {
       const height = parseFloat(r.headers.get("X-Page-Height"));
       if (!(width > 0 && height > 0)) throw new Error("render size");
       const image = el("img", { alt: "Source page " + ui.page, src: URL.createObjectURL(blob) });
-      image.addEventListener("load", () => { ctx.image = image; ctx.pageW = width; ctx.pageH = height; ctx.pdfFailed = false; });
-      stage.replaceChildren(image);
+      image.addEventListener("load", () => {
+        ctx.image = image; ctx.pageW = width; ctx.pageH = height; ctx.pdfFailed = false; redrawOverlay();
+      });
+      stage.replaceChildren(image, canvas);
       ctx.pdfFailed = false;
       renderNav();
     }).catch(() => {
-      if (ticket === pdfRequest) { ctx.pdfFailed = true; ctx.image = null; stage.replaceChildren(); renderNav(); }
+      if (ticket === pdfRequest) { ctx.pdfFailed = true; ctx.image = null; stage.replaceChildren(canvas); renderNav(); }
     });
   };
 
@@ -804,7 +855,10 @@ function sourceDocumentPane(runId, data) {
   if (isImage) {
     api(artifactUrl(runId, source.artifact_id)).then((r) => r.blob()).then((blob) => {
       const image = el("img", { alt: "Source", src: URL.createObjectURL(blob) });
-      stage.append(image);
+      image.addEventListener("load", () => {
+        ctx.image = image; ctx.pageW = image.naturalWidth; ctx.pageH = image.naturalHeight; redrawOverlay();
+      });
+      stage.append(image, canvas);
     }).catch((e) => { pageNote.textContent = e.message; });
   } else if (isPdf) {
     loadPdfPage();
@@ -812,21 +866,24 @@ function sourceDocumentPane(runId, data) {
     pageNote.textContent = "Preview not available for " + source.media_type + ".";
   }
   renderNav();
-  return section("Source document", nav, stage, pageNote);
+  return section("Source document", el("p", { class: "hint" }, "Epic 6.4 · Teal outlines show source regions; amber marks missing-evidence fields."),
+    nav, el("div", { class: "docwrap" }, stage), pageNote);
 }
 
 function runWorkspace(runId, data, lens) {
   let active = "workspace";
   const host = el("div", {});
-  const tabRow = el("div", { class: "tiles" });
+  const tabRow = el("div", { class: "canvas-tabs" });
   const names = { workspace: "Workspace", config: "Configuration", result: "Result", timeline: "Timeline", api: "API" };
   const redraw = () => {
     if (active === "workspace") {
       if (lens === "extract") {
-        host.replaceChildren(el("div", { class: "studio-three" },
-          el("div", { class: "pane" }, lanePane(data)),
-          el("div", { class: "pane" }, reviewPanel(runId, data)),
-          el("div", { class: "pane" }, resultsPane(runId, data, "fields"))));
+        host.replaceChildren(el("div", { class: "drive-grid drive-run-canvas" },
+          el("div", { class: "drive-col" }, sourceDocumentPane(runId, data)),
+          el("div", { class: "drive-col" },
+            section("Epic 6.4 · Extracted fields", extractionFieldsTable(data),
+              el("p", { class: "hint" }, "Review state comes from occurrences and missing-evidence rules — not marketing labels.")),
+            reviewPanel(runId, data))));
       } else if (lens === "parse") {
         host.replaceChildren(el("div", { class: "studio-three" },
           el("div", { class: "pane" }, sourceDocumentPane(runId, data)),
@@ -859,18 +916,26 @@ function runWorkspace(runId, data, lens) {
       el("div", { class: "studio-three" },
         active === "config" ? el("div", { class: "pane full-pane" },
           routingTierStrip(data.routing_decisions),
-          section("Immutable pins", pinsTable(data.pins)),
+          epic05ProvenanceSection(data.artifacts, data.pins),
           routingSection(data.routing_decisions)) : null,
         active === "result" ? el("div", { class: "pane full-pane" }, resultsPane(runId, data)) : null,
         active === "timeline" ? el("div", { class: "pane full-pane" }, el("pre", {}, pretty(data.events || []))) : null,
       ),
     );
   };
+  const tabButtons = {};
   Object.keys(names).forEach((key) => {
-    tabRow.append(el("button", {
+    const btn = el("button", {
       type: "button",
-      onclick: () => { active = key; redraw(); },
-    }, names[key]));
+      class: key === active ? "sel" : "",
+      onclick: () => {
+        active = key;
+        Object.entries(tabButtons).forEach(([k, b]) => { b.className = k === active ? "sel" : ""; });
+        redraw();
+      },
+    }, names[key]);
+    tabButtons[key] = btn;
+    tabRow.append(btn);
   });
   redraw();
   return el("div", {}, lensFocusNote(lens), tabRow, host);
@@ -891,17 +956,7 @@ function resultsPane(runId, data, mode) {
     ? el("p", {}, "Acceptance ", chip(manifest.acceptance_state || "unknown"), "; exceptions: ", (manifest.exception_fields || []).join(", ") || "none")
     : el("p", {}, "No verified manifest yet.");
   const routeByField = Object.fromEntries((data.routing_decisions || []).map((d) => [d.field_id, d]));
-  const fields = manifest && manifest.extraction
-    ? el("div", { class: "cards" }, Object.entries(manifest.extraction).map(([fid, val]) => {
-      const route = routeByField[fid];
-      const ev = val && typeof val === "object" ? val.evidence : null;
-      return el("div", { class: "card" },
-        el("strong", {}, fid),
-        el("pre", {}, pretty(val)),
-        route ? el("small", {}, "routing: ", route.model_profile || "", " · tier ", String(route.tier ?? ""), " · attempt ", String(route.attempt ?? "")) : null,
-        ev && ev.page ? el("small", {}, " evidence page ", String(ev.page)) : null);
-    }))
-    : null;
+  const fields = manifest && manifest.extraction ? extractionFieldsTable(data) : null;
   const parseHolder = el("pre", {}, parseArt ? "Open Parse JSON to load." : "No parse artifact on this run.");
   const loadParse = () => {
     if (!parseArt) return;
@@ -930,9 +985,11 @@ function resultsPane(runId, data, mode) {
 }
 
 async function showLedger() {
-  renderTabs("Ledger");
+  renderTabs("Govern");
   const rows = await json("/v1/playground/improvement-ledger");
-  view.replaceChildren(section("Improvement ledger (append-only)", rows.length ? table([
+  view.replaceChildren(el("button", { onclick: () => open("Govern") }, "Back to govern"),
+    section("Epic 11 · Improvement ledger", el("p", { class: "hint" }, "Story 11.2 · Append-only compounding proof (read-only)."),
+    rows.length ? table([
     { label: "When", key: "created_at" },
     { label: "Kind", key: "entry_kind" },
     { label: "Aggregate", render: (r) => r.aggregate_type + " " + short(r.aggregate_id) },
@@ -1097,24 +1154,24 @@ async function showProcess() {
   const sorted = runs.slice().sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   const recent = sorted.slice(0, 8);
   const needs = sorted.filter((r) => REVIEW_STATES.includes(r.status));
-  const home = el("div", { class: "studio-home" },
-    section("Recent runs", recent.length
-      ? runsTable(recent, (r) => showRun(r.run_id))
-      : el("p", {}, "No runs yet. Upload a document to start.")),
-    section("Needs attention", needs.length
-      ? runsTable(needs, (r) => showRun(r.run_id))
-      : el("p", {}, "No runs waiting for review.")));
-  view.replaceChildren(
-    howItWorksStrip(),
-    el("p", {}, el("button", { type: "button", onclick: () => openApiIntegration("intake") }, "API Integration")),
-    section("Queue", kpis(runs)),
-    playgroundProcessorCards(),
-    tryLocalCards(contract.quick_samples),
+  const left = el("div", { class: "drive-col" },
     uploadCard(contract),
-    home,
-    section("Activity",
-      el("p", {}, el("button", { type: "button", onclick: () => open("Jobs") }, "View all jobs")),
-      sorted.length ? runsTable(sorted.slice(0, 12), (r) => showRun(r.run_id)) : el("p", {}, "No runs yet.")));
+    tryLocalCards(contract.quick_samples),
+    playgroundProcessorCards());
+  const right = el("div", { class: "drive-col" },
+    section("Result & activity", kpis(runs),
+      el("p", {}, el("button", { type: "button", onclick: () => openApiIntegration("intake") }, "API Integration"),
+        " ",
+        el("button", { type: "button", onclick: () => open("Jobs") }, "View all jobs")),
+      el("h3", {}, "Needs attention"),
+      needs.length ? runsTable(needs, (r) => showRun(r.run_id)) : el("p", { class: "hint" }, "No runs waiting for review."),
+      el("h3", {}, "Recent runs"),
+      recent.length ? runsTable(recent, (r) => showRun(r.run_id)) : el("p", { class: "hint" }, "No runs yet. Upload a document to start.")));
+  view.replaceChildren(
+    studioWarnBanner(),
+    howItWorksStrip(),
+    el("div", { class: "drive-grid" }, left, right),
+    section("Activity log", sorted.length ? runsTable(sorted.slice(0, 12), (r) => showRun(r.run_id)) : el("p", {}, "No runs yet.")));
 }
 
 async function showAllRuns() {
@@ -1197,6 +1254,26 @@ function stageBar(stages) {
     el("strong", {}, s.stage), el("span", {}, s.state), s.detail ? el("small", {}, s.detail) : null)));
 }
 
+function provenanceChain(artifacts) {
+  const order = ["source", "parse", "manifest"];
+  const byRole = Object.fromEntries((artifacts || []).map((a) => [a.role, a]));
+  const steps = order.filter((role) => byRole[role]).map((role) => {
+    const a = byRole[role];
+    return el("li", {},
+      el("strong", {}, role), " → ",
+      el("code", {}, short(a.artifact_id)), " · digest ", el("code", {}, short(a.sha256)));
+  });
+  if (!steps.length) return el("p", { class: "hint" }, "No digest-verified artifact chain on this run yet.");
+  return el("ol", { class: "provenance-chain" }, steps);
+}
+
+function epic05ProvenanceSection(artifacts, pins) {
+  return section("Epic 05 · Provenance & pins",
+    el("p", { class: "hint" }, "Story 5.2 · Source → parse → manifest chain; immutable pins from the manifest."),
+    el("h4", {}, "Artifact chain"), provenanceChain(artifacts),
+    el("h4", {}, "Pinned components"), pinsTable(pins));
+}
+
 // Pins table: component, version, digest. Anything without a digest is flagged "unpinnable".
 function pinsTable(pins) {
   const rows = [];
@@ -1265,7 +1342,7 @@ async function showRun(runId, lens) {
         intakeBanner(intakeMeta),
         section("Run " + data.run.run_id, el("p", {}, "Status: ", statusChip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
         packageResumePanel(runId, data.run.status, data.run.current_node),
-      section("Immutable pins", pinsTable(data.pins)),
+      epic05ProvenanceSection(data.artifacts, data.pins),
       routingSection(data.routing_decisions),
       section("Run canvas", runWorkspace(runId, data, currentLens)),
       section("Artifacts", artifactList(runId, data.artifacts)),
@@ -1341,6 +1418,67 @@ const confidenceOf = (o) => {
   const region = (o.evidence_regions || []).find((r) => r && r.confidence !== undefined);
   return region ? region.confidence : null;
 };
+
+function fieldDisplayValue(val) {
+  if (val === null || val === undefined) return "null";
+  if (typeof val !== "object") return textOf(val);
+  if (val.normalized_value !== undefined) return textOf(val.normalized_value);
+  if (val.value !== undefined) return textOf(val.value);
+  return pretty(val);
+}
+
+function fieldConfidence(val) {
+  if (!val || typeof val !== "object") return null;
+  if (val.confidence !== undefined && val.confidence !== null) return val.confidence;
+  const ev = val.evidence;
+  if (ev && ev.confidence !== undefined) return ev.confidence;
+  return null;
+}
+
+function reviewStateForField(data, fieldId) {
+  if ((data.missing_evidence || []).includes(fieldId)) return { label: "missing evidence", cls: "abst" };
+  const occ = (data.field_occurrences || []).find((o) => o.field_id === fieldId);
+  if (occ) {
+    const d = latestDecision(occ);
+    if (!d) return { label: "pending review", cls: "pend" };
+    if (EXCEPTION_ACTIONS.includes(d.action)) return { label: d.action.toLowerCase(), cls: "abst" };
+    return { label: "reviewed", cls: "ok" };
+  }
+  const exceptions = (data.manifest && data.manifest.exception_fields) || [];
+  if (exceptions.includes(fieldId)) return { label: "pending review", cls: "pend" };
+  return { label: "pending review", cls: "pend" };
+}
+
+function manifestFieldHighlights(data, page) {
+  const out = [];
+  const ext = (data.manifest && data.manifest.extraction) || {};
+  let index = 0;
+  for (const [fid, val] of Object.entries(ext)) {
+    const ev = val && typeof val === "object" ? val.evidence : null;
+    if (ev && ev.bbox && (ev.page || 1) === page) {
+      index += 1;
+      out.push({ bbox: ev.bbox, label: String(index), flag: (data.missing_evidence || []).includes(fid) });
+    }
+  }
+  return out;
+}
+
+function extractionFieldsTable(data) {
+  const manifest = data.manifest;
+  if (!manifest || !manifest.extraction) return el("p", { class: "hint" }, "No extraction yet.");
+  const head = el("tr", {}, ["Field", "Value", "Confidence", "Review state"].map((t) => el("th", {}, t)));
+  const body = Object.entries(manifest.extraction).map(([fid, val]) => {
+    const conf = fieldConfidence(val);
+    const confCls = conf === null || conf < 0.75 ? "low" : "high";
+    const rs = reviewStateForField(data, fid);
+    return el("tr", {},
+      el("td", {}, el("b", {}, fid)),
+      el("td", {}, fieldDisplayValue(val)),
+      el("td", { class: "conf " + confCls }, textOf(conf)),
+      el("td", {}, el("span", { class: "state " + rs.cls }, rs.label)));
+  });
+  return el("table", { class: "fields-table" }, el("thead", {}, head), el("tbody", {}, body));
+}
 
 // Decisions disagree when different reviewers' latest decisions differ in outcome or value.
 function conflictOf(occurrence) {
@@ -1432,7 +1570,7 @@ function reviewPanel(runId, data) {
       }
       if (isSel) for (const a of o.annotations) if (a.page === ui.page) box(a.bbox, "#0E9B8B", 2, "+");
     });
-    if (ctx.drawn) box(ctx.drawn, "#d98e04", 2, null);
+    if (ctx.drawn) box(ctx.drawn, "#B7791F", 2, null);
   };
   const toNatural = (event) => {
     const rect = canvas.getBoundingClientRect(), image = ctx.image;
@@ -1553,11 +1691,14 @@ function reviewPanel(runId, data) {
       el("div", {}, "machine-proposed: ", el("code", {}, textOf(o.original_value))),
       el("small", {}, "confidence: " + textOf(confidenceOf(o)) + " · " + o.element_type), " ",
       d ? chip(d.reason_code, "reason") : null,
-      el("div", {}, el("button", { type: "button", onclick: (e) => {
-        e.stopPropagation();
-        const region = (o.evidence_regions || []).find((reg) => reg.page);
-        if (region && region.page) { ui.page = region.page; ui.selected = o.occurrence_id; select(o.occurrence_id); if (isPdf) loadPdfPage(); else renderPageNav(); }
-      } }, "Jump to box")));
+      el("div", { class: "pagenav" },
+        el("button", { type: "button", onclick: (e) => { e.stopPropagation(); select(o.occurrence_id); action.value = "ACCEPT"; confirm.checked = false; syncForm(); } }, "Accept"),
+        el("button", { type: "button", onclick: (e) => { e.stopPropagation(); select(o.occurrence_id); action.value = "CORRECT"; confirm.checked = false; syncForm(); value.focus(); } }, "Edit"),
+        el("button", { type: "button", onclick: (e) => {
+          e.stopPropagation();
+          const region = (o.evidence_regions || []).find((reg) => reg.page);
+          if (region && region.page) { ui.page = region.page; ui.selected = o.occurrence_id; select(o.occurrence_id); if (isPdf) loadPdfPage(); else renderPageNav(); }
+        } }, "Jump to box")));
   }));
 
   function renderDetail() {
@@ -1628,11 +1769,13 @@ function reviewPanel(runId, data) {
     el("label", {}, "Note (not used as taxonomy) ", note), drawBtn, record, message, receipt, history);
 
   root.append(el("div", { class: "workspace" },
-    el("div", { class: "pane page-pane" }, nav, pageNote, stage),
+    el("div", { class: "pane page-pane" }, nav, pageNote, el("div", { class: "docwrap" }, stage)),
     el("div", { class: "pane field-pane" }, cards, form)));
   renderCards(); renderPageNav();
   if (ui.selected && selected()) select(ui.selected);
-  return root;
+  return section("Epic 01 · Review workspace",
+    el("p", { class: "hint" }, "Story 1.1 · Each proposed value beside its source region. Accept and Edit are one action each; Record decision commits with a reason when you change a value."),
+    root);
 }
 
 function evidence(manifest) {
@@ -1736,13 +1879,53 @@ function scoreTiles(metrics) {
   return tiles;
 }
 
+function metricBundle(metrics) {
+  return metrics && metrics.metrics && typeof metrics.metrics === "object" ? metrics.metrics : metrics || {};
+}
+
+function pickMetric(bundle, keys) {
+  for (const key of keys) {
+    if (bundle[key] === undefined) continue;
+    const value = bundle[key];
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      if ("escaped" in value) return value.escaped ? "escape recorded" : "none recorded";
+      if ("correct" in value) return value.correct ? "correct" : "incorrect";
+    }
+    return textOf(value);
+  }
+  return "not reported";
+}
+
+const FOUR_SCORES = [
+  ["Extraction quality", ["field_exact_match", "field_completeness", "evidence_element_id_agreement", "omission", "fabrication"]],
+  ["Escape safety", ["critical_escape", "downstream_decision_correct", "exception_detection"]],
+  ["Calibration & routing", ["ece", "calibration_status", "share_routed_to_review"]],
+  ["Economics", ["fully_loaded_cost_per_accepted_page", "fully_loaded_cost"]],
+];
+
+function fourScoreTiles(metrics) {
+  const bundle = metricBundle(metrics);
+  return el("div", { class: "tiles score-four" },
+    FOUR_SCORES.map(([label, keys]) => tile(label, pickMetric(bundle, keys), "separate gate — never blended")));
+}
+
 async function showEvaluations() {
   renderTabs("Evaluate");
   const rows = await json("/v1/playground/evaluations");
-  view.replaceChildren(section("Evaluations (admin)", el("p", { class: "hint" }, "Each metric is shown separately. No combined score is computed; omission and fabrication are never merged."),
-    ...(rows.length ? rows.map((r) => el("div", { class: "scorecard" },
-      el("h3", {}, r.suite_id, " · ", r.route), el("p", { class: "hint" }, "manifest sha256 ", el("code", {}, r.manifest_sha256 || "unrecorded"), " · ", r.created_at),
-      el("div", { class: "tiles" }, scoreTiles(r.metrics)))) : [el("p", {}, "No evaluation runs recorded.")])));
+  view.replaceChildren(studioWarnBanner(),
+    section("Epic 03 · Eval harness",
+      el("p", { class: "hint" }, "Story 3.1 · Baseline suites are append-only records. Story 3.2 · four scores side by side (see docs/scorecard-proposal.md)."),
+      el("div", { class: "tiles" },
+        tile("Recorded baselines", rows.length),
+        tile("Held-out gate", rows.length ? "per manifest below" : "not run"),
+        tile("Combined score", "none", "Rule 0 — veto escapes override blends")),
+      ...(rows.length ? rows.map((r) => el("div", { class: "scorecard" },
+        el("h3", {}, r.suite_id, " · ", r.route),
+        el("p", { class: "hint" }, "manifest sha256 ", el("code", {}, r.manifest_sha256 || "unrecorded"), " · ", r.created_at),
+        el("h4", {}, "Four scores"),
+        fourScoreTiles(r.metrics),
+        el("details", {}, el("summary", {}, "All reported metrics"), el("div", { class: "tiles" }, scoreTiles(r.metrics))))) :
+        [el("p", {}, "No evaluation runs recorded. Run baseline eval via API or acceptance fixtures.")])));
 }
 
 // ---------------------------------------------------------------- candidates & promotion (item 13), read-only
@@ -1816,16 +1999,26 @@ async function showPromotion() {
   const [status, releases] = await Promise.all([json("/v1/playground/promotion"), json("/v1/releases").catch(() => null)]);
   const shortcuts = el("p", {}, el("button", { onclick: () => showCandidates() }, "Candidates"),
     " ", el("button", { onclick: () => showPatterns() }, "Patterns"),
+    " ", el("button", { onclick: () => showLedger() }, "Improvement ledger"),
     " ", el("button", { onclick: () => showCandidates() }, "Onboarding proposals"));
+  const consentPanel = section("Epic 11 · Consent & labels",
+    el("p", { class: "hint" }, "Story 11.1–11.2 · Training consent is carried in the Bearer token; review decisions feed pattern memory (draft only)."),
+    el("p", {}, "Pattern proposals and candidates never change runtime behavior from this UI."));
+  const gatePanel = section("Epic 11 · Recalibration gate",
+    el("p", { class: "hint" }, "Story 11.4 · Releases advance only after held-out evaluation and approval — read-only here."),
+    el("div", { class: "tiles" },
+      tile("Learning freeze", status.learning_frozen ? "frozen" : "not frozen"),
+      tile("Promotion UI", "disabled", "admin APIs only"),
+      ...(status.releases_by_state ? Object.entries(status.releases_by_state).map(([state, n]) => tile(state, n)) : [])));
   if (releases === null) {
-    view.replaceChildren(section("Govern", shortcuts,
-      el("p", {}, "Freeze: " + (status.learning_frozen ? "frozen" : "not frozen") + ". The release list needs a reviewer or administrator token.")));
+    view.replaceChildren(studioWarnBanner(), consentPanel, gatePanel,
+      section("Epic 11 · Flywheel shortcuts", shortcuts),
+      el("p", {}, "Freeze: " + (status.learning_frozen ? "frozen" : "not frozen") + ". The release list needs a reviewer or administrator token."),
+      el("p", { class: "hint" }, "One-click promote and rollback are not exposed — admin APIs only."));
     return;
   }
-  view.replaceChildren(
-    section("Govern", shortcuts,
-      el("div", { class: "tiles" }, tile("Learning freeze", status.learning_frozen ? "frozen" : "not frozen"),
-      Object.entries(status.releases_by_state).map(([state, n]) => tile(state, n)))),
+  view.replaceChildren(studioWarnBanner(), consentPanel, gatePanel,
+    section("Epic 11 · Flywheel shortcuts", shortcuts),
     section("Releases (read-only)", releases.length ? table([
       { label: "Release", render: (r) => short(r.release_id) }, { label: "Candidate", render: (r) => r.candidate_kind + " " + short(r.candidate_id) },
       { label: "State", render: (r) => chip(r.state, r.state === "DEMOTED" ? "red" : "neutral") }, { label: "Created", key: "created_at" },

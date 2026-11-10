@@ -57,7 +57,8 @@ _SHELL = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Iron Mountain IDP Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/playground/assets/playground.css"></head>
-<body><header><h1>Iron Mountain IDP Studio</h1><p class="sub">Processing stays on this machine</p>
+<body><header><div><p class="brand-title">Iron Mountain <span class="brand-accent">InSight DXP</span> · IDP Studio</p>
+<p class="sub">Local-first processing · data stays on this machine</p></div>
 <form id="token-form"><label>Bearer token <input id="token" type="password" autocomplete="off"></label>
 <button type="submit">Use token</button>
 <button type="button" id="dev-token" class="hidden">Mint dev token</button><span id="who"></span></form></header>
