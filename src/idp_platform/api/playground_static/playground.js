@@ -916,7 +916,7 @@ function runWorkspace(runId, data, lens) {
       el("div", { class: "studio-three" },
         active === "config" ? el("div", { class: "pane full-pane" },
           routingTierStrip(data.routing_decisions),
-          section("Immutable pins", pinsTable(data.pins)),
+          epic05ProvenanceSection(data.artifacts, data.pins),
           routingSection(data.routing_decisions)) : null,
         active === "result" ? el("div", { class: "pane full-pane" }, resultsPane(runId, data)) : null,
         active === "timeline" ? el("div", { class: "pane full-pane" }, el("pre", {}, pretty(data.events || []))) : null,
@@ -985,9 +985,11 @@ function resultsPane(runId, data, mode) {
 }
 
 async function showLedger() {
-  renderTabs("Ledger");
+  renderTabs("Govern");
   const rows = await json("/v1/playground/improvement-ledger");
-  view.replaceChildren(section("Improvement ledger (append-only)", rows.length ? table([
+  view.replaceChildren(el("button", { onclick: () => open("Govern") }, "Back to govern"),
+    section("Epic 11 · Improvement ledger", el("p", { class: "hint" }, "Story 11.2 · Append-only compounding proof (read-only)."),
+    rows.length ? table([
     { label: "When", key: "created_at" },
     { label: "Kind", key: "entry_kind" },
     { label: "Aggregate", render: (r) => r.aggregate_type + " " + short(r.aggregate_id) },
@@ -1252,6 +1254,26 @@ function stageBar(stages) {
     el("strong", {}, s.stage), el("span", {}, s.state), s.detail ? el("small", {}, s.detail) : null)));
 }
 
+function provenanceChain(artifacts) {
+  const order = ["source", "parse", "manifest"];
+  const byRole = Object.fromEntries((artifacts || []).map((a) => [a.role, a]));
+  const steps = order.filter((role) => byRole[role]).map((role) => {
+    const a = byRole[role];
+    return el("li", {},
+      el("strong", {}, role), " → ",
+      el("code", {}, short(a.artifact_id)), " · digest ", el("code", {}, short(a.sha256)));
+  });
+  if (!steps.length) return el("p", { class: "hint" }, "No digest-verified artifact chain on this run yet.");
+  return el("ol", { class: "provenance-chain" }, steps);
+}
+
+function epic05ProvenanceSection(artifacts, pins) {
+  return section("Epic 05 · Provenance & pins",
+    el("p", { class: "hint" }, "Story 5.2 · Source → parse → manifest chain; immutable pins from the manifest."),
+    el("h4", {}, "Artifact chain"), provenanceChain(artifacts),
+    el("h4", {}, "Pinned components"), pinsTable(pins));
+}
+
 // Pins table: component, version, digest. Anything without a digest is flagged "unpinnable".
 function pinsTable(pins) {
   const rows = [];
@@ -1320,7 +1342,7 @@ async function showRun(runId, lens) {
         intakeBanner(intakeMeta),
         section("Run " + data.run.run_id, el("p", {}, "Status: ", statusChip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
         packageResumePanel(runId, data.run.status, data.run.current_node),
-      section("Immutable pins", pinsTable(data.pins)),
+      epic05ProvenanceSection(data.artifacts, data.pins),
       routingSection(data.routing_decisions),
       section("Run canvas", runWorkspace(runId, data, currentLens)),
       section("Artifacts", artifactList(runId, data.artifacts)),
@@ -1857,14 +1879,53 @@ function scoreTiles(metrics) {
   return tiles;
 }
 
+function metricBundle(metrics) {
+  return metrics && metrics.metrics && typeof metrics.metrics === "object" ? metrics.metrics : metrics || {};
+}
+
+function pickMetric(bundle, keys) {
+  for (const key of keys) {
+    if (bundle[key] === undefined) continue;
+    const value = bundle[key];
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      if ("escaped" in value) return value.escaped ? "escape recorded" : "none recorded";
+      if ("correct" in value) return value.correct ? "correct" : "incorrect";
+    }
+    return textOf(value);
+  }
+  return "not reported";
+}
+
+const FOUR_SCORES = [
+  ["Extraction quality", ["field_exact_match", "field_completeness", "evidence_element_id_agreement", "omission", "fabrication"]],
+  ["Escape safety", ["critical_escape", "downstream_decision_correct", "exception_detection"]],
+  ["Calibration & routing", ["ece", "calibration_status", "share_routed_to_review"]],
+  ["Economics", ["fully_loaded_cost_per_accepted_page", "fully_loaded_cost"]],
+];
+
+function fourScoreTiles(metrics) {
+  const bundle = metricBundle(metrics);
+  return el("div", { class: "tiles score-four" },
+    FOUR_SCORES.map(([label, keys]) => tile(label, pickMetric(bundle, keys), "separate gate — never blended")));
+}
+
 async function showEvaluations() {
   renderTabs("Evaluate");
   const rows = await json("/v1/playground/evaluations");
   view.replaceChildren(studioWarnBanner(),
-    section("Epic 03 · Eval harness", el("p", { class: "hint" }, "Story 3.2 · Four separate scores; no combined score."),
+    section("Epic 03 · Eval harness",
+      el("p", { class: "hint" }, "Story 3.1 · Baseline suites are append-only records. Story 3.2 · four scores side by side (see docs/scorecard-proposal.md)."),
+      el("div", { class: "tiles" },
+        tile("Recorded baselines", rows.length),
+        tile("Held-out gate", rows.length ? "per manifest below" : "not run"),
+        tile("Combined score", "none", "Rule 0 — veto escapes override blends")),
       ...(rows.length ? rows.map((r) => el("div", { class: "scorecard" },
-        el("h3", {}, r.suite_id, " · ", r.route), el("p", { class: "hint" }, "manifest sha256 ", el("code", {}, r.manifest_sha256 || "unrecorded"), " · ", r.created_at),
-        el("div", { class: "tiles" }, scoreTiles(r.metrics)))) : [el("p", {}, "No evaluation runs recorded. Run baseline eval via API or acceptance fixtures.")])));
+        el("h3", {}, r.suite_id, " · ", r.route),
+        el("p", { class: "hint" }, "manifest sha256 ", el("code", {}, r.manifest_sha256 || "unrecorded"), " · ", r.created_at),
+        el("h4", {}, "Four scores"),
+        fourScoreTiles(r.metrics),
+        el("details", {}, el("summary", {}, "All reported metrics"), el("div", { class: "tiles" }, scoreTiles(r.metrics))))) :
+        [el("p", {}, "No evaluation runs recorded. Run baseline eval via API or acceptance fixtures.")])));
 }
 
 // ---------------------------------------------------------------- candidates & promotion (item 13), read-only
@@ -1938,17 +1999,26 @@ async function showPromotion() {
   const [status, releases] = await Promise.all([json("/v1/playground/promotion"), json("/v1/releases").catch(() => null)]);
   const shortcuts = el("p", {}, el("button", { onclick: () => showCandidates() }, "Candidates"),
     " ", el("button", { onclick: () => showPatterns() }, "Patterns"),
+    " ", el("button", { onclick: () => showLedger() }, "Improvement ledger"),
     " ", el("button", { onclick: () => showCandidates() }, "Onboarding proposals"));
+  const consentPanel = section("Epic 11 · Consent & labels",
+    el("p", { class: "hint" }, "Story 11.1–11.2 · Training consent is carried in the Bearer token; review decisions feed pattern memory (draft only)."),
+    el("p", {}, "Pattern proposals and candidates never change runtime behavior from this UI."));
+  const gatePanel = section("Epic 11 · Recalibration gate",
+    el("p", { class: "hint" }, "Story 11.4 · Releases advance only after held-out evaluation and approval — read-only here."),
+    el("div", { class: "tiles" },
+      tile("Learning freeze", status.learning_frozen ? "frozen" : "not frozen"),
+      tile("Promotion UI", "disabled", "admin APIs only"),
+      ...(status.releases_by_state ? Object.entries(status.releases_by_state).map(([state, n]) => tile(state, n)) : [])));
   if (releases === null) {
-    view.replaceChildren(studioWarnBanner(), section("Epic 11 · Label flywheel & promotion", shortcuts,
+    view.replaceChildren(studioWarnBanner(), consentPanel, gatePanel,
+      section("Epic 11 · Flywheel shortcuts", shortcuts),
       el("p", {}, "Freeze: " + (status.learning_frozen ? "frozen" : "not frozen") + ". The release list needs a reviewer or administrator token."),
-      el("p", { class: "hint" }, "One-click promote and rollback are not exposed — admin APIs only.")));
+      el("p", { class: "hint" }, "One-click promote and rollback are not exposed — admin APIs only."));
     return;
   }
-  view.replaceChildren(studioWarnBanner(),
-    section("Epic 11 · Govern", el("p", { class: "hint" }, "Recalibration and promotion gates are read-only in Studio."), shortcuts,
-      el("div", { class: "tiles" }, tile("Learning freeze", status.learning_frozen ? "frozen" : "not frozen"),
-      Object.entries(status.releases_by_state).map(([state, n]) => tile(state, n)))),
+  view.replaceChildren(studioWarnBanner(), consentPanel, gatePanel,
+    section("Epic 11 · Flywheel shortcuts", shortcuts),
     section("Releases (read-only)", releases.length ? table([
       { label: "Release", render: (r) => short(r.release_id) }, { label: "Candidate", render: (r) => r.candidate_kind + " " + short(r.candidate_id) },
       { label: "State", render: (r) => chip(r.state, r.state === "DEMOTED" ? "red" : "neutral") }, { label: "Created", key: "created_at" },
