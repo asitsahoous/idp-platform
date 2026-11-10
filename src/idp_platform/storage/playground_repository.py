@@ -171,7 +171,8 @@ class PlaygroundRepository:
             events = conn.execute(
                 """SELECT event_type,payload,occurred_at FROM execution_events
                    WHERE run_id=%s AND event_type IN (
-                       'TYPE_ONBOARDING_PROPOSED','BEST_EFFORT_EXTRACTION_RECORDED','INTAKE_STAGE_REVIEW_REQUIRED'
+                       'TYPE_ONBOARDING_PROPOSED','BEST_EFFORT_EXTRACTION_RECORDED','INTAKE_STAGE_REVIEW_REQUIRED',
+                       'TYPE_ONBOARDING_APPROVED','TYPE_ONBOARDING_REJECTED'
                    )
                    ORDER BY event_id""",
                 (run_id,),
@@ -179,6 +180,8 @@ class PlaygroundRepository:
         proposal = None
         best_effort = None
         parked = False
+        approved = None
+        rejected = False
         for row in events:
             payload = dict(row["payload"] or {})
             payload["recorded_at"] = row["occurred_at"]
@@ -188,11 +191,18 @@ class PlaygroundRepository:
                 best_effort = payload
             elif row["event_type"] == "INTAKE_STAGE_REVIEW_REQUIRED":
                 parked = True
+            elif row["event_type"] == "TYPE_ONBOARDING_APPROVED":
+                approved = payload
+            elif row["event_type"] == "TYPE_ONBOARDING_REJECTED":
+                rejected = True
         return {
             "proposal": proposal,
             "best_effort_extraction": best_effort,
-            "parked_for_review": parked,
+            "parked_for_review": parked and not approved and not rejected,
             "auto_registered": False,
+            "human_registered": bool(approved),
+            "schema_confirmed": bool(approved),
+            "decision": approved or ({"action": "reject"} if rejected else None),
         }
 
     def list_onboarding_proposals(self, tenant_id: str, limit: int = 50) -> list[dict[str, Any]]:

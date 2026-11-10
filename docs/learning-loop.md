@@ -48,11 +48,11 @@ The three levels above assume the document type is already known. A separate pat
 handles types the platform has **never modeled**. Classification markers are built from the
 canonical taxonomy registry (`domains/document_types.py`), so every recognized type routes
 correctly even without an extraction pack. When a document matches no profile,
-`propose_document_type` emits an onboarding proposal — observed element kinds, mined salient
-marker terms, and nearest competing candidates — recorded as a `DOCUMENT_TYPE` learning
-candidate. After human approval, `scripts/scaffold_document_type.py` produces a pack skeleton
-that stays recognized/classify-only until its cells are authored, fixtures pass, and a
-binding is added. Only then does the type become `modeled`. See
+`propose_document_type` emits an onboarding proposal (heading-based type id, markers, observed
+element kinds). Best-effort extraction proposes field names, values, and definitions. Studio
+asks the reviewer to confirm or edit that schema; approval persists a tenant type and draft
+contract so the next document of that type classifies and extracts. Platform `modeled` status
+still requires a reviewed pack and `_BINDINGS` entry. See
 [`document-type-taxonomy.md`](document-type-taxonomy.md) for the full flow.
 
 ### Phased services and gates

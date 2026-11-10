@@ -1,0 +1,15 @@
+{
+  "artifact_id": "parse-resume-train-01",
+  "source_artifact_id": "source-resume-train-01",
+  "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "pages": [{"page_number": 1, "width": 1000, "height": 1200, "coordinate_system": "image_pixels", "rotation": 0}],
+  "elements": [
+    {
+      "element_id": "r1",
+      "page": 1,
+      "kind": "text_block",
+      "bbox": [40, 40, 700, 400],
+      "text": "Curriculum Vitae\nName: Jane Doe\nEmail: jane@example.com\nWork Experience: Senior Software Engineer\nEducation: BSc Computer Science\nSkills: Python"
+    }
+  ]
+}

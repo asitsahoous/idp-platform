@@ -135,15 +135,21 @@ class OverlayRegistry:
         self._lock = threading.Lock()
         self._markers: dict[str, dict[str, tuple[str, ...]]] = {}
         self._patterns: dict[str, dict[str, tuple[str, ...]]] = {}
+        self._cells: dict[str, dict[tuple[str, str], tuple[str, ...]]] = {}
+        self._extractable: dict[str, set[str]] = {}
 
     def reset(self, tenant_id: str | None = None) -> None:
         with self._lock:
             if tenant_id is None:
                 self._markers.clear()
                 self._patterns.clear()
+                self._cells.clear()
+                self._extractable.clear()
                 return
             self._markers.pop(tenant_id, None)
             self._patterns.pop(tenant_id, None)
+            self._cells.pop(tenant_id, None)
+            self._extractable.pop(tenant_id, None)
 
     def activate_type_markers(self, tenant_id: str, document_type_id: str, markers: tuple[str, ...]) -> None:
         if not markers:
@@ -158,6 +164,36 @@ class OverlayRegistry:
         with self._lock:
             bucket = self._patterns.setdefault(tenant_id, {})
             bucket[field_id] = tuple(dict.fromkeys((*bucket.get(field_id, ()), *patterns)))
+
+    def activate_cell_patterns(
+        self, tenant_id: str, document_type_id: str, field_id: str, patterns: tuple[str, ...]
+    ) -> None:
+        if not patterns:
+            return
+        key = (document_type_id, field_id)
+        with self._lock:
+            bucket = self._cells.setdefault(tenant_id, {})
+            bucket[key] = tuple(dict.fromkeys((*bucket.get(key, ()), *patterns)))
+
+    def mark_extractable(self, tenant_id: str, document_type_id: str, extractable: bool = True) -> None:
+        with self._lock:
+            bucket = self._extractable.setdefault(tenant_id, set())
+            if extractable:
+                bucket.add(document_type_id)
+            else:
+                bucket.discard(document_type_id)
+
+    def is_extractable(self, tenant_id: str | None, document_type_id: str | None) -> bool:
+        if not tenant_id or not document_type_id:
+            return False
+        with self._lock:
+            return document_type_id in self._extractable.get(tenant_id, set())
+
+    def cell_patterns(self, tenant_id: str | None, document_type_id: str, field_id: str) -> tuple[str, ...]:
+        if not tenant_id:
+            return ()
+        with self._lock:
+            return self._cells.get(tenant_id, {}).get((document_type_id, field_id), ())
 
     def markers(self, tenant_id: str | None) -> dict[str, tuple[str, ...]]:
         if not tenant_id:
@@ -176,11 +212,17 @@ class OverlayRegistry:
 
     def snapshot(self, tenant_id: str | None) -> dict[str, Any]:
         if not tenant_id:
-            return {"markers": {}, "field_patterns": {}}
+            return {"markers": {}, "field_patterns": {}, "cell_patterns": {}, "extractable": []}
         with self._lock:
+            cells = {
+                f"{type_id}/{field_id}": list(patterns)
+                for (type_id, field_id), patterns in self._cells.get(tenant_id, {}).items()
+            }
             return {
                 "markers": {key: list(value) for key, value in self._markers.get(tenant_id, {}).items()},
                 "field_patterns": {key: list(value) for key, value in self._patterns.get(tenant_id, {}).items()},
+                "cell_patterns": cells,
+                "extractable": sorted(self._extractable.get(tenant_id, set())),
             }
 
 
@@ -191,13 +233,22 @@ def overlay_markers_for(tenant_id: str | None = None) -> dict[str, tuple[str, ..
     return REGISTRY.markers(tenant_id if tenant_id is not None else current_tenant())
 
 
-def overlay_field_patterns(field_id: str, tenant_id: str | None = None) -> tuple[str, ...]:
-    return REGISTRY.field_patterns(tenant_id if tenant_id is not None else current_tenant(), field_id)
+def overlay_field_patterns(
+    field_id: str,
+    tenant_id: str | None = None,
+    document_type_id: str | None = None,
+) -> tuple[str, ...]:
+    tenant = tenant_id if tenant_id is not None else current_tenant()
+    generic = REGISTRY.field_patterns(tenant, field_id)
+    if not document_type_id:
+        return generic
+    cell = REGISTRY.cell_patterns(tenant, document_type_id, field_id)
+    return tuple(dict.fromkeys((*cell, *generic)))
 
 
 def overlay_digest_for(tenant_id: str | None = None) -> str:
     snap = REGISTRY.snapshot(tenant_id if tenant_id is not None else current_tenant())
-    if not snap["markers"] and not snap["field_patterns"]:
+    if not snap["markers"] and not snap["field_patterns"] and not snap.get("cell_patterns"):
         return ""
     return _sha(snap)
 

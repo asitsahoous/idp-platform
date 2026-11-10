@@ -30,11 +30,14 @@ MIN_EVIDENCE = 2
 MARKERS: dict[str, tuple[str, ...]] = classification_markers()
 
 
-def extraction_registered(document_type_id: str | None) -> bool:
+def extraction_registered(document_type_id: str | None, tenant_id: str | None = None) -> bool:
     """True only when an executable domain binding exists. Classification alone never implies extraction."""
     from idp_platform.domains.registry import registered_document_types
+    from idp_platform.learning.overlays import REGISTRY, current_tenant
 
-    return document_type_id in registered_document_types()
+    if document_type_id in registered_document_types():
+        return True
+    return REGISTRY.is_extractable(tenant_id if tenant_id is not None else current_tenant(), document_type_id)
 
 
 def page_texts(parse_artifact: dict[str, Any]) -> dict[int, str]:
@@ -126,12 +129,6 @@ def _salient_terms(text: str, limit: int = 8) -> list[str]:
     return [term for term, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]]
 
 
-def _proposed_type_id(salient_terms: list[str]) -> str:
-    raw = "_".join(salient_terms[:3]) or "unidentified_document"
-    slug = re.sub(r"[^a-z0-9_]+", "_", raw.lower()).strip("_")[:80]
-    return slug or "unidentified_document"
-
-
 def propose_document_type(parse_artifact: dict[str, Any], classification: "Classification") -> dict[str, Any] | None:
     """Turn an unresolved classification into a reviewable new-document-type onboarding proposal.
 
@@ -142,15 +139,23 @@ def propose_document_type(parse_artifact: dict[str, Any], classification: "Class
     """
     if classification.disposition == StageDisposition.KNOWN:
         return None
+    from idp_platform.runtime.type_onboarding import infer_document_title, suggest_type_markers
+
     texts = page_texts(parse_artifact)
     joined = "\n".join(texts[number] for number in sorted(texts))
+    lines: list[str] = []
+    for number in sorted(texts):
+        lines.extend(line for line in texts[number].splitlines() if line.strip())
+    type_id, display_name = infer_document_title(lines)
     salient = _salient_terms(joined)
     return {
         "disposition": classification.disposition.value,
         "reason_code": classification.reason_code,
         "observed_element_kinds": list(observed_element_kinds(parse_artifact)),
         "salient_terms": salient,
-        "proposed_type_id": _proposed_type_id(salient),
+        "proposed_type_id": type_id,
+        "proposed_display_name": display_name,
+        "suggested_markers": list(suggest_type_markers(joined, type_id, display_name)),
         "competing_candidates": list(classification.candidates),
         "classifier_version": CLASSIFIER_VERSION,
         "parse_artifact_id": parse_artifact.get("artifact_id"),
@@ -160,12 +165,19 @@ def propose_document_type(parse_artifact: dict[str, Any], classification: "Class
     }
 
 
-def best_effort_extraction(parse_artifact: dict[str, Any]) -> dict[str, Any]:
-    """Generic Non-Identified stack: reading-order text and element inventory, never auto-accepted."""
+def best_effort_extraction(
+    parse_artifact: dict[str, Any],
+    *,
+    model_gateway: Any | None = None,
+) -> dict[str, Any]:
+    """Generic Non-Identified stack: proposed fields plus reading-order text, never auto-accepted."""
+    from idp_platform.runtime.onboarding_field_proposal import propose_fields_from_parse
+
     texts = page_texts(parse_artifact)
     pages = parse_artifact.get("pages") or []
     elements = parse_artifact.get("elements") or []
     reading_order = "\n\n".join(texts[number] for number in sorted(texts) if texts.get(number))
+    proposed_fields, source = propose_fields_from_parse(parse_artifact, model_gateway=model_gateway)
     return {
         "stack": "non_identified_idp",
         "acceptance_state": "REVIEW_REQUIRED",
@@ -173,6 +185,8 @@ def best_effort_extraction(parse_artifact: dict[str, Any]) -> dict[str, Any]:
         "element_count": len(elements),
         "observed_element_kinds": list(observed_element_kinds(parse_artifact)),
         "reading_order_text": reading_order[:20000],
+        "proposed_fields": proposed_fields,
+        "field_proposal_source": source,
         "auto_accepted": False,
     }
 

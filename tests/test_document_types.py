@@ -122,7 +122,8 @@ class NewTypeLearningTests(unittest.TestCase):
         self.assertIn("warehouse", proposal["salient_terms"])
         self.assertEqual(proposal["stack"], "non_identified_idp")
         self.assertEqual(proposal["runtime_mutation"], "none")
-        self.assertTrue(proposal["proposed_type_id"])
+        self.assertEqual(proposal["proposed_type_id"], "warehouse_receipt")
+        self.assertGreaterEqual(len(proposal.get("suggested_markers") or []), 2)
 
     def test_best_effort_extraction_is_review_only(self):
         artifact = {
@@ -137,6 +138,8 @@ class NewTypeLearningTests(unittest.TestCase):
         self.assertFalse(effort["auto_accepted"])
         self.assertIn("curriculum", effort["reading_order_text"])
         self.assertEqual(effort["element_count"], 1)
+        self.assertIn("proposed_fields", effort)
+        self.assertFalse(effort["auto_accepted"])
 
     def test_known_document_yields_no_proposal(self):
         text = "invoice no: 1\ninvoice total: usd 5\nseller: acme"

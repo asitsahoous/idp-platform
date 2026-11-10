@@ -691,6 +691,73 @@ def list_onboarding_proposals(request: Request, limit: int = 50) -> JSONResponse
     return JSONResponse(_jsonable(request.app.state.playground.list_onboarding_proposals(principal.tenant_id, min(max(limit, 1), 100))))
 
 
+class OnboardingFieldInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    field_id: str = Field(min_length=1, max_length=80)
+    label: str = Field(min_length=1, max_length=120)
+    definition: str = Field(min_length=1, max_length=500)
+    value_type: Literal["string", "number", "date"] = "string"
+    sample_value: str | None = Field(default=None, max_length=500)
+    evidence_quote: str | None = Field(default=None, max_length=500)
+
+
+class OnboardingDecisionInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    action: Literal["approve", "reject"]
+    type_id: str | None = Field(default=None, min_length=1, max_length=80)
+    display_name: str | None = Field(default=None, min_length=1, max_length=120)
+    sector_id: str = Field(default="general", min_length=1, max_length=80)
+    markers: list[str] | None = None
+    fields: list[OnboardingFieldInput] | None = None
+
+
+@router.post("/v1/playground/runs/{run_id}/onboarding/decision")
+def decide_onboarding(request: Request, run_id: UUID, body: OnboardingDecisionInput) -> JSONResponse:
+    principal = _principal(request, *_REVIEW_ROLES)
+    from idp_platform.onboarding.service import decide_onboarding as apply_decision
+
+    fields = None
+    if body.fields is not None:
+        fields = [
+            {
+                "field_id": item.field_id,
+                "label": item.label,
+                "definition": item.definition,
+                "value_type": item.value_type,
+                "value": item.sample_value or "",
+                "evidence_quote": item.evidence_quote or "",
+            }
+            for item in body.fields
+        ]
+    try:
+        result = apply_decision(
+            request.app.state.pool,
+            tenant_id=principal.tenant_id,
+            run_id=run_id,
+            principal_subject=principal.subject,
+            action=body.action,
+            type_id=body.type_id,
+            display_name=body.display_name,
+            sector_id=body.sector_id,
+            markers=body.markers,
+            fields=fields,
+        )
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return JSONResponse(result)
+
+
+@router.get("/v1/playground/tenant-document-types")
+def list_tenant_document_types(request: Request) -> JSONResponse:
+    principal = _principal(request, *_READ_ROLES)
+    from idp_platform.storage.tenant_type_repository import TenantTypeRepository
+
+    rows = TenantTypeRepository(request.app.state.pool).list_types(principal.tenant_id)
+    return JSONResponse(_jsonable(rows))
+
+
 @router.get("/v1/playground/promotion")
 def promotion_status(request: Request) -> dict:
     principal = _principal(request, *_READ_ROLES)

@@ -1,0 +1,15 @@
+{
+  "artifact_id": "parse-resume-heldout-01",
+  "source_artifact_id": "source-resume-heldout-01",
+  "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "pages": [{"page_number": 1, "width": 1000, "height": 1200, "coordinate_system": "image_pixels", "rotation": 0}],
+  "elements": [
+    {
+      "element_id": "h1",
+      "page": 1,
+      "kind": "text_block",
+      "bbox": [40, 40, 700, 400],
+      "text": "Curriculum Vitae\nName: John Smith\nEmail: john@example.com\nWork Experience: Analyst\nEducation: BA History\nSkills: SQL"
+    }
+  ]
+}

@@ -79,7 +79,22 @@ def _classify_parse_artifact(
                 intake.proposed_segments,
             )
         return _review_route(result)
-    if not extraction_registered(result.document_type_id):
+    from idp_platform.domains.registry import registered_document_types
+
+    if result.document_type_id not in registered_document_types():
+        if extraction_registered(result.document_type_id, tenant_id=tenant_id):
+            return AutomaticIntakeRoute(
+                "general",
+                result.document_type_id,
+                "v1",
+                result.disposition,
+                result.reason_code,
+                result.scores,
+                "single_extraction",
+                (),
+            )
+        return _review_route(result)
+    if not extraction_registered(result.document_type_id, tenant_id=tenant_id):
         return _review_route(result)
     binding = resolve_executable_binding(result.document_type_id)
     intake = evaluate_worker_intake_stages(
