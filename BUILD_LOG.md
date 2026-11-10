@@ -2,6 +2,10 @@
 
 This is the durable decision and rationale log for the local IDP platform build. It records inputs, decisions, reasons, and open questions to make the approach repeatable; it does not attempt to reproduce private hidden chain-of-thought.
 
+## 2026-11-10 — Strategy + engineering doc sync (GitHub ↔ Drive)
+
+Published **platform status 2026-11-10**, E2E runbook updates (49 acceptance, `journey_qa.py`), and Drive UX completion metrics on `main`. Added `docs/github-engineering-sync-manifest.md` describing which repo docs mirror to Google Drive **03 / 04 · GitHub idp-platform engineering sync**. Merged Studio fixes PRs [#34](https://github.com/asitsahoous/idp-platform/pull/34)–[#38](https://github.com/asitsahoous/idp-platform/pull/38).
+
 ## 2026-11-09 — Drive UX alignment (Balanced → full plan)
 
 Locked **Balanced** goal-seek plus Waves 3 and phases 0–5 from `docs/drive-ux-alignment-final-plan.md`. Studio static UI: Drive prototype tokens, Process/Review/Extract canvas, Evaluate four-score layout, Govern flywheel (read-only), provenance chain, MCP reference, packet Journey C, parked-epic roadmap drawer. Governance invariants and `m0-acceptance` unchanged on merge.
