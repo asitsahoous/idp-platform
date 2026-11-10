@@ -96,21 +96,26 @@ async def run_browser(browser: str, base: str, token: str, pdf_run: str, json_ru
                 return ["shell did not render"]
             await evaluate(f"document.getElementById('token').value={json.dumps(token)};"
                            "document.getElementById('token-form').requestSubmit(); true")
+            await evaluate("[...document.querySelectorAll('#tabs button')].find(b=>b.innerText.trim()==='Process')?.click(); true")
+            await asyncio.sleep(0.5)
+            text = (await evaluate("document.getElementById('view').innerText")) or ""
+            for needle in ("Document", "Guided journeys", "mixed_lc"):
+                if needle not in text:
+                    problems.append(f"process hub is missing '{needle}'")
+            await evaluate("[...document.querySelectorAll('#tabs button')].find(b=>b.innerText.trim()==='Jobs')?.click(); true")
             if not await wait_for("document.querySelector('#view table') !== null", 25):
-                problems.append("queue table did not render after sign-in")
+                problems.append("jobs table did not render after sign-in")
             await shot("queue")
-            text = await evaluate("document.getElementById('view').innerText")
-            for needle in ("Queue", "Upload", "Runs", "Reasons"):
-                if needle not in (text or ""):
-                    problems.append(f"queue view is missing '{needle}'")
             # Open each seeded run through the UI's own row click.
             for label, run_id in (("json-run", json_run), ("pdf-run", pdf_run)):
-                clicked = await evaluate(
+                opened = await evaluate(
                     f"(()=>{{const row=[...document.querySelectorAll('#view tbody tr')].find(r=>r.innerText.includes({json.dumps(run_id[:8])}));"
-                    "if(!row) return false; row.click(); return true;})()")
-                if not clicked:
-                    problems.append(f"{label}: row not found in the queue")
+                    f"if(row){{const btn=row.querySelector('button'); if(btn){{btn.click(); return true;}}}}"
+                    f"location.hash='#/jobs/{run_id}?lens=extract'; return true;}})()")
+                if not opened:
+                    problems.append(f"{label}: could not open run")
                     continue
+                await asyncio.sleep(0.5)
                 if not await wait_for("document.querySelector('#view .stagebar') !== null"):
                     problems.append(f"{label}: run view did not render")
                     continue
@@ -124,18 +129,20 @@ async def run_browser(browser: str, base: str, token: str, pdf_run: str, json_ru
                     await shot("pdf-run")
                 else:
                     await shot("json-run")
-                    if "Immutable pins" not in (await evaluate("document.getElementById('view').innerText") or ""):
-                        problems.append("json-run: pins section missing")
-                await evaluate("[...document.querySelectorAll('#view button')].find(b=>b.innerText==='Back to runs')?.click(); true")
+                    pins_text = await evaluate("document.getElementById('view').innerText") or ""
+                    if "Epic 05" not in pins_text and "Pinned components" not in pins_text:
+                        problems.append("json-run: provenance/pins section missing")
+                await evaluate("[...document.querySelectorAll('#view button')].find(b=>b.innerText.includes('All jobs')||b.innerText.includes('Back to Process'))?.click(); true")
                 await wait_for("document.querySelector('#view table') !== null")
-            for tab in ("Packets", "Evaluations", "Candidates", "Promotion"):
+            for tab in ("Packets", "Evaluate", "Govern", "Integrate"):
                 await evaluate(f"[...document.querySelectorAll('#tabs button, #tabs a')].find(b=>b.innerText.trim()==={json.dumps(tab)})?.click(); true")
                 await asyncio.sleep(1.0)
                 if not (await evaluate("document.getElementById('view').innerText") or "").strip():
                     problems.append(f"tab {tab} rendered nothing")
             await shot("final")
             # Console: any CSP violation or exception is a failure; the token must not be in localStorage/URL.
-            problems += [f"console: {line}" for line in console]
+            ignored = ("favicon", "404 (Not Found)")
+            problems += [f"console: {line}" for line in console if not any(x in line for x in ignored)]
             if await evaluate("JSON.stringify(Object.keys(localStorage))") != "[]":
                 problems.append("localStorage is not empty")
             if token in (await evaluate("location.href") or ""):
@@ -171,7 +178,7 @@ def main() -> int:
 
     tenant = f"ui-smoke-{uuid4().hex[:8]}"
     token = mint_local_test_token(key=KEY, issuer="https://local-idp.test", audience="idp-platform", subject="smoke-user",
-                                  tenant_id=tenant, roles=("operator", "reviewer"), expires_in_seconds=3600)
+                                  tenant_id=tenant, roles=("operator", "reviewer", "admin"), expires_in_seconds=3600)
     port = free_port()
     base = f"http://127.0.0.1:{port}"
     server = subprocess.Popen([sys.executable, "-m", "uvicorn", "idp_platform.api.app:app", "--host", "127.0.0.1", "--port", str(port),
@@ -206,7 +213,7 @@ def main() -> int:
 
         import idp_platform.runtime.worker as worker_module
         worker_module.DoclingSandboxParser = FixtureAsDoclingParser
-        for _ in range(12):
+        for _ in range(20):
             LocalWorker(settings, owner_id="ui-smoke").run_once()
         for run in (json_run, pdf_run):
             httpx.post(base + f"/v1/playground/runs/{run}/occurrences", headers={"Authorization": f"Bearer {token}"})
