@@ -16,6 +16,19 @@ Local-first, sector-neutral intelligent document processing platform. Trade Fina
 
 The local stack now has PostgreSQL-backed package intake, immutable learning-evidence capture, an append-only execution event log, a transactional outbox, lease/fencing records, durable review parking/resume, filesystem artifact storage, a FastAPI API, and a LangGraph checkpoint adapter. The first executable workflow is Trade Finance → Bill of Lading v1 over the supplied synthetic parse artifact. The API worker accepts canonical parse-artifact JSON for this first slice; it does not yet parse PDFs or images. See PLAN.md for milestone boundaries and BUILD_LOG.md for decisions.
 
+## IDP 2027 UI-only prototype (static)
+
+Clickable Iron Mountain InSight DXP IDP 2027 walkthrough: 6 product surfaces, 5 personas, and all 12 PRD epics (66 story journeys). All data is mocked in the frontend. There is no backend.
+
+```sh
+npm install
+npm run dev      # http://127.0.0.1:5173
+npm run build    # static files in dist/
+npm run preview  # http://127.0.0.1:4173
+```
+
+`dist/` is a static site (Vite). Serve that folder from any static host. Primary nav: Playground, Review, Router/Rules, Eval/Flywheel, Trust, Commercials/Partner, plus the Epic catalog (`#/epics/1` … `#/epics/12/12.4`).
+
 ## Planned layout
 
 - src/idp_platform/api/ — local API boundary

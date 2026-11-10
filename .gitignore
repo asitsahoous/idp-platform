@@ -11,10 +11,12 @@ __pycache__/
 htmlcov/
 dist/
 build/
+node_modules/
+.netlify/
 *.egg-info/
 .uv/
 .data/
-data/
+/data/
 local-corpus/
 artifacts/
 checkpoints/
