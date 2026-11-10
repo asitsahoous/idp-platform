@@ -4,6 +4,8 @@
 
 ## Drive destination folder
 
+**From the [IDP 2027 Strategy root](https://drive.google.com/drive/folders/1Jid0SQGOoEuakxmWTRl3PbArAEl-Nkel):** start at **[POINTER — GitHub idp-platform engineering status](https://docs.google.com/document/d/11hxl5iv2ihgfLff1b2KqHSDOG36_zEPScV8ztq_gdYU/edit)** (root-level Google Doc).
+
 **03 · IDP Agentic Harness** → subfolder **[04 · GitHub idp-platform engineering sync](https://drive.google.com/drive/folders/1566YOAiY9PAtOXmLRclCAXAF_G2Qa7FP)**  
 (created 2026-11-10; indexed in [drive-index.md](drive-index.md))
 

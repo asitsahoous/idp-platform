@@ -70,6 +70,7 @@ Sharing was read with `get_file_permissions` on the root folder and each of the 
 | 11 · Interviews | Folder | [open](https://drive.google.com/drive/folders/1mMR5PLubamEPENbHiemKjKxuye__ymVi) | 2026-11-04 | Meeting notes and recordings from strategy interviews |
 | IM_IDP_Engine_Spec_v4.html | HTML | [open](https://drive.google.com/file/d/1jURysVTrpy4GM1xVtalxOj7t6dawdbwt/view?usp=drivesdk) | 2026-04-10 | Older IDP engine spec (v4); may be superseded |
 | Task Tracker - Sima & Asit & Daries | Google Sheet | [open](https://docs.google.com/spreadsheets/d/1TFVw7zh1Odfds2q2i9EeVqyo3F_A0aTPJz6HLP5SEag/edit?usp=drivesdk) | 2026-11-06 | Team task tracker |
+| POINTER — GitHub idp-platform engineering status (read this) | GDoc | [open](https://docs.google.com/document/d/11hxl5iv2ihgfLff1b2KqHSDOG36_zEPScV8ztq_gdYU/edit?usp=drivesdk) | 2026-11-10 | Entry point to **03 → 04 · GitHub idp-platform engineering sync** |
 
 ## 01 · Strategy
 
