@@ -1,6 +1,6 @@
 # Drive UX alignment — final plan (goal-seek ready)
 
-**Status:** Phase 0 done; Phase 1 Wave 1 in progress (Epic 6.4 extract canvas on `cursor/drive-ux-build-7580` PR #30)  
+**Status:** Wave 1 complete on PR #30; Wave 2 chrome started (Evaluate, Govern). CI `static` + `m0-acceptance` green on latest push.  
 **Date:** 2026-11-09  
 **Audience:** product goal-seek, then engineering execution  
 **Drive roots:** [IDP 2027 Strategy](https://drive.google.com/drive/folders/1Jid0SQGOoEuakxmWTRl3PbArAEl-Nkel) · [08 · PRD Story Screens](https://drive.google.com/drive/folders/14fMRaJTxLqmimOSNDsGK6LjaPmEh1Miy) · [09 · Self-Serve Playground](https://drive.google.com/drive/folders/17wfumxfKANoxGAAg7X0QMLCdvvuPwuLS)

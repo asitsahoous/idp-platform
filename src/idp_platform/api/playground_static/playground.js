@@ -667,7 +667,8 @@ async function showIntegrate() {
     evidence: { method: "GET", path: "/v1/playground/runs/{run_id}" },
     review: { method: "POST", path: "/v1/packages/{run_id}/review-decision", note: "human or authorized agent only" },
   };
-  view.replaceChildren(
+  view.replaceChildren(studioWarnBanner(),
+    el("p", { class: "hint" }, "Journey A · After your first run, copy poll + artifacts recipes here (Bearer only)."),
     section("Rule catalogs", el("p", { class: "hint" }, "Sector rulebooks for cross-document discrepancy checks (UCP/ISBP, clinical scrub, …)."),
       el("button", { type: "button", onclick: () => setHash("types/rulebooks") }, "Browse rule catalogs"),
       el("p", {}, "API: GET /v1/playground/rule-catalogs · POST /v1/packets/{packet_id}/comparisons after assembly.")),
@@ -1939,12 +1940,13 @@ async function showPromotion() {
     " ", el("button", { onclick: () => showPatterns() }, "Patterns"),
     " ", el("button", { onclick: () => showCandidates() }, "Onboarding proposals"));
   if (releases === null) {
-    view.replaceChildren(section("Govern", shortcuts,
-      el("p", {}, "Freeze: " + (status.learning_frozen ? "frozen" : "not frozen") + ". The release list needs a reviewer or administrator token.")));
+    view.replaceChildren(studioWarnBanner(), section("Epic 11 · Label flywheel & promotion", shortcuts,
+      el("p", {}, "Freeze: " + (status.learning_frozen ? "frozen" : "not frozen") + ". The release list needs a reviewer or administrator token."),
+      el("p", { class: "hint" }, "One-click promote and rollback are not exposed — admin APIs only.")));
     return;
   }
-  view.replaceChildren(
-    section("Govern", shortcuts,
+  view.replaceChildren(studioWarnBanner(),
+    section("Epic 11 · Govern", el("p", { class: "hint" }, "Recalibration and promotion gates are read-only in Studio."), shortcuts,
       el("div", { class: "tiles" }, tile("Learning freeze", status.learning_frozen ? "frozen" : "not frozen"),
       Object.entries(status.releases_by_state).map(([state, n]) => tile(state, n)))),
     section("Releases (read-only)", releases.length ? table([
