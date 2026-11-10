@@ -215,15 +215,24 @@ function originBase() {
   return window.location.origin || "http://127.0.0.1:8000";
 }
 
+function medianReviewMs(runs) {
+  const times = runs.filter((r) => r.status === "COMPLETED").map((r) => Date.parse(r.updated_at) - Date.parse(r.created_at))
+    .filter((t) => Number.isFinite(t) && t >= 0).sort((a, b) => a - b);
+  if (!times.length) return null;
+  return times[Math.floor(times.length / 2)];
+}
+
 function kpis(runs) {
   const today = new Date().toDateString();
   const open = runs.filter((r) => OPEN_STATES.includes(r.status));
   const oldest = open.length ? Math.min(...open.map((r) => Date.parse(r.created_at))) : null;
+  const median = medianReviewMs(runs);
   return el("div", { class: "tiles" },
     tile("Open", open.length),
     tile("Resolved today", runs.filter((r) => r.status === "COMPLETED" && new Date(r.updated_at).toDateString() === today).length),
+    tile("Median review time", median === null ? "—" : duration(median), "from completed runs on this tenant"),
     tile("Needing review", runs.filter((r) => REVIEW_STATES.includes(r.status)).length),
-    tile("Oldest open wait", oldest === null ? "none" : duration(Date.now() - oldest), "elapsed time only; no SLA target is configured"));
+    tile("SLA at risk", "not configured", "Epic 01.4 — no SLA target in local Studio"));
 }
 
 function uploadCard(contract) {
@@ -281,11 +290,11 @@ async function showReviewQueue() {
     { label: "Type", render: (r) => r.sector_id + "/" + r.document_type_id },
     { label: "Wait", render: (r) => elapsedLabel(r) },
     { label: "Reasons", render: (r) => reasonCountChips(r) },
-    { label: "Open", render: (r) => el("button", { type: "button", onclick: () => showRun(r.run_id) }, "Open workspace") },
+    { label: "Open", render: (r) => el("button", { type: "button", onclick: () => showRun(r.run_id, "extract") }, "Open workspace") },
   ], needs) : el("p", {}, "No runs waiting for review.");
   view.replaceChildren(
     studioWarnBanner(),
-    section("Review queue", el("p", { class: "hint" }, "Epic 01 · KPIs derive from runs; SLA risk is not configured locally."),
+    section("Epic 01 · Review queue", el("p", { class: "hint" }, "Story 1.1 queue entry — open workspace on the Extract lens to see evidence beside fields."),
       kpis(runs), queueTable));
 }
 
@@ -1659,11 +1668,14 @@ function reviewPanel(runId, data) {
       el("div", {}, "machine-proposed: ", el("code", {}, textOf(o.original_value))),
       el("small", {}, "confidence: " + textOf(confidenceOf(o)) + " · " + o.element_type), " ",
       d ? chip(d.reason_code, "reason") : null,
-      el("div", {}, el("button", { type: "button", onclick: (e) => {
-        e.stopPropagation();
-        const region = (o.evidence_regions || []).find((reg) => reg.page);
-        if (region && region.page) { ui.page = region.page; ui.selected = o.occurrence_id; select(o.occurrence_id); if (isPdf) loadPdfPage(); else renderPageNav(); }
-      } }, "Jump to box")));
+      el("div", { class: "pagenav" },
+        el("button", { type: "button", onclick: (e) => { e.stopPropagation(); select(o.occurrence_id); action.value = "ACCEPT"; confirm.checked = false; syncForm(); } }, "Accept"),
+        el("button", { type: "button", onclick: (e) => { e.stopPropagation(); select(o.occurrence_id); action.value = "CORRECT"; confirm.checked = false; syncForm(); value.focus(); } }, "Edit"),
+        el("button", { type: "button", onclick: (e) => {
+          e.stopPropagation();
+          const region = (o.evidence_regions || []).find((reg) => reg.page);
+          if (region && region.page) { ui.page = region.page; ui.selected = o.occurrence_id; select(o.occurrence_id); if (isPdf) loadPdfPage(); else renderPageNav(); }
+        } }, "Jump to box")));
   }));
 
   function renderDetail() {
@@ -1734,11 +1746,13 @@ function reviewPanel(runId, data) {
     el("label", {}, "Note (not used as taxonomy) ", note), drawBtn, record, message, receipt, history);
 
   root.append(el("div", { class: "workspace" },
-    el("div", { class: "pane page-pane" }, nav, pageNote, stage),
+    el("div", { class: "pane page-pane" }, nav, pageNote, el("div", { class: "docwrap" }, stage)),
     el("div", { class: "pane field-pane" }, cards, form)));
   renderCards(); renderPageNav();
   if (ui.selected && selected()) select(ui.selected);
-  return root;
+  return section("Epic 01 · Review workspace",
+    el("p", { class: "hint" }, "Story 1.1 · Each proposed value beside its source region. Accept and Edit are one action each; Record decision commits with a reason when you change a value."),
+    root);
 }
 
 function evidence(manifest) {
@@ -1845,10 +1859,11 @@ function scoreTiles(metrics) {
 async function showEvaluations() {
   renderTabs("Evaluate");
   const rows = await json("/v1/playground/evaluations");
-  view.replaceChildren(section("Evaluations (admin)", el("p", { class: "hint" }, "Each metric is shown separately. No combined score is computed; omission and fabrication are never merged."),
-    ...(rows.length ? rows.map((r) => el("div", { class: "scorecard" },
-      el("h3", {}, r.suite_id, " · ", r.route), el("p", { class: "hint" }, "manifest sha256 ", el("code", {}, r.manifest_sha256 || "unrecorded"), " · ", r.created_at),
-      el("div", { class: "tiles" }, scoreTiles(r.metrics)))) : [el("p", {}, "No evaluation runs recorded.")])));
+  view.replaceChildren(studioWarnBanner(),
+    section("Epic 03 · Eval harness", el("p", { class: "hint" }, "Story 3.2 · Four separate scores; no combined score."),
+      ...(rows.length ? rows.map((r) => el("div", { class: "scorecard" },
+        el("h3", {}, r.suite_id, " · ", r.route), el("p", { class: "hint" }, "manifest sha256 ", el("code", {}, r.manifest_sha256 || "unrecorded"), " · ", r.created_at),
+        el("div", { class: "tiles" }, scoreTiles(r.metrics)))) : [el("p", {}, "No evaluation runs recorded. Run baseline eval via API or acceptance fixtures.")])));
 }
 
 // ---------------------------------------------------------------- candidates & promotion (item 13), read-only
