@@ -590,7 +590,7 @@ async function showRuleCatalogs(rulebookRef) {
         el("p", {}, catalog.summary || ""),
         el("p", { class: "hint" }, "Cross-document checks produce review candidates only — same discrepancy engine as LC packets."),
         (catalog.standards || []).length ? el("details", {}, el("summary", {}, "Referenced standards"), el("pre", {}, pretty(catalog.standards))) : null),
-      section("Rules", rules)));
+      section("Rules", rules));
   };
   view.replaceChildren(typesSubnav("rulebooks"),
     section("Rule catalogs", el("p", { class: "hint" }, "Selectable rulebooks per sector (UCP/ISBP for trade finance, coding guides for healthcare). Packet manifests pin which rules run."),
