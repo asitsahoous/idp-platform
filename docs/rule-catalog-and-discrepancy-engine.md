@@ -115,3 +115,15 @@ when the LC type is modeled.
    `evaluate_rulebook_rules` directly from the packet repository.
 
 Do not embed sector logic in the engine — only new `check.op` primitives belong there.
+
+### Example: healthcare (`claim_scrub_v1`)
+
+`domains/rule_catalogs/healthcare/claim_scrub_v1/catalog.json` is an illustrative
+second catalog (NCCI/LCD citations, all rules `executable: false` until claim-form
+harnesses exist). Studio lists it under **Types → Rule catalogs**.
+
+## Studio UI
+
+- **Types → Rule catalogs** — browse rulebooks, standard pins, executable vs deferred rules.
+- **Packets → packet detail** — shows linked rulebook for LC packets and **Run cross-document checks**.
+- **Integrate** — links to catalog API and `POST /v1/packets/{id}/comparisons`.

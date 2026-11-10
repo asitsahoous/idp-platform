@@ -1,0 +1,51 @@
+{
+  "rulebook_id": "claim_scrub_v1",
+  "sector_id": "healthcare",
+  "version": "1",
+  "display_name": "Clinical claim scrub — cross-document checks (illustrative)",
+  "summary": "Example sector rulebook showing the same catalog + engine pattern as trade finance. Rules stay deferred until UB-04 / CMS-1500 extraction harnesses exist.",
+  "standards": [
+    {
+      "corpus_id": "NCCI",
+      "title": "National Correct Coding Initiative",
+      "revision": "quarterly",
+      "publisher": "CMS"
+    },
+    {
+      "corpus_id": "LCD",
+      "title": "Local Coverage Determinations",
+      "revision": "variable",
+      "publisher": "MAC"
+    }
+  ],
+  "rules": [
+    {
+      "rule_id": "member_id_consistent",
+      "version": "1",
+      "title": "Subscriber/member identifier consistent across claim form and clinical attachment",
+      "standard_refs": [{"corpus_id": "CMS1500", "cite": "Box 1a / 11", "note": "Member ID alignment in professional claim set"}],
+      "depends_on": ["cms_1500", "clinical_attachment"],
+      "executable": false,
+      "deferred_reason": "cms_1500 document type not modeled in platform taxonomy",
+      "check": {
+        "op": "eq",
+        "fields": ["cms_1500.member_id", "clinical_attachment.member_id"]
+      },
+      "fail": {"reason_code": "MEMBER_ID_VARIANCE"}
+    },
+    {
+      "rule_id": "diagnosis_supports_procedure",
+      "version": "1",
+      "title": "Primary diagnosis medically supports billed procedure (scrub candidate)",
+      "standard_refs": [{"corpus_id": "NCCI", "cite": "PTP edits", "note": "Illustrative cross-field policy — human coder adjudication"}],
+      "depends_on": ["cms_1500", "operative_note"],
+      "executable": false,
+      "deferred_reason": "Requires coded ICD-10-CM and CPT fields with terminology pin",
+      "check": {
+        "op": "eq",
+        "fields": ["cms_1500.primary_diagnosis", "operative_note.primary_diagnosis"]
+      },
+      "fail": {"reason_code": "DX_PROCEDURE_SUPPORT_CANDIDATE"}
+    }
+  ]
+}

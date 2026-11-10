@@ -42,6 +42,9 @@ class RuleCatalogTests(unittest.TestCase):
         books = list_rule_catalogs()
         ids = {entry["rulebook_id"] for entry in books}
         self.assertIn("ucp_isbp_lc_v1", ids)
+        self.assertIn("claim_scrub_v1", ids)
+        sectors = {entry["sector_id"] for entry in books}
+        self.assertIn("healthcare", sectors)
 
     def test_engine_matches_lc_manifest_rules(self) -> None:
         catalog, digest = resolve_rule_catalog("trade_finance", "ucp_isbp_lc_v1", "1")
