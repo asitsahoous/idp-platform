@@ -1,0 +1,11 @@
+{
+  "name": "IDP Platform Studio",
+  "install": "uv sync --locked",
+  "start": "bash .cursor/start-studio.sh",
+  "ports": [
+    {
+      "name": "studio",
+      "port": 8000
+    }
+  ]
+}

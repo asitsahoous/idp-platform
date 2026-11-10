@@ -48,3 +48,14 @@ export IDP_ENV=test IDP_OIDC_TEST_MODE=true \
 ```
 
 Open http://127.0.0.1:8000/playground and follow [drive-ux-journey-scripts.md](drive-ux-journey-scripts.md).
+
+### Cloud Agent (port forwarding)
+
+The API listens on **port 8000 inside the agent VM** (`0.0.0.0:8000`). Typing `http://localhost:8000` on your laptop only works **after** Cursor forwards that port from the agent.
+
+1. Open this agent in the **Cursor desktop** Agents window (not only the web dashboard).
+2. Click the **plug** icon → **Forwarded Ports**.
+3. Add or select **8000**. Read the **local address** Cursor shows (it may be `localhost:8001` if 8000 is already in use on your machine).
+4. Open that URL with path `/playground`, or use **Try Live** / the agent’s in-VM browser at `http://127.0.0.1:8000/playground`.
+
+Repository `.cursor/environment.json` declares port **8000** so new environments auto-expose it after the next agent boot.
