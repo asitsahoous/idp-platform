@@ -621,6 +621,9 @@ class PacketFoundationAcceptanceTests(unittest.TestCase):
         self.assertEqual(
             evaluation["comparison_rules_deferred"],
             [
+                "beneficiary_matches_lc",
+                "invoice_amount_within_lc_tolerance",
+                "lc_ports_match_transport",
                 "ports_match_credit",
                 "gross_weight_consistent",
                 "beneficiary_name_variance",
