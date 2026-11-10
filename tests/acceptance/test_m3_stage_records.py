@@ -334,7 +334,7 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
         replay = replace(replay, idempotency_key=stages[1]["idempotency_key"])
         self.assertFalse(fresh.record_document_stage(replay).created)
         rows = fresh.list_documents("stage-tenant", packet_id)
-        self.assertEqual(sum(row["status"] == "COMPLETED" for row in rows), 4)
+        self.assertEqual(sum(row["status"] == "COMPLETED" for row in rows), 5)
         self.assertEqual(self._evaluate(packet_id)["status"], "INCOMPLETE")
 
     def test_completed_rejected_package_and_unrecorded_stages_do_not_make_ready(self):
@@ -507,7 +507,7 @@ class M3StageRecordsAcceptanceTests(unittest.TestCase):
                     self.assertEqual(documents[0]["original_pages"], [2, 5])
                     packet = client.get(f"/v1/packets/{packet_id}", headers=headers).json()
                     self.assertEqual(packet["status"], "INCOMPLETE")
-                    self.assertEqual(len(packet["completeness"]["missing_document_types"]), 4)
+                    self.assertEqual(len(packet["completeness"]["missing_document_types"]), 5)
                     self.assertEqual(len(client.get(stage_url, headers=headers).json()), 2)
                     self.assertGreater(len(client.get(f"/v1/packets/{packet_id}/events", headers=headers).json()), 3)
                     # A forged tenant header cannot alter the signed principal's scope.

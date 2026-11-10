@@ -610,7 +610,13 @@ class PacketFoundationAcceptanceTests(unittest.TestCase):
         self.assertEqual(evaluation["status"], "INCOMPLETE")
         self.assertEqual(
             evaluation["missing_document_types"],
-            ["certificate_of_origin", "commercial_invoice", "insurance_document", "packing_list"],
+            [
+                "documentary_credit",
+                "commercial_invoice",
+                "certificate_of_origin",
+                "packing_list",
+                "insurance_document",
+            ],
         )
         self.assertEqual(self.packets.get_packet("acceptance-tenant", packet.packet_id)["status"], "INCOMPLETE")
         events = self.packets.list_packet_events("acceptance-tenant", packet.packet_id) or []
