@@ -251,6 +251,30 @@ def playground_registry_type(request: Request, document_type_id: str) -> JSONRes
     return JSONResponse(_jsonable(detail))
 
 
+@router.get("/v1/playground/rule-catalogs")
+def playground_rule_catalogs(request: Request) -> JSONResponse:
+    from idp_platform.rules.registry import list_rule_catalogs
+
+    _principal(request, *_READ_ROLES)
+    return JSONResponse(_jsonable({"rule_catalogs": list_rule_catalogs()}))
+
+
+@router.get("/v1/playground/rule-catalogs/{sector_id}/{rulebook_id}")
+def playground_rule_catalog_detail(
+    request: Request, sector_id: str, rulebook_id: str, version: str = "1",
+) -> JSONResponse:
+    from idp_platform.rules.registry import UnknownRuleCatalog, resolve_rule_catalog
+
+    _principal(request, *_READ_ROLES)
+    try:
+        catalog, digest = resolve_rule_catalog(sector_id, rulebook_id, version)
+    except UnknownRuleCatalog:
+        raise HTTPException(404, "Unknown rule catalog") from None
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return JSONResponse(_jsonable({"digest": digest, "catalog": catalog}))
+
+
 @router.post("/v1/playground/dev-token")
 def mint_playground_dev_token(request: Request) -> JSONResponse:
     """Mint a short-lived HS256 token when explicit test mode is enabled (local Studio only)."""

@@ -25,7 +25,9 @@ from idp_platform.contracts.packet import (
     PacketSubmissionResult,
 )
 from idp_platform.storage.execution_repository import IdempotencyConflict, PackageNotFound
-from idp_platform.packets.comparisons import ComparisonInputError, evaluate_letter_of_credit_comparisons
+from idp_platform.packets.comparisons import ComparisonInputError
+from idp_platform.rules.engine import evaluate_rulebook_rules
+from idp_platform.rules.registry import resolve_rule_catalog
 
 
 class PacketRepository:
@@ -435,7 +437,10 @@ class PacketRepository:
                 completed_manifest = self._verified_manifest(artifact_root, artifact_id, sha256)
                 extractions[document_type] = completed_manifest["extraction"]
                 source_pins.append({"document_type_id": document_type, "artifact_id": artifact_id, "sha256": sha256})
-            outcomes = evaluate_letter_of_credit_comparisons(extractions)
+            rulebook_id = manifest.get("rulebook_id", "ucp_isbp_lc_v1")
+            catalog, _ = resolve_rule_catalog(sector_id=packet["sector_id"], rulebook_id=rulebook_id, version="1")
+            rule_order = [str(rule["rule_id"]) for rule in manifest["comparison_rules"]]
+            outcomes = evaluate_rulebook_rules(catalog, rule_order, extractions)
             persisted: list[dict[str, object]] = []
             for rule, outcome in zip(manifest["comparison_rules"], outcomes, strict=True):
                 if rule["rule_id"] != outcome["rule_id"]:

@@ -1,6 +1,7 @@
 {
   "packet_type_id": "letter_of_credit",
   "version": "v1",
+  "rulebook_id": "ucp_isbp_lc_v1",
   "required_document_types": [
     "bill_of_lading",
     "certificate_of_origin",

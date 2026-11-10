@@ -145,7 +145,12 @@ async function routeFromHash() {
     return;
   }
   if (head === "types") {
-    await showRegistry(parts[1] || "");
+    if (parts[1] === "rulebooks") {
+      const ref = parts[2] && parts[3] ? parts[2] + "/" + parts[3] : "";
+      await showRuleCatalogs(ref);
+    } else {
+      await showRegistry(parts[1] || "");
+    }
     return;
   }
   const tabByPath = {
@@ -488,6 +493,64 @@ async function showProcessorWorkspace(processor) {
   );
 }
 
+const PACKET_RULEBOOK_HINT = {
+  "trade_finance/letter_of_credit": { sector_id: "trade_finance", rulebook_id: "ucp_isbp_lc_v1" },
+};
+
+function typesSubnav(active) {
+  return el("p", { class: "hint" },
+    el("button", { type: "button", class: active === "types" ? "active-tab" : "", onclick: () => open("Types") }, "Document types"),
+    " · ",
+    el("button", { type: "button", class: active === "rulebooks" ? "active-tab" : "", onclick: () => setHash("types/rulebooks") }, "Rule catalogs"));
+}
+
+async function showRuleCatalogs(rulebookRef) {
+  renderTabs("Types");
+  const listing = await json("/v1/playground/rule-catalogs");
+  const rows = listing.rule_catalogs || [];
+  const holder = el("div");
+  const renderList = () => {
+    holder.replaceChildren(table([
+      { label: "Sector", key: "sector_id" },
+      { label: "Rulebook", key: "rulebook_id" },
+      { label: "Name", key: "display_name" },
+      { label: "Rules", render: (r) => r.executable_rule_count + " / " + r.rule_count + " executable" },
+      { label: "Digest", render: (r) => short(r.digest) },
+      { label: "Open", render: (r) => el("button", {
+        type: "button",
+        onclick: () => setHash("types/rulebooks/" + r.sector_id + "/" + r.rulebook_id),
+      }, "Open") },
+    ], rows));
+  };
+  const renderDetail = async (sectorId, rulebookId) => {
+    const data = await json("/v1/playground/rule-catalogs/" + encodeURIComponent(sectorId) + "/" + encodeURIComponent(rulebookId));
+    const catalog = data.catalog;
+    const rules = (catalog.rules || []).map((rule) => el("div", { class: "card" },
+      el("strong", {}, rule.rule_id, rule.executable === false ? chip("deferred", "amber") : chip("executable", "teal")),
+      el("p", {}, rule.title || ""),
+      rule.standard_refs && rule.standard_refs.length ? el("p", { class: "hint" }, rule.standard_refs.map((ref) => ref.corpus_id + " " + (ref.cite || "")).join(" · ")) : null,
+      rule.deferred_reason ? el("p", {}, rule.deferred_reason) : null,
+      el("pre", {}, pretty(rule.check))));
+    holder.replaceChildren(
+      el("button", { type: "button", onclick: () => { setHash("types/rulebooks"); renderList(); } }, "← All rule catalogs"),
+      section(catalog.display_name,
+        el("p", {}, catalog.sector_id + "/" + catalog.rulebook_id + " v" + catalog.version + " · digest ", short(data.digest)),
+        el("p", {}, catalog.summary || ""),
+        el("p", { class: "hint" }, "Cross-document checks produce review candidates only — same discrepancy engine as LC packets."),
+        (catalog.standards || []).length ? el("details", {}, el("summary", {}, "Referenced standards"), el("pre", {}, pretty(catalog.standards))) : null),
+      section("Rules", rules)));
+  };
+  view.replaceChildren(typesSubnav("rulebooks"),
+    section("Rule catalogs", el("p", { class: "hint" }, "Selectable rulebooks per sector (UCP/ISBP for trade finance, coding guides for healthcare). Packet manifests pin which rules run."),
+      holder));
+  if (rulebookRef && rulebookRef.includes("/")) {
+    const [sectorId, rulebookId] = rulebookRef.split("/", 2);
+    await renderDetail(sectorId, rulebookId);
+  } else {
+    renderList();
+  }
+}
+
 async function showRegistry(typeId) {
   renderTabs("Types");
   const registry = await json("/v1/playground/registry");
@@ -527,7 +590,7 @@ async function showRegistry(typeId) {
     );
   };
   familyFilter.addEventListener("change", () => render(""));
-  view.replaceChildren(
+  view.replaceChildren(typesSubnav("types"),
     section("Taxonomy", el("p", {}, registry.type_count + " types · " + registry.modeled_count + " modeled extraction packs"),
       el("p", { class: "hint" }, "Read-only registry: taxonomy from document_types.py, harnesses from domains/."),
       el("label", {}, "Family ", familyFilter)),
@@ -553,6 +616,9 @@ async function showIntegrate() {
     review: { method: "POST", path: "/v1/packages/{run_id}/review-decision", note: "human or authorized agent only" },
   };
   view.replaceChildren(
+    section("Rule catalogs", el("p", { class: "hint" }, "Sector rulebooks for cross-document discrepancy checks (UCP/ISBP, clinical scrub, …)."),
+      el("button", { type: "button", onclick: () => setHash("types/rulebooks") }, "Browse rule catalogs"),
+      el("p", {}, "API: GET /v1/playground/rule-catalogs · POST /v1/packets/{packet_id}/comparisons after assembly.")),
     section("Processor recipes", el("p", { class: "hint" }, "Bearer JWT on this origin. Read-only polling plus explicit review mutations."),
       el("div", { class: "try-grid" },
         LENSES.map((processor) => el("div", { class: "try-card" },
@@ -1489,11 +1555,14 @@ async function showPackets() {
 
 function findingCard(finding) {
   const items = Array.isArray(finding.evidence) ? finding.evidence : [];
-  const scalar = (item) => Object.entries(item || {}).filter(([, v]) => v === null || ["string", "number", "boolean"].includes(typeof v) || Array.isArray(v));
+  const scalar = (item) => Object.entries(item || {}).filter(([k, v]) => k !== "regions" && (v === null || ["string", "number", "boolean"].includes(typeof v) || Array.isArray(v)));
   return el("div", { class: "finding" },
     el("h3", {}, "Rule ", el("code", {}, finding.rule_id), " ", chip("review candidate", "amber"), " ", chip(finding.reason_code, "reason")),
     el("p", { class: "hint" }, "A finding opens a review item. It never accepts or rejects the packet."),
-    el("div", { class: "sidebyside" }, items.map((item, index) => el("div", { class: "card" }, el("h4", {}, "Source " + (index + 1)),
+    el("div", { class: "sidebyside" }, items.map((item, index) => el("div", { class: "card" },
+      el("h4", {}, (item.document_type_id || "document") + "." + (item.field_id || "field")),
+      el("p", {}, el("strong", {}, "Value: "), textOf(item.normalized_value)),
+      item.regions && item.regions.length ? el("p", { class: "hint" }, item.regions.length + " evidence region(s)") : null,
       el("dl", {}, scalar(item).map(([k, v]) => [el("dt", {}, k), el("dd", {}, textOf(v))]))))));
 }
 
@@ -1505,9 +1574,44 @@ async function showPacket(packetId) {
       json("/v1/packets/" + packetId), json("/v1/packets/" + packetId + "/documents"),
       json("/v1/packets/" + packetId + "/findings"), json("/v1/packets/" + packetId + "/events"),
     ]);
+    const policyKey = packet.sector_id + "/" + packet.packet_type_id;
+    const rulebookHint = PACKET_RULEBOOK_HINT[policyKey];
+    const comparisonStatus = el("p", { class: "hint" }, "");
+    const runComparisons = el("button", {
+      type: "button",
+      onclick: async () => {
+        comparisonStatus.textContent = "Running cross-document checks…";
+        try {
+          const result = await api("/v1/packets/" + packetId + "/comparisons", {
+            method: "POST",
+            headers: { "Idempotency-Key": crypto.randomUUID() },
+          });
+          const body = await result.json();
+          comparisonStatus.textContent = "Comparisons finished · status " + body.status;
+          await showPacket(packetId);
+        } catch (e) {
+          comparisonStatus.textContent = e.message;
+        }
+      },
+    }, "Run cross-document checks");
+    let rulebookPanel = null;
+    if (rulebookHint) {
+      try {
+        const detail = await json("/v1/playground/rule-catalogs/" + rulebookHint.sector_id + "/" + rulebookHint.rulebook_id);
+        const enabled = (detail.catalog.rules || []).filter((r) => r.executable !== false);
+        rulebookPanel = section("Rulebook",
+          el("p", {}, el("strong", {}, detail.catalog.display_name), " (", rulebookHint.rulebook_id, ")"),
+          el("button", { type: "button", onclick: () => setHash("types/rulebooks/" + rulebookHint.sector_id + "/" + rulebookHint.rulebook_id) }, "Open catalog"),
+          el("p", { class: "hint" }, enabled.length + " executable rules pinned for this packet type."));
+      } catch (_e) {
+        rulebookPanel = null;
+      }
+    }
     view.replaceChildren(
       el("button", { onclick: () => open("Packets") }, "Back to packets"),
-      section("Packet " + packet.packet_id, el("p", {}, "Status: ", el("strong", {}, packet.status)), el("pre", {}, pretty(packet.completeness))),
+      section("Packet " + packet.packet_id, el("p", {}, "Status: ", el("strong", {}, packet.status)),
+        rulebookPanel, runComparisons, comparisonStatus,
+        el("pre", {}, pretty(packet.completeness))),
       section("Documents", el("pre", {}, pretty(documents))),
       section("Findings (review candidates only)", findings.length ? findings.map(findingCard) : el("p", {}, "No findings.")),
       section("Events", el("pre", {}, pretty(events))));
