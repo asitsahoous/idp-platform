@@ -39,6 +39,19 @@ const short = (text) => (text ? String(text).slice(0, 12) : "");
 const textOf = (v) => (v === null || v === undefined ? "null" : typeof v === "string" ? v : JSON.stringify(v));
 const chip = (text, kind) => el("span", { class: "chip " + (kind || "neutral") }, text);
 
+function studioWarnBanner() {
+  return el("div", { class: "studio-warn" },
+    el("strong", {}, "Local Studio."),
+    " Authenticate with a Bearer JWT (mint below). Hosted signup and outcome pricing are contract scope (Drive Epic 4 / 6.5) — not enabled here. Review and promotion stay governed.");
+}
+
+function reasonCountChips(row) {
+  const counts = row.reason_counts || {};
+  const keys = Object.keys(counts);
+  if (!keys.length) return el("span", { class: "hint" }, "—");
+  return el("span", {}, keys.map((key) => chip(key + " ×" + counts[key], "reason")));
+}
+
 function table(columns, rows, onClick) {
   const head = el("tr", {}, columns.map((c) => el("th", {}, c.label)));
   const body = rows.map((row) => el("tr", onClick ? { class: "click", onclick: () => onClick(row) } : {},
@@ -232,7 +245,9 @@ function uploadCard(contract) {
   type.addEventListener("change", fillVersions);
   fillTypes();
   const limitMb = Math.round(contract.max_upload_bytes / 1048576);
-  const drop = el("div", { class: "drop", tabindex: "0" }, "Drop a document here or choose a file");
+  const drop = el("div", { class: "drop", tabindex: "0" },
+    "Click or drop PDF, PNG, JPEG, TIFF, or parse JSON",
+    el("div", { class: "hint" }, "Automatic intake — no sector/type picker on this path"));
   const show = () => {
     if (file.files.length) setNotice(status, file.files[0].name + " (" + file.files[0].size + " bytes)", false);
     else setNotice(status, "", false);
@@ -250,8 +265,8 @@ function uploadCard(contract) {
     el("details", {}, el("summary", {}, "Fixture routing (developer override)"),
       el("label", {}, fixtureOverride, " Force sector / document type / version (skips automatic classify)"),
       el("label", {}, "Sector ", sector), el("label", {}, "Document type ", type), el("label", {}, "Version ", version)),
-    drop, el("label", {}, "File ", file), el("button", { type: "submit" }, "Run intake"));
-  return section("Upload document or packet", form, status,
+    drop, el("label", {}, "File ", file), el("button", { type: "submit", class: "run-primary" }, "Run intake"));
+  return section("1 · Document", form, status,
     el("p", { class: "hint" }, "Accepted: " + contract.accepted_media_types.join(", ") + ". Maximum " + limitMb + " MB. "
       + contract.tier + " Local-first processing; data stays on this machine."));
 }
@@ -260,14 +275,18 @@ async function showReviewQueue() {
   renderTabs("Review");
   const runs = await json("/v1/playground/runs");
   const needs = runs.filter((r) => REVIEW_STATES.includes(r.status));
+  const queueTable = needs.length ? table([
+    { label: "Run", render: (r) => short(r.run_id) },
+    { label: "Status", render: (r) => statusChip(r.status) },
+    { label: "Type", render: (r) => r.sector_id + "/" + r.document_type_id },
+    { label: "Wait", render: (r) => elapsedLabel(r) },
+    { label: "Reasons", render: (r) => reasonCountChips(r) },
+    { label: "Open", render: (r) => el("button", { type: "button", onclick: () => showRun(r.run_id) }, "Open workspace") },
+  ], needs) : el("p", {}, "No runs waiting for review.");
   view.replaceChildren(
-    section("Needs attention", needs.length ? table([
-      { label: "Run", render: (r) => short(r.run_id) },
-      { label: "Status", render: (r) => chip(r.status, "amber") },
-      { label: "Type", render: (r) => r.sector_id + "/" + r.document_type_id },
-      { label: "Open", render: (r) => el("button", { onclick: () => showRun(r.run_id) }, "Open") },
-    ], needs) : el("p", {}, "No runs waiting for review.")),
-  );
+    studioWarnBanner(),
+    section("Review queue", el("p", { class: "hint" }, "Epic 01 · KPIs derive from runs; SLA risk is not configured locally."),
+      kpis(runs), queueTable));
 }
 
 async function submitQuickRun(sampleId, status, lens) {
@@ -301,8 +320,8 @@ function playgroundProcessorCards() {
     setHash("playground/" + processor);
     showProcessorWorkspace(processor).catch(fail);
   };
-  return section("Open Playground",
-    el("p", { class: "hint" }, "Test one processor. The same run is a Job."),
+  return section("2 · Playground processors",
+    el("p", { class: "hint" }, "Epic 6.4 · Test one processor; the same run is a Job."),
     el("div", { class: "try-grid" }, LENSES.map((processor) => el("div", { class: "try-card" },
       el("h3", {}, processorTitle(processor)),
       el("p", {}, "Workspace for ", processor, " results on a governed run."),
@@ -1097,24 +1116,24 @@ async function showProcess() {
   const sorted = runs.slice().sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   const recent = sorted.slice(0, 8);
   const needs = sorted.filter((r) => REVIEW_STATES.includes(r.status));
-  const home = el("div", { class: "studio-home" },
-    section("Recent runs", recent.length
-      ? runsTable(recent, (r) => showRun(r.run_id))
-      : el("p", {}, "No runs yet. Upload a document to start.")),
-    section("Needs attention", needs.length
-      ? runsTable(needs, (r) => showRun(r.run_id))
-      : el("p", {}, "No runs waiting for review.")));
-  view.replaceChildren(
-    howItWorksStrip(),
-    el("p", {}, el("button", { type: "button", onclick: () => openApiIntegration("intake") }, "API Integration")),
-    section("Queue", kpis(runs)),
-    playgroundProcessorCards(),
-    tryLocalCards(contract.quick_samples),
+  const left = el("div", { class: "drive-col" },
     uploadCard(contract),
-    home,
-    section("Activity",
-      el("p", {}, el("button", { type: "button", onclick: () => open("Jobs") }, "View all jobs")),
-      sorted.length ? runsTable(sorted.slice(0, 12), (r) => showRun(r.run_id)) : el("p", {}, "No runs yet.")));
+    tryLocalCards(contract.quick_samples),
+    playgroundProcessorCards());
+  const right = el("div", { class: "drive-col" },
+    section("Result & activity", kpis(runs),
+      el("p", {}, el("button", { type: "button", onclick: () => openApiIntegration("intake") }, "API Integration"),
+        " ",
+        el("button", { type: "button", onclick: () => open("Jobs") }, "View all jobs")),
+      el("h3", {}, "Needs attention"),
+      needs.length ? runsTable(needs, (r) => showRun(r.run_id)) : el("p", { class: "hint" }, "No runs waiting for review."),
+      el("h3", {}, "Recent runs"),
+      recent.length ? runsTable(recent, (r) => showRun(r.run_id)) : el("p", { class: "hint" }, "No runs yet. Upload a document to start.")));
+  view.replaceChildren(
+    studioWarnBanner(),
+    howItWorksStrip(),
+    el("div", { class: "drive-grid" }, left, right),
+    section("Activity log", sorted.length ? runsTable(sorted.slice(0, 12), (r) => showRun(r.run_id)) : el("p", {}, "No runs yet.")));
 }
 
 async function showAllRuns() {
