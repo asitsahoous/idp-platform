@@ -45,6 +45,8 @@ export IDP_ENV=test IDP_OIDC_TEST_MODE=true \
   IDP_OIDC_HS256_TEST_KEY=acceptance-test-key-which-is-at-least-32-bytes \
   IDP_DATABASE_URL=postgresql:///idp
 ./scripts/demo_studio_local.sh
+# In a second terminal (required for Run intake / jobs to finish):
+uv run idp worker --poll-interval 2
 ```
 
 Open http://127.0.0.1:8000/playground and follow [drive-ux-journey-scripts.md](drive-ux-journey-scripts.md).

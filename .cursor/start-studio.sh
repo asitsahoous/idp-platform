@@ -26,6 +26,9 @@ fi
 TMUX=(tmux -f /exec-daemon/tmux.portal.conf)
 SESSION="${IDP_STUDIO_TMUX_SESSION:-idp-studio-demo}"
 if ! "${TMUX[@]}" has-session -t "$SESSION" 2>/dev/null; then
+  export IDP_ENV IDP_OIDC_TEST_MODE IDP_OIDC_HS256_TEST_KEY IDP_DATABASE_URL IDP_ARTIFACT_ROOT
   "${TMUX[@]}" new-session -d -s "$SESSION" -c "$ROOT" -- bash -l -c \
     "uv run uvicorn idp_platform.api.app:app --host 0.0.0.0 --port 8000 --log-level info"
+  "${TMUX[@]}" new-window -t "$SESSION" -c "$ROOT" -n worker -- bash -l -c \
+    "uv run idp worker --poll-interval 2"
 fi
