@@ -22,6 +22,23 @@ function el(tag, attrs, ...children) {
 
 const token = () => sessionStorage.getItem("idp-token") || "";
 
+function idempotencyKey() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return String(Date.now()) + "-" + Math.random().toString(16).slice(2);
+}
+
+function requirePlaygroundToken(notice) {
+  if (token()) return true;
+  const msg = "Mint a dev token or paste a Bearer JWT, click Use token, then Run intake.";
+  if (notice) setNotice(notice, msg, true);
+  else fail(new Error(msg));
+  const field = document.getElementById("token");
+  if (field) field.focus();
+  const whoEl = document.getElementById("who");
+  if (whoEl && !whoEl.textContent) whoEl.textContent = msg;
+  return false;
+}
+
 async function api(path, options = {}) {
   const headers = { Authorization: "Bearer " + token(), ...(options.headers || {}) };
   const response = await fetch(path, { ...options, headers });
@@ -339,7 +356,7 @@ function uploadCard(contract) {
   drop.addEventListener("click", () => file.click());
   file.addEventListener("change", show);
   const fixtureOverride = el("input", { type: "checkbox", id: "fixture-override", name: "fixture_override" });
-  const form = el("form", { id: "upload", onsubmit: submitUpload },
+  const form = el("form", { id: "upload", onsubmit: (event) => { event.preventDefault(); void submitUpload(event); } },
     el("details", {}, el("summary", {}, "Fixture routing (developer override)"),
       el("label", {}, fixtureOverride, " Force sector / document type / version (skips automatic classify)"),
       el("label", {}, "Sector ", sector), el("label", {}, "Document type ", type), el("label", {}, "Version ", version)),
@@ -371,7 +388,7 @@ async function showReviewQueue() {
 async function submitQuickRun(sampleId, status, lens) {
   const response = await api("/v1/playground/quick-run", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+    headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey() },
     body: JSON.stringify({ sample_id: sampleId }),
   });
   const result = await response.json();
@@ -553,6 +570,7 @@ async function showProcessorWorkspace(processor) {
   let pendingFile = null;
   const drop = workspaceDropzone((file) => { pendingFile = file; });
   const runFile = async () => {
+    if (!requirePlaygroundToken(status)) return;
     if (!pendingFile) {
       setNotice(status, "Choose a PDF or image on the dropzone first, then click Run.", true);
       const zone = view.querySelector(".drop");
@@ -562,7 +580,7 @@ async function showProcessorWorkspace(processor) {
     setNotice(status, "Submitting " + pendingFile.name + "…", false);
     const body = new FormData();
     body.append("file", pendingFile);
-    const response = await api("/v1/intake", { method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() } });
+    const response = await api("/v1/intake", { method: "POST", body, headers: { "Idempotency-Key": idempotencyKey() } });
     const intake = await response.json();
     if (intake.intake) sessionStorage.setItem("idp-last-intake", JSON.stringify(intake.intake));
     sessionStorage.setItem("idp-session-run", intake.run_id);
@@ -1287,16 +1305,27 @@ async function showAllRuns() {
 }
 
 async function submitUpload(event) {
-  event.preventDefault();
-  const formEl = event.target;
+  const formEl = event.currentTarget || event.target;
   const fileInput = formEl.querySelector('input[type="file"]');
   const notice = document.getElementById("upload-status");
+  const submitBtn = formEl.querySelector('button[type="submit"]');
+  const restoreBtn = () => {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Run intake";
+    }
+  };
+  if (!requirePlaygroundToken(notice)) {
+    if (notice) notice.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return;
+  }
   if (!fileInput || !fileInput.files.length) {
     if (notice) setNotice(notice, "Choose a PDF or image on the dropzone first, then click Run intake.", true);
     const zone = formEl.querySelector(".drop");
     if (zone) zone.scrollIntoView({ behavior: "smooth", block: "center" });
     return;
   }
+  const fileName = fileInput.files[0].name;
   const body = new FormData();
   body.append("file", fileInput.files[0]);
   const useFixture = formEl.querySelector("#fixture-override")?.checked;
@@ -1307,17 +1336,28 @@ async function submitUpload(event) {
     if (selects[2]) body.append("type_version", selects[2].value);
   }
   try {
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Submitting…";
+    }
+    if (notice) setNotice(notice, "Submitting " + fileName + "…", false);
     const response = await api(useFixture ? "/v1/packages" : "/v1/intake", {
-      method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() },
+      method: "POST", body, headers: { "Idempotency-Key": idempotencyKey() },
     });
     const result = await response.json();
+    if (!result.run_id) throw new Error("Server response missing run_id");
     if (result.intake) sessionStorage.setItem("idp-last-intake", JSON.stringify(result.intake));
     sessionStorage.setItem("idp-session-run", result.run_id);
     const lens = sessionStorage.getItem("idp-session-lens") || "parse";
+    if (notice) setNotice(notice, "Run queued (" + short(result.run_id) + "). Opening job…", false);
     await showRun(result.run_id, lens);
   } catch (error) {
-    if (notice) setNotice(notice, error.message, true);
-    else fail(error);
+    if (notice) {
+      setNotice(notice, error.message, true);
+      notice.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else fail(error);
+  } finally {
+    restoreBtn();
   }
 }
 
@@ -1417,7 +1457,12 @@ async function showRun(runId, lens) {
           el("button", { type: "button", onclick: () => openApiIntegration("poll", data.run.run_id) }, "API Integration"),
           " ", copyNote),
         intakeBanner(intakeMeta),
-        section("Run " + data.run.run_id, el("p", {}, "Status: ", statusChip(data.run.status), " at node ", data.run.current_node || "-"), stageBar(data.stages)),
+        section("Run " + data.run.run_id,
+          el("p", {}, "Status: ", statusChip(data.run.status), " at node ", data.run.current_node || "-"),
+          ["PENDING", "RUNNING"].includes(data.run.status)
+            ? el("p", { class: "hint" }, "Jobs stay queued until the local worker is running (e.g. uv run idp worker in a second terminal).")
+            : null,
+          stageBar(data.stages)),
         packageResumePanel(runId, data.run.status, data.run.current_node),
       epic05ProvenanceSection(data.artifacts, data.pins),
       epic02RouterOverview(runId, data.routing_decisions),
