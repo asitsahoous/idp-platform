@@ -28,6 +28,16 @@ uv run python scripts/run_sample_pack.py \
 
 Playground quick samples (`commercial_invoice`, `mixed_lc`, `parse_simple_invoice`) are exercised in acceptance tests and can be replayed via **Process** / **Mint dev token** when `IDP_OIDC_TEST_MODE=true`.
 
+## Journey QA (API + worker)
+
+With live API (`./scripts/demo_studio_local.sh`) and `uv run idp worker` running:
+
+```bash
+uv run python scripts/journey_qa.py --database-url postgresql:///idp --worker-rounds 80
+```
+
+Exercises journey scripts **A–E** from [drive-ux-journey-scripts.md](drive-ux-journey-scripts.md) via quick-run, intake, and Studio read APIs. Exit code `0` = all checks passed.
+
 ## Browser UI smoke
 
 ```bash
