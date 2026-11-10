@@ -14,8 +14,9 @@ uv run python scripts/run_m0_acceptance.py
 uv run python scripts/verify_build_complete.py --full
 ```
 
-Build completion criteria: `docs/BUILD_COMPLETE.md`.
-```
+Build completion criteria: `docs/BUILD_COMPLETE.md`.  
+Platform status (strategy + engineering): `docs/platform-status-2026-11-10.md`.  
+E2E / journeys: `docs/e2e-verification.md`, `scripts/journey_qa.py`.
 
 Optional: run `./scripts/align-local-with-github.sh` after clone or when
 Codex/Cursor paths may have diverged (see `docs/local-repo-reconciliation.md`).
@@ -50,7 +51,7 @@ Cloud Agent dev (Linux VM): `.cursor/cloud-install.sh` then
 ## Verification baseline
 
 Run the strict suite with `uv run python scripts/run_m0_acceptance.py`.
-The expected count is **48** (PostgreSQL acceptance under `tests/acceptance/`). Then run:
+The expected count is **49** (PostgreSQL acceptance under `tests/acceptance/`). Then run:
 
 ```bash
 uv run python -m unittest -q \
@@ -63,7 +64,7 @@ controlled error but passes its assertion.
 
 ## Current release-health baseline
 
-On 2026-11-07, the strict PostgreSQL acceptance suite is **48/48 OK** on
+On 2026-11-10, the strict PostgreSQL acceptance suite is **49/49 OK** on
 `main` (routing fix, Studio/intake, registry, segment fan-out, LC packet attach). See
 `docs/2026-11-07-implementation-closure.md` and `docs/2026-11-07-idp-completion-checkpoint.md`.
 CI `static` runs corpus + taxonomy verifiers; acceptance is `m0-acceptance`.

@@ -1,7 +1,7 @@
 # Drive UX alignment — completion checklist
 
 **Plan:** [drive-ux-alignment-final-plan.md](drive-ux-alignment-final-plan.md)  
-**Status:** **COMPLETE** on `main` (PRs [#30](https://github.com/asitsahoous/idp-platform/pull/30), [#31](https://github.com/asitsahoous/idp-platform/pull/31))  
+**Status:** **COMPLETE** on `main` (PRs [#30](https://github.com/asitsahoous/idp-platform/pull/30)–[#33](https://github.com/asitsahoous/idp-platform/pull/33); E2E [#33](https://github.com/asitsahoous/idp-platform/pull/33), [#38](https://github.com/asitsahoous/idp-platform/pull/38))  
 **Goal-seek:** [decisions/ux-alignment-goal-seek.md](decisions/ux-alignment-goal-seek.md)
 
 ## Phases (§10)
@@ -31,7 +31,7 @@
 | 2 | Governance: no promote/keys/credits UI | `test_m5_playground_ui` static invariants |
 | 3 | Honesty on disabled controls | warn banner, NOT_CONFIGURED, SLA not configured |
 | 4 | Drive traceability | [drive-ux-screen-traceability.md](drive-ux-screen-traceability.md) |
-| 5 | Regression | CI `m0-acceptance` success on merge #31 |
+| 5 | Regression | CI `m0-acceptance` **49/49**; `journey_qa.py` A–E; `ui_smoke.py` green |
 
 ## References
 

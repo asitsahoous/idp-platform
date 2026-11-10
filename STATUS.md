@@ -1,6 +1,14 @@
 # Project status
 
-## Current integration — build complete (2026-11-07)
+## Current integration — Drive UX + E2E (2026-11-10)
+
+- **Branch:** `main` through PR [#38](https://github.com/asitsahoous/idp-platform/pull/38) (journey QA); Studio UX [#30](https://github.com/asitsahoous/idp-platform/pull/30)–[#33](https://github.com/asitsahoous/idp-platform/pull/33); intake/parser [#36](https://github.com/asitsahoous/idp-platform/pull/36)–[#37](https://github.com/asitsahoous/idp-platform/pull/37)
+- **GitHub CI:** green (`static` + **49/49** `m0-acceptance`)
+- **Status snapshot:** [`docs/platform-status-2026-11-10.md`](docs/platform-status-2026-11-10.md)
+- **E2E:** [`docs/e2e-verification.md`](docs/e2e-verification.md) · `scripts/journey_qa.py` · `scripts/ui_smoke.py`
+- **Drive sync manifest:** [`docs/github-engineering-sync-manifest.md`](docs/github-engineering-sync-manifest.md)
+
+## Prior integration — build complete (2026-11-07)
 
 - **Branch:** `main` through PR [#14](https://github.com/asitsahoous/idp-platform/pull/14) (Registry explorer, quick-run, dev token mint); [#13](https://github.com/asitsahoous/idp-platform/pull/13) Studio home/segments/taxonomy gate
 - **GitHub CI:** green on `main` (`static` + taxonomy/corpus + `m0-acceptance`, **48** acceptance tests)

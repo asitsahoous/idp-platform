@@ -70,6 +70,7 @@ Sharing was read with `get_file_permissions` on the root folder and each of the 
 | 11 · Interviews | Folder | [open](https://drive.google.com/drive/folders/1mMR5PLubamEPENbHiemKjKxuye__ymVi) | 2026-11-04 | Meeting notes and recordings from strategy interviews |
 | IM_IDP_Engine_Spec_v4.html | HTML | [open](https://drive.google.com/file/d/1jURysVTrpy4GM1xVtalxOj7t6dawdbwt/view?usp=drivesdk) | 2026-04-10 | Older IDP engine spec (v4); may be superseded |
 | Task Tracker - Sima & Asit & Daries | Google Sheet | [open](https://docs.google.com/spreadsheets/d/1TFVw7zh1Odfds2q2i9EeVqyo3F_A0aTPJz6HLP5SEag/edit?usp=drivesdk) | 2026-11-06 | Team task tracker |
+| POINTER — GitHub idp-platform engineering status (read this) | GDoc | [open](https://docs.google.com/document/d/11hxl5iv2ihgfLff1b2KqHSDOG36_zEPScV8ztq_gdYU/edit?usp=drivesdk) | 2026-11-10 | Entry point to **03 → 04 · GitHub idp-platform engineering sync** |
 
 ## 01 · Strategy
 
@@ -96,6 +97,7 @@ Sharing was read with `get_file_permissions` on the root folder and each of the 
 | 01 · Figures | Folder | [open](https://drive.google.com/drive/folders/1n1zcJGiUQyHRVpcf-WmS3hiBhGOBZmpn) | 2026-11-04 | Architecture diagrams (PNG/SVG) |
 | 02 · Figma Import Pack | Folder | [open](https://drive.google.com/drive/folders/1WcfVDKVFqXOjEX95V3pnVr9Dv0SRKAiB) | 2026-11-04 | SVGs and README for importing diagrams into Figma |
 | 03 · Build Contract — Bill of Lading (M1) | Folder | [open](https://drive.google.com/drive/folders/1g_HMOeIASLzWdXqKcJoJexOI485YKfbf) | 2026-11-04 | M1 build contract assets (skill, schema, fixtures, rules) |
+| 04 · GitHub idp-platform engineering sync | Folder | [open](https://drive.google.com/drive/folders/1566YOAiY9PAtOXmLRclCAXAF_G2Qa7FP) | 2026-11-10 | Mirrors `docs/platform-status-*`, E2E runbooks, Drive UX traceability from GitHub `main` — [manifest](github-engineering-sync-manifest.md) |
 | API Surface Design: Stage Endpoints on a Governed Harness | DOCX | [open](https://docs.google.com/document/d/1sE0nXJmD9HsEFbyTCSGo-0T-829R-3Qi/edit?usp=drivesdk&rtpof=true&sd=true) | 2026-11-04 | API surface design for stage endpoints |
 | Architecture (markdown source).md | MD | [open](https://drive.google.com/file/d/1tgTpkFu9PWa6cCysOJEOR_jddpGKWqjy/view?usp=drivesdk) | 2026-11-05 | Markdown source of the architecture doc (Architecture v3 is likely this; unverified) |
 | Concept Note: IDP Claims Packet (One-Pager) | DOCX | [open](https://docs.google.com/document/d/1DZw_V_8e6uFknL99Bofzt6d3QdofqwRu/edit?usp=drivesdk&rtpof=true&sd=true) | 2026-11-04 | Claims packet concept one-pager |
