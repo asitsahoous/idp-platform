@@ -9,4 +9,5 @@ export IDP_OIDC_HS256_TEST_KEY="acceptance-test-key-which-is-at-least-32-bytes"
 export IDP_DATABASE_URL="${IDP_DATABASE_URL:-postgresql:///postgres}"
 export IDP_ARTIFACT_ROOT="${IDP_ARTIFACT_ROOT:-/tmp/idp-studio-demo-artifacts}"
 mkdir -p "$IDP_ARTIFACT_ROOT"
-exec uv run uvicorn idp_platform.api.app:app --host 127.0.0.1 --port 8000
+HOST="${IDP_BIND_HOST:-127.0.0.1}"
+exec uv run uvicorn idp_platform.api.app:app --host "$HOST" --port 8000
