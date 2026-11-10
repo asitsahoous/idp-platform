@@ -1,0 +1,18 @@
+{
+  "fixture_for": "parse-fixture-dc-0001",
+  "type_id": "documentary_credit",
+  "snapshot_version": "v1",
+  "synthetic": true,
+  "fields": [
+    {"field_id": "documentary_credit_number", "normalized_value": "LC826301636", "null_reason": null, "evidence_element_ids": ["lc_e01"], "disposition": "accepted"},
+    {"field_id": "beneficiary_name", "normalized_value": "MERIDIAN TEXTILE LTD", "null_reason": null, "evidence_element_ids": ["lc_e02"], "disposition": "accepted"},
+    {"field_id": "applicant_name", "normalized_value": "NORTH AMERICAN IMPORTERS INC", "null_reason": null, "evidence_element_ids": ["lc_e03"], "disposition": "accepted"},
+    {"field_id": "currency", "normalized_value": "USD", "null_reason": null, "evidence_element_ids": ["lc_e04"], "disposition": "accepted"},
+    {"field_id": "credit_amount", "normalized_value": "13000.00", "null_reason": null, "evidence_element_ids": ["lc_e05"], "disposition": "accepted"},
+    {"field_id": "amount_tolerance_percent", "normalized_value": "5.00", "null_reason": null, "evidence_element_ids": ["lc_e06"], "disposition": "accepted"},
+    {"field_id": "port_of_loading", "normalized_value": "INMAA", "null_reason": null, "evidence_element_ids": ["lc_e07"], "disposition": "accepted"},
+    {"field_id": "port_of_discharge", "normalized_value": "USLAX", "null_reason": null, "evidence_element_ids": ["lc_e08"], "disposition": "accepted"},
+    {"field_id": "latest_shipment_date", "normalized_value": "2026-08-31", "null_reason": null, "evidence_element_ids": ["lc_e09"], "disposition": "accepted"}
+  ],
+  "document_outcome_after_first_pass": {"acceptance_state": "AUTO_ACCEPTED", "exceptions": []}
+}

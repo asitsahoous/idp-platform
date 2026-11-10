@@ -1,0 +1,14 @@
+{
+  "contract_version": "1",
+  "fields": [
+    {"field_id": "documentary_credit_number", "kind": "Text", "evidence_required": true, "retry_eligible": false, "source_element_id": "lc_e01", "regex": "^20 Documentary Credit No:\\s*(.+)$"},
+    {"field_id": "beneficiary_name", "kind": "Text", "evidence_required": true, "retry_eligible": false, "source_element_id": "lc_e02", "regex": "^59 Beneficiary:\\s*(.+)$"},
+    {"field_id": "applicant_name", "kind": "Text", "evidence_required": true, "retry_eligible": false, "source_element_id": "lc_e03", "regex": "^50 Applicant:\\s*(.+)$"},
+    {"field_id": "currency", "kind": "Text", "evidence_required": true, "retry_eligible": false, "source_element_id": "lc_e04", "regex": "^32B Currency:\\s*(.+)$"},
+    {"field_id": "credit_amount", "kind": "Text", "evidence_required": true, "retry_eligible": false, "source_element_id": "lc_e05", "regex": "^32B Amount:\\s*(.+)$"},
+    {"field_id": "amount_tolerance_percent", "kind": "Text", "evidence_required": true, "retry_eligible": false, "source_element_id": "lc_e06", "regex": "^39A Tolerance:\\s*(.+)%"},
+    {"field_id": "port_of_loading", "kind": "Text", "evidence_required": true, "retry_eligible": false, "source_element_id": "lc_e07", "regex": "^44E Port of Loading:\\s*(.+)$"},
+    {"field_id": "port_of_discharge", "kind": "Text", "evidence_required": true, "retry_eligible": false, "source_element_id": "lc_e08", "regex": "^44F Port of Discharge:\\s*(.+)$"},
+    {"field_id": "latest_shipment_date", "kind": "Text", "evidence_required": false, "retry_eligible": false, "source_element_id": "lc_e09", "regex": "^44C Latest Shipment:\\s*(.+)$"}
+  ]
+}

@@ -1,0 +1,816 @@
+{
+  "package_id": "trade_finance_idp",
+  "sector_id": "trade_finance",
+  "version": "1",
+  "display_name": "Trade Finance IDP Package",
+  "summary": "Vertical bundle: taxonomy, extraction packs, LC and invoice packets, UCP/ISBP rule catalog.",
+  "document_type_count": 69,
+  "modeled_document_type_count": 6,
+  "document_types_by_family": {
+    "commercial": [
+      {
+        "type_id": "bill_of_exchange",
+        "display_name": "Bill of Exchange / Draft",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "bill of exchange",
+          "draft"
+        ]
+      },
+      {
+        "type_id": "commercial_invoice",
+        "display_name": "Commercial Invoice",
+        "status": "modeled",
+        "extraction": true,
+        "aliases": [
+          "commercial invoice",
+          "tax invoice",
+          "final invoice",
+          "invoice"
+        ]
+      },
+      {
+        "type_id": "credit_note",
+        "display_name": "Credit Note",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "credit note"
+        ]
+      },
+      {
+        "type_id": "debit_note",
+        "display_name": "Debit Note",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "debit note"
+        ]
+      },
+      {
+        "type_id": "proforma_invoice",
+        "display_name": "Proforma Invoice",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "proforma invoice",
+          "proformaprovisional invoice"
+        ]
+      },
+      {
+        "type_id": "terms_and_conditions",
+        "display_name": "Terms and Conditions",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "terms and conditions",
+          "terms & conditions"
+        ]
+      }
+    ],
+    "credit": [
+      {
+        "type_id": "documentary_credit",
+        "display_name": "Documentary Credit (LC)",
+        "status": "modeled",
+        "extraction": true,
+        "aliases": [
+          "mt700",
+          "mt 700",
+          "lc mt700",
+          "letter of credit"
+        ]
+      },
+      {
+        "type_id": "lc_amendment",
+        "display_name": "LC Amendment (MT707)",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "mt707",
+          "swift mt707"
+        ]
+      },
+      {
+        "type_id": "lc_application",
+        "display_name": "Letter of Credit Application",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "lc application",
+          "letter of credit application",
+          "documentary credit application"
+        ]
+      },
+      {
+        "type_id": "swift_message",
+        "display_name": "SWIFT MT7xx Message",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "mt701",
+          "mt708",
+          "swift mt701",
+          "swift mt708"
+        ]
+      }
+    ],
+    "customs": [
+      {
+        "type_id": "dangerous_goods_declaration",
+        "display_name": "Dangerous Goods Declaration",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "dangerous goods declaration"
+        ]
+      },
+      {
+        "type_id": "export_cargo_declaration",
+        "display_name": "Export Cargo / Goods Declaration",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "export cargo declaration",
+          "export goods declaration",
+          "customs release export"
+        ]
+      },
+      {
+        "type_id": "flight_manifest",
+        "display_name": "Flight Manifest",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "flight manifest"
+        ]
+      },
+      {
+        "type_id": "freight_booking_list",
+        "display_name": "Freight Booking List",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "freight book list"
+        ]
+      },
+      {
+        "type_id": "import_cargo_declaration",
+        "display_name": "Import Cargo / Goods Declaration",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "import cargo declaration",
+          "import goods declaration",
+          "custom release import"
+        ]
+      },
+      {
+        "type_id": "routing_slip",
+        "display_name": "Routing Slip",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "routing slip"
+        ]
+      },
+      {
+        "type_id": "transfer_manifest",
+        "display_name": "Transfer Manifest",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "transfer manifest"
+        ]
+      },
+      {
+        "type_id": "transit_declaration",
+        "display_name": "Transit Declaration",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "transit declaration"
+        ]
+      }
+    ],
+    "guarantee": [
+      {
+        "type_id": "advance_payment_guarantee",
+        "display_name": "Advance Payment Guarantee",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "advance payment guarantee"
+        ]
+      },
+      {
+        "type_id": "bank_guarantee",
+        "display_name": "Bank Guarantee",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "bank guarantee",
+          "guarantees bank guarantee"
+        ]
+      },
+      {
+        "type_id": "bid_tender_guarantee",
+        "display_name": "Bid / Tender Guarantee",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "bid bond",
+          "tender bond",
+          "bid tender guarantee"
+        ]
+      },
+      {
+        "type_id": "letter_of_indemnity",
+        "display_name": "Letter of Indemnity",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "letter of indemnity"
+        ]
+      },
+      {
+        "type_id": "payment_guarantee",
+        "display_name": "Payment Guarantee",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "payment guarantee"
+        ]
+      },
+      {
+        "type_id": "performance_guarantee",
+        "display_name": "Performance Guarantee",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "performance guarantee"
+        ]
+      },
+      {
+        "type_id": "retention_guarantee",
+        "display_name": "Retention Guarantee",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "retention guarantee"
+        ]
+      },
+      {
+        "type_id": "shipping_guarantee",
+        "display_name": "Shipping Guarantee",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "shipping guarantee"
+        ]
+      }
+    ],
+    "health": [
+      {
+        "type_id": "cites_certificate",
+        "display_name": "CITES Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "cites certificate"
+        ]
+      },
+      {
+        "type_id": "fumigation_certificate",
+        "display_name": "Fumigation Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "fumigation certificate"
+        ]
+      },
+      {
+        "type_id": "ippc_certificate",
+        "display_name": "IPPC Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "ippc certificate"
+        ]
+      },
+      {
+        "type_id": "non_wood_certificate",
+        "display_name": "Non-Wood Packing Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "non wood certificate"
+        ]
+      },
+      {
+        "type_id": "phytosanitary_certificate",
+        "display_name": "Phytosanitary Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "phytosanitary certificate"
+        ]
+      },
+      {
+        "type_id": "veterinary_certificate",
+        "display_name": "Veterinary Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "veterinary certificate"
+        ]
+      }
+    ],
+    "insurance": [
+      {
+        "type_id": "insurance_document",
+        "display_name": "Insurance Document",
+        "status": "modeled",
+        "extraction": true,
+        "aliases": [
+          "insurance document",
+          "insurance policy",
+          "cargo insurance policy",
+          "marine insurance"
+        ]
+      }
+    ],
+    "origin": [
+      {
+        "type_id": "atr_movement_certificate",
+        "display_name": "A.TR Movement Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "atr movement certificate"
+        ]
+      },
+      {
+        "type_id": "certificate_of_origin",
+        "display_name": "Certificate of Origin",
+        "status": "modeled",
+        "extraction": true,
+        "aliases": [
+          "certificate of origin",
+          "certificate of origion",
+          "coo",
+          "ccvo"
+        ]
+      },
+      {
+        "type_id": "eur1_movement_certificate",
+        "display_name": "EUR.1 Movement Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "eur-1",
+          "eur1",
+          "eur.1"
+        ]
+      }
+    ],
+    "packing": [
+      {
+        "type_id": "packing_list",
+        "display_name": "Packing List",
+        "status": "modeled",
+        "extraction": true,
+        "aliases": [
+          "packing list",
+          "packing & weight list",
+          "container packing list"
+        ]
+      },
+      {
+        "type_id": "weight_list",
+        "display_name": "Weight List",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "weight list",
+          "packing & weight list"
+        ]
+      }
+    ],
+    "quality": [
+      {
+        "type_id": "certificate_of_analysis",
+        "display_name": "Certificate of Analysis",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "certificate of analysis",
+          "certificate of analysis - assay"
+        ]
+      },
+      {
+        "type_id": "certificate_of_quality",
+        "display_name": "Certificate of Quality",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "certificate of quality"
+        ]
+      },
+      {
+        "type_id": "certificate_of_quantity",
+        "display_name": "Certificate of Quantity",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "certificate of quantity"
+        ]
+      },
+      {
+        "type_id": "certificate_of_readiness",
+        "display_name": "Certificate of Readiness for Shipment",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "certificate of readiness for shipment"
+        ]
+      },
+      {
+        "type_id": "certificate_of_weight",
+        "display_name": "Certificate of Weight & Quality",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "certificate of weight and quality",
+          "certificate of weight and quantity",
+          "weight certificate"
+        ]
+      },
+      {
+        "type_id": "inspection_certificate",
+        "display_name": "Inspection Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "inspection certificate",
+          "certificate of inspection"
+        ]
+      },
+      {
+        "type_id": "sgs_certificate",
+        "display_name": "SGS Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "sgs certificate"
+        ]
+      },
+      {
+        "type_id": "test_certificate",
+        "display_name": "Test Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "test certificate",
+          "mill test certificate",
+          "mill certificate"
+        ]
+      }
+    ],
+    "review": [
+      {
+        "type_id": "unclassified",
+        "display_name": "Unclassified (review)",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "unknown",
+          "unclassified"
+        ]
+      }
+    ],
+    "shipment": [
+      {
+        "type_id": "acceptance_certificate",
+        "display_name": "Acceptance Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "acceptance certificate",
+          "preliminary acceptance certificate"
+        ]
+      },
+      {
+        "type_id": "beneficiary_certificate",
+        "display_name": "Beneficiary Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "beneficiary certificate"
+        ]
+      },
+      {
+        "type_id": "cover_letter",
+        "display_name": "Cover Letter / Presentation Letter",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "cover letter",
+          "covering letter"
+        ]
+      },
+      {
+        "type_id": "draft_survey_report",
+        "display_name": "Draft Survey Report",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "draft survey report"
+        ]
+      },
+      {
+        "type_id": "list_of_production_date",
+        "display_name": "List of Production Date",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "list of production date"
+        ]
+      },
+      {
+        "type_id": "shipment_advice",
+        "display_name": "Shipment Advice",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "shipment advice"
+        ]
+      },
+      {
+        "type_id": "shipping_agent_certificate",
+        "display_name": "Shipping Agent Certificate",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "shipping agent certificate",
+          "certificate from the shipping company"
+        ]
+      },
+      {
+        "type_id": "tender_document",
+        "display_name": "Tender Document",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "tender",
+          "invitation to bid"
+        ]
+      },
+      {
+        "type_id": "time_sheet",
+        "display_name": "Time Sheet / Statement of Facts",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "time sheet"
+        ]
+      }
+    ],
+    "transmittal": [
+      {
+        "type_id": "email_copy",
+        "display_name": "Email Copy",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "email copy",
+          "e-mail copy"
+        ]
+      },
+      {
+        "type_id": "fax_copy",
+        "display_name": "Fax Copy",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "fax copy",
+          "fax transmission"
+        ]
+      }
+    ],
+    "transport": [
+      {
+        "type_id": "air_waybill",
+        "display_name": "Air Waybill",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "air waybill",
+          "airway bill",
+          "air way bill",
+          "awb"
+        ]
+      },
+      {
+        "type_id": "bill_of_lading",
+        "display_name": "Bill of Lading",
+        "status": "modeled",
+        "extraction": true,
+        "aliases": [
+          "bill of lading",
+          "bill of landing",
+          "master bill of lading"
+        ]
+      },
+      {
+        "type_id": "charter_party",
+        "display_name": "Charter Party",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "charter party"
+        ]
+      },
+      {
+        "type_id": "cmr_waybill",
+        "display_name": "CMR / CIM Transport Document",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "cmr",
+          "cim waybill",
+          "transport document cmr"
+        ]
+      },
+      {
+        "type_id": "courier_receipt",
+        "display_name": "Courier Receipt",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "courier receipt"
+        ]
+      },
+      {
+        "type_id": "delivery_note",
+        "display_name": "Delivery Note",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "delivery note",
+          "bon de livraison"
+        ]
+      },
+      {
+        "type_id": "delivery_order",
+        "display_name": "Delivery Order",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "delivery order"
+        ]
+      },
+      {
+        "type_id": "forwarders_certificate_of_receipt",
+        "display_name": "Forwarder's Certificate of Receipt (FCR)",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "fcr",
+          "forwarders certificate of receipt"
+        ]
+      },
+      {
+        "type_id": "house_air_waybill",
+        "display_name": "House Air Waybill",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "house air waybill",
+          "house air way bill"
+        ]
+      },
+      {
+        "type_id": "master_air_waybill",
+        "display_name": "Master Air Waybill",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "master air waybill",
+          "master airway bill",
+          "master air way bill"
+        ]
+      },
+      {
+        "type_id": "master_bill_of_lading",
+        "display_name": "Master Bill of Lading",
+        "status": "recognized",
+        "extraction": false,
+        "aliases": [
+          "master bill of lading"
+        ]
+      }
+    ]
+  },
+  "check_standards": [
+    {
+      "corpus_id": "UCP600",
+      "title": "Uniform Customs and Practice for Documentary Credits",
+      "revision": "2007",
+      "publisher": "ICC"
+    },
+    {
+      "corpus_id": "ISBP821",
+      "title": "International Standard Banking Practice for the Examination of Documents",
+      "revision": "821",
+      "publisher": "ICC"
+    }
+  ],
+  "check_types": [
+    {
+      "check_type_id": "UCP600_CROSS_DOCUMENT",
+      "title": "UCP 600 cross-document consistency",
+      "corpus_id": "UCP600"
+    },
+    {
+      "check_type_id": "UCP600_LC_AMOUNT",
+      "title": "UCP 600 amount and tolerance vs documentary credit",
+      "corpus_id": "UCP600"
+    },
+    {
+      "check_type_id": "ISBP821_SET_ALIGNMENT",
+      "title": "ISBP banking practice alignment in document set",
+      "corpus_id": "ISBP821"
+    },
+    {
+      "check_type_id": "INSURANCE_CIF_COVERAGE",
+      "title": "Insurance coverage vs invoice (CIF-style)",
+      "corpus_id": "UCP600"
+    }
+  ],
+  "rulebooks": [
+    {
+      "rulebook_id": "ucp_isbp_lc_v1",
+      "digest": "de851f8e36e01e2953a5cf54a1e7d62226f09637948ff76f9ebe8fdaa40c1411",
+      "executable_rules": [
+        "ports_match_credit",
+        "gross_weight_consistent",
+        "beneficiary_name_variance",
+        "insurance_coverage_matches_cif",
+        "invoice_amount_within_lc_tolerance",
+        "beneficiary_matches_lc",
+        "lc_ports_match_transport"
+      ]
+    }
+  ],
+  "packet_types": [
+    {
+      "packet_type_id": "letter_of_credit",
+      "version": "v1",
+      "manifest_digest": "b27c9c61c733391b26ac0fbf4ceb9f7ac3e414a3a56d87776e840f0d20499240",
+      "rulebook_id": "ucp_isbp_lc_v1",
+      "required_document_types": [
+        "documentary_credit",
+        "commercial_invoice",
+        "bill_of_lading",
+        "certificate_of_origin",
+        "packing_list",
+        "insurance_document"
+      ],
+      "comparison_rule_count": 7
+    },
+    {
+      "packet_type_id": "invoice_processing",
+      "version": "v1",
+      "manifest_digest": "f5271e41aa24e51a88ef429f96a28c481ef004e047b87a97bbb5bc553209936f",
+      "rulebook_id": "ucp_isbp_lc_v1",
+      "required_document_types": [
+        "commercial_invoice"
+      ],
+      "comparison_rule_count": 0
+    }
+  ],
+  "workbook_alignment": {
+    "source": "TF Sample Creation Planning / priority doc lists",
+    "classify_coverage": "69 taxonomy profiles",
+    "extract_tier1_modeled": [
+      "bill_of_lading",
+      "certificate_of_origin",
+      "commercial_invoice",
+      "documentary_credit",
+      "insurance_document",
+      "packing_list"
+    ],
+    "guarantee_types_classify_only": [
+      "bank_guarantee",
+      "performance_guarantee",
+      "advance_payment_guarantee",
+      "payment_guarantee",
+      "retention_guarantee",
+      "shipping_guarantee",
+      "bid_tender_guarantee",
+      "letter_of_indemnity"
+    ]
+  }
+}

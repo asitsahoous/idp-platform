@@ -1,0 +1,15 @@
+{
+  "type_id": "documentary_credit",
+  "version": "v1",
+  "fields": [
+    {"name": "documentary_credit_number", "type": "string"},
+    {"name": "beneficiary_name", "type": "string"},
+    {"name": "applicant_name", "type": "string"},
+    {"name": "currency", "type": "string"},
+    {"name": "credit_amount", "type": "decimal"},
+    {"name": "amount_tolerance_percent", "type": "decimal"},
+    {"name": "port_of_loading", "type": "string"},
+    {"name": "port_of_discharge", "type": "string"},
+    {"name": "latest_shipment_date", "type": "string"}
+  ]
+}

@@ -151,6 +151,12 @@ _BINDINGS: dict[tuple[str, str, str], DomainBinding] = {
         "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
         "element_contract.json",
     ),
+    ("trade_finance", "documentary_credit", "v1"): DomainBinding(
+        "trade_finance", "documentary_credit", "v1", "declarative.fixture.v1",
+        "documentary-credit-rules-v1", "fixture-v1", "declarative-fixture-v1",
+        "fixture_parse_artifact.json", "fixture_expected_extraction.json", "retry_policy.json",
+        "element_contract.json",
+    ),
     ("insurance", "certificate_of_insurance", "v1"): DomainBinding(
         "insurance", "certificate_of_insurance", "v1", "declarative.fixture.v1",
         "certificate-of-insurance-rules-v1", "fixture-v1", "declarative-fixture-v1",
@@ -587,8 +593,12 @@ def resolve_packet_manifest(
         manifest = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise ValueError("Packet manifest must be valid JSON") from exc
-    required = {"packet_type_id", "version", "required_document_types", "comparison_rules"}
-    if not isinstance(manifest, dict) or set(manifest) != required:
+    required_keys = {"packet_type_id", "version", "required_document_types", "comparison_rules"}
+    optional_keys = {"rulebook_id"}
+    if not isinstance(manifest, dict) or not required_keys.issubset(manifest):
+        raise ValueError("Packet manifest has an unsupported shape")
+    extra_keys = set(manifest) - required_keys - optional_keys
+    if extra_keys:
         raise ValueError("Packet manifest has an unsupported shape")
     if manifest["packet_type_id"] != packet_type_id or manifest["version"] != version:
         raise ValueError("Packet manifest identity does not match its path")
@@ -619,4 +629,10 @@ def resolve_packet_manifest(
         ):
             raise ValueError("Packet comparison rules may depend only on required document types")
         rule_ids.add(rule["rule_id"])
+    rulebook_id = manifest.get("rulebook_id", "ucp_isbp_lc_v1")
+    if not isinstance(rulebook_id, str) or not _IDENTIFIER.fullmatch(rulebook_id):
+        raise ValueError("Packet rulebook_id must be a valid identifier")
+    from idp_platform.rules.registry import validate_manifest_rules
+
+    validate_manifest_rules(sector_id, rulebook_id, manifest["comparison_rules"])
     return manifest, hashlib.sha256(raw).hexdigest()
