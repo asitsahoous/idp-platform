@@ -13,7 +13,7 @@ export PATH="/opt/homebrew/opt/postgresql@17/bin:$PATH"
 ./scripts/run_studio_mac.sh     # API + worker, same DB
 ```
 
-Open **http://127.0.0.1:8000**.
+Open **http://127.0.0.1:8000/playground** (root `/` redirects there).
 
 ## You must set a token in the UI
 

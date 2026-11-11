@@ -45,7 +45,7 @@ TOKEN_CMD="IDP_ENV=test IDP_OIDC_TEST_MODE=true IDP_OIDC_HS256_TEST_KEY=\"accept
 
 cat <<EOF
 
-Studio is starting on http://${HOST}:${PORT}
+Studio is starting on http://${HOST}:${PORT}/playground
 
 1. Open the URL in your browser.
 2. Mint a token (copy the whole line):
