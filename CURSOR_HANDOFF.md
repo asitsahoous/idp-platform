@@ -14,6 +14,10 @@ uv run python scripts/run_m0_acceptance.py
 uv run python scripts/verify_build_complete.py --full
 ```
 
+**macOS Studio:** `docs/local-setup-mac.md` — `./scripts/setup_mac_local.sh` then
+`./scripts/run_studio_mac.sh` (API + worker, one DB). Mint JWT: `uv run idp dev-token`
+with test OIDC env vars from that doc.
+
 Build completion criteria: `docs/BUILD_COMPLETE.md`.  
 Platform status (strategy + engineering): `docs/platform-status-2026-11-10.md`.  
 E2E / journeys: `docs/e2e-verification.md`, `scripts/journey_qa.py`.
