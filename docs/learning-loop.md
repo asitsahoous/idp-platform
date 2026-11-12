@@ -16,6 +16,95 @@ Think of the platform as a document-processing system that gets better over time
 
 **One-line summary:** M0 keeps the records safe, M1 gets the first document working, M2 and M3 make it general and handle bundles, M4 collects trusted human corrections, and M5 lets improvements go live only after testing, approval, and gradual rollout.
 
+## Picture of the whole pipeline
+
+This is the boxed architecture diagram to walk people through. Left side is the **runtime** that processes documents. Right side is the **learning plane** that proposes improvements. The two sides only meet at pinned, approved artifacts.
+
+```mermaid
+flowchart TB
+    subgraph Intake["1. Intake"]
+        User[User / operator]
+        Studio[Studio playground]
+        API[API]
+        User --> Studio --> API
+    end
+
+    subgraph Runtime["2. Runtime plane — named graph nodes, not a free-running agent"]
+        direction TB
+        Graph[LangGraph package workflow]
+        Classify[Classify document type]
+        Segment[Segment pages]
+        Parse[ParserGateway]
+        Extract[Extract with skills and cells]
+        Validate[Schema, evidence, rules]
+        Packet[Packet completeness and LC checks]
+        ReviewGate[Human review interrupt]
+        Manifest[Accepted manifest]
+        Graph --> Classify --> Segment --> Parse --> Extract --> Validate --> Packet
+        Packet -->|needs a person| ReviewGate
+        Packet -->|clean| Manifest
+        ReviewGate --> Manifest
+    end
+
+    subgraph Skills["3. Multi-skill harness pinned into the run"]
+        direction LR
+        E1[Table]
+        E2[KeyValue]
+        E3[Checkbox]
+        E4[FreeText]
+        E5[Presence]
+        E6[Handwriting]
+        E7[Text]
+        E8[Derived]
+        Cell[Type x element cells]
+        Type[Document type contract]
+    end
+
+    subgraph Models["4. Model and parser adapters"]
+        MG[ModelGateway]
+        PG[ParserGateway]
+        Ollama[Local Ollama]
+        Docling[Docling / fixture parser]
+        MG --> Ollama
+        PG --> Docling
+    end
+
+    subgraph Store["5. Durable store M0"]
+        DB[(PostgreSQL runs, events, leases, outbox)]
+        Artifacts[(SHA-256 artifacts)]
+        CP[(LangGraph checkpoints)]
+    end
+
+    subgraph Learning["6. Learning plane — cannot write the live runtime"]
+        Evidence[Save correction evidence]
+        HITL[Field review and adjudication]
+        Labels[Gold / reviewed labels]
+        Dataset[Dataset snapshot]
+        Candidate[Draft candidate]
+        Eval[Held-out evaluation]
+        Approve[Two admin approvals]
+        Release[Shadow then canary then active]
+        Evidence --> HITL --> Labels --> Dataset --> Candidate --> Eval --> Approve --> Release
+    end
+
+    API --> Graph
+    Extract --> Skills
+    Extract --> MG
+    Parse --> PG
+    Graph --> Store
+    Manifest -->|if a person corrects a field| Evidence
+    Release -.->|only after gates pass| Skills
+```
+
+How to talk through the boxes:
+
+1. A person uploads a packet in Studio or through the API.
+2. LangGraph runs a fixed sequence of nodes: classify, segment, parse, extract, validate, packet checks, then either accept or park for review. Each node is a named step with inputs and outputs. It is not an open-ended multi-agent planner.
+3. Extraction uses eight reusable skills, plus a type-specific cell, plus the document-type contract. Those three layers are hashed and pinned for that run.
+4. Models and parsers are called only through gateways. A model can propose a value; schema, evidence, and rules decide whether it counts.
+5. Everything durable lives in PostgreSQL, the artifact store, and checkpoints.
+6. Corrections never change the live skills. They become evidence, then labels, then a dataset, then a draft candidate. Only after evaluation, two approvals, and a slow rollout can a new pin replace an old one.
+
 The rest of this page is the technical design. Each phase also has its own full specification, linked above, which includes the same simple summary at the top.
 
 This design follows the supplied Harness Architecture §§7–9 and Implementation Blueprint §14. It keeps learning outside the deterministic package runtime. The runtime only reads approved, pinned artifacts; the learning plane creates candidates and can move a pin only through a governed release.

@@ -11,6 +11,8 @@ The shared workflow is package-centric:
 
 Graph state holds only the durable information needed to resume. Large source/parse/delivery artifacts live behind an artifact-store port. Business events and audit history remain separate from graph checkpoints. The local filesystem artifact store is create-only and verifies content hashes; a future Cloud Storage adapter can implement the same port.
 
+The full boxed picture of runtime plus continual learning, including the eight element skills, LangGraph nodes, and the learning plane, is in [`learning-loop.md`](learning-loop.md#picture-of-the-whole-pipeline). The diagram below is the shorter M0/M1 local execution path.
+
 ## Local M0/M1 execution path
 
 ```mermaid
