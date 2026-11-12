@@ -1,5 +1,7 @@
 # M2.6 Free Text and Handwriting executors
 
+> Canonical M2 overview: [m2-element-harness-attribution.md](m2-element-harness-attribution.md). This file is the executor increment.
+
 The `FreeText` executor returns only the ordered `text_block` regions declared
 by a pinned type-by-element cell. It does not expand a search region, reorder
 spans, summarize, or infer a business conclusion.

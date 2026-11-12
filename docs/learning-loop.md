@@ -1,5 +1,7 @@
 # Continuous Learning and Agent Runtime
 
+Open this file on **`main`**: [github.com/asitsahoous/idp-platform/blob/main/docs/learning-loop.md](https://github.com/asitsahoous/idp-platform/blob/main/docs/learning-loop.md). Documentation index: [README.md](README.md).
+
 > **In plain language:** This platform processes documents, then gets better from human corrections, but only through a controlled process. The part that extracts values from documents (the runtime) never changes itself. The part that learns from mistakes (the learning plane) can only propose a change. A change goes live only after tests, two admin approvals, and a slow rollout.
 
 ## How to explain this to others

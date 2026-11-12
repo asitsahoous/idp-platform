@@ -1,5 +1,7 @@
 # M5 operations: logs, metrics, audit, retention, recovery, Compose
 
+> Canonical M5 overview: [m5-evaluation-gates-promotion-ops.md](m5-evaluation-gates-promotion-ops.md). This file is the operations increment.
+
 ## Logs
 JSON lines on stdout (`IDP_LOG_LEVEL`). Each request logs `request_id` (echoed as `X-Request-ID`), the route template, status, duration, `run_id` when the path names a run/package, and a 12-character hash of the tenant. Tokens, document values and clear tenant IDs are never logged.
 

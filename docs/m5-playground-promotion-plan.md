@@ -1,5 +1,7 @@
 # M5 local playground, promotion, and operations plan
 
+> Canonical M5 overview: [m5-evaluation-gates-promotion-ops.md](m5-evaluation-gates-promotion-ops.md). This file is the original playground/promotion plan; shipped behavior is described there.
+
 ## Goal
 
 Complete the local-first proving environment on top of

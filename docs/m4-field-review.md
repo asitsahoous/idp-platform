@@ -1,5 +1,7 @@
 # M4 field review and adjudication
 
+> Canonical M4 overview: [m4-adjudication-flywheel-candidates.md](m4-adjudication-flywheel-candidates.md). This file is the review-surface increment.
+
 The review plane records three separate append-only facts:
 
 1. A field occurrence ties a document field to its original value and one or

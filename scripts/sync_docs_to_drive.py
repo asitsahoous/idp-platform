@@ -6,10 +6,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = [
-    ("Platform Status 2026-11-10", ROOT / "docs/platform-status-2026-11-10.md"),
+    ("Platform Status 2026-11-10", ROOT / "docs/archive/platform-status-2026-11-10.md"),
     ("GitHub Engineering Sync Manifest", ROOT / "docs/github-engineering-sync-manifest.md"),
     ("E2E Verification Runbook", ROOT / "docs/e2e-verification.md"),
-    ("Drive UX Completion Checklist", ROOT / "docs/drive-ux-completion-checklist.md"),
+    ("Drive UX Completion Checklist", ROOT / "docs/archive/drive-ux-completion-checklist.md"),
     ("Drive UX Journey Scripts A-E", ROOT / "docs/drive-ux-journey-scripts.md"),
     ("Drive UX Screen Traceability", ROOT / "docs/drive-ux-screen-traceability.md"),
     ("Coding Agent Handoff (idp-platform)", ROOT / "CURSOR_HANDOFF.md"),

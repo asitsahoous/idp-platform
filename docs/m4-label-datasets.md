@@ -1,5 +1,7 @@
 # M4 labels and dataset snapshots
 
+> Canonical M4 overview: [m4-adjudication-flywheel-candidates.md](m4-adjudication-flywheel-candidates.md). This file is the label/dataset increment.
+
 `learning_labels` stores an immutable label only after an adjudicated field
 correction. The repository accepts `GOLD` and `REVIEWED` corrections only;
 accepts, abstentions, escalations, and excluded/conflicted adjudications cannot

@@ -1,5 +1,7 @@
 # Checkbox and Presence Executors
 
+> Canonical M2 overview: [m2-element-harness-attribution.md](m2-element-harness-attribution.md). This file is the executor increment.
+
 Checkbox/mark handling returns `checked`, `unchecked`, `ambiguous`, or
 `obscured`, with the mark region and optional parser confidence. The executor
 never turns ambiguity into a guessed answer.

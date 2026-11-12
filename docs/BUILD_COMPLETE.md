@@ -11,7 +11,7 @@ The completion roadmap for Iron Mountain Studio + M5 + governed learning is **cl
 |------|---------|-----|
 | Static compile + compose file | `uv run python scripts/validate_compose_stack.py` | `static` job |
 | Trade Finance corpus | `uv run python scripts/verify_trade_finance_corpus.py` | `static` job |
-| Taxonomy markers (69 types) | `uv run python scripts/verify_taxonomy_markers.py` | `static` job |
+| Taxonomy markers | `uv run python scripts/verify_taxonomy_markers.py` | `static` job |
 | Strict acceptance (49 tests) | `uv run python scripts/run_m0_acceptance.py` | `m0-acceptance` job |
 
 One-shot local check (static only):
@@ -46,7 +46,7 @@ Success prints: `BUILD_COMPLETE: all requested gates passed`
 
 PRs merged to `main`: [#3](https://github.com/asitsahoous/idp-platform/pull/3) routing · … · [#13](https://github.com/asitsahoous/idp-platform/pull/13) Studio UX · [#14](https://github.com/asitsahoous/idp-platform/pull/14) Registry/quick-run/dev token · [#15](https://github.com/asitsahoous/idp-platform/pull/15) STATUS sync
 
-See also [`docs/2026-11-07-implementation-closure.md`](2026-11-07-implementation-closure.md).
+See also the archived closure note [`archive/2026-11-07-implementation-closure.md`](archive/2026-11-07-implementation-closure.md). Current index: [`README.md`](README.md).
 
 ## Studio E2E (2026-11-10)
 
@@ -55,4 +55,4 @@ See also [`docs/2026-11-07-implementation-closure.md`](2026-11-07-implementation
 | Journeys A–E | `uv run python scripts/journey_qa.py --database-url postgresql:///idp` (worker running) |
 | Browser smoke | `uv run python scripts/ui_smoke.py --database-url postgresql:///idp_acceptance_<id>` |
 
-Status snapshot: [`docs/platform-status-2026-11-10.md`](platform-status-2026-11-10.md) · Drive sync: [`docs/github-engineering-sync-manifest.md`](github-engineering-sync-manifest.md).
+Status snapshot (archived): [`archive/platform-status-2026-11-10.md`](archive/platform-status-2026-11-10.md) · Drive sync: [`github-engineering-sync-manifest.md`](github-engineering-sync-manifest.md).

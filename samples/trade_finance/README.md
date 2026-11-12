@@ -41,7 +41,7 @@ uv run python scripts/generate_trade_finance_samples.py --count 2500 --seed 7 \
 ## Run them through the pipeline
 
 Use the sample-pack runner against an isolated acceptance database (see
-`docs/test-environment-setup-checkpoint.md` for Postgres setup):
+`docs/local-setup-mac.md` or `docs/archive/test-environment-setup-checkpoint.md` for Postgres setup):
 
 ```
 uv run python scripts/run_sample_pack.py \

@@ -4,7 +4,8 @@
 
 - **Branch:** `main` through PR [#38](https://github.com/asitsahoous/idp-platform/pull/38) (journey QA); Studio UX [#30](https://github.com/asitsahoous/idp-platform/pull/30)–[#33](https://github.com/asitsahoous/idp-platform/pull/33); intake/parser [#36](https://github.com/asitsahoous/idp-platform/pull/36)–[#37](https://github.com/asitsahoous/idp-platform/pull/37)
 - **GitHub CI:** green (`static` + **49/49** `m0-acceptance`)
-- **Status snapshot:** [`docs/platform-status-2026-11-10.md`](docs/platform-status-2026-11-10.md)
+- **Status snapshot (archived):** [`docs/archive/platform-status-2026-11-10.md`](docs/archive/platform-status-2026-11-10.md)
+- **Current docs index:** [`docs/README.md`](docs/README.md)
 - **E2E:** [`docs/e2e-verification.md`](docs/e2e-verification.md) · `scripts/journey_qa.py` · `scripts/ui_smoke.py`
 - **Drive sync manifest:** [`docs/github-engineering-sync-manifest.md`](docs/github-engineering-sync-manifest.md)
 
@@ -12,7 +13,7 @@
 
 - **Branch:** `main` through PR [#14](https://github.com/asitsahoous/idp-platform/pull/14) (Registry explorer, quick-run, dev token mint); [#13](https://github.com/asitsahoous/idp-platform/pull/13) Studio home/segments/taxonomy gate
 - **GitHub CI:** green on `main` (`static` + taxonomy/corpus + `m0-acceptance`, **48** acceptance tests)
-- **Closure doc:** [`docs/2026-11-07-implementation-closure.md`](docs/2026-11-07-implementation-closure.md)
+- **Closure doc (archived):** [`docs/archive/2026-11-07-implementation-closure.md`](docs/archive/2026-11-07-implementation-closure.md)
 - **Verify locally:** `uv run python scripts/verify_build_complete.py --full` (see `docs/BUILD_COMPLETE.md`)
 - **Align clone:** `./scripts/align-local-with-github.sh`
 
@@ -91,7 +92,7 @@ Before treating local recovery as operationally proven, perform a user-approved 
 - Calibration: server-computed reports (ECE<=0.10, n>=50, <=30 days, model-matched), migration 019, POST /v1/calibrations (admin). A bare digest no longer routes; model-backed release evaluation needs a stored valid report.
 - Held-out gate is stratified by document type (per-type escape/decision metrics required; small strata INCONCLUSIVE; IDP_HELDOUT_MIN_PER_TYPE, default 3).
 - fully_loaded_cost_per_accepted_page computed only from explicit inputs; omission/fabrication reported separately.
-- docs/scorecard-proposal.md awaits user sign-off; no combined score.
+- `docs/archive/scorecard-proposal.md` awaits user sign-off; no combined score.
 
 ## Phase C checkpoint (partial UI)
 - PDF page rendering: DONE without new network deps or vendored JS. Pages render server-side in a sandboxed child (pypdfium2, a locked transitive dependency of Docling; not declared directly because uv lock could not run offline), served same-origin as PNG under the existing CSP; the review pane navigates and draws on any PDF page in PDF-point coordinates. Declare pypdfium2 directly when the lock can be refreshed online.
