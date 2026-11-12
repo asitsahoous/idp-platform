@@ -96,6 +96,8 @@ flowchart TB
     Release -.->|only after gates pass| Skills
 ```
 
+To rebuild this on another stack, copy the files in [Copy these files to rebuild on another stack](#copy-these-files-to-rebuild-on-another-stack): skill folders, type packs, graph nodes, contracts, and SQL.
+
 How to talk through the boxes:
 
 1. A person uploads a packet in Studio or through the API.
@@ -104,6 +106,148 @@ How to talk through the boxes:
 4. Models and parsers are called only through gateways. A model can propose a value; schema, evidence, and rules decide whether it counts.
 5. Everything durable lives in PostgreSQL, the artifact store, and checkpoints.
 6. Corrections never change the live skills. They become evidence, then labels, then a dataset, then a draft candidate. Only after evaluation, two approvals, and a slow rollout can a new pin replace an old one.
+
+## Copy these files to rebuild on another stack
+
+This section is for a platform developer who wants to recreate the same IDP and continual-learning harness on their own stack. Copy the files below. Keep the same three-layer split: **platform element skill** (generic), **type × element cell** (one type, one skill), **document type contract** (schema, rules, traps). Do not merge those layers.
+
+GitHub links below are relative to this repo. Each path is the source of truth, not a paraphrase.
+
+### 1. Agent system context (the graph, not a free agent)
+
+The runtime is a named LangGraph with bounded nodes. Copy these files to reconstruct the agent context:
+
+| What it is | File | Copy this |
+|---|---|---|
+| Graph nodes, edges, review interrupt, `PipelineState` | [`src/idp_platform/runtime/pipeline.py`](../src/idp_platform/runtime/pipeline.py) | Node sequence: `extract` → `validate` → `verify` → optional `retry` → `rules` → `rollup` → optional `prepare_review` / `review_gate` / `apply_review` → `manifest`. The interrupt payload is `{review_case_id, run_id, exception_fields}`. |
+| Worker, lease, resume | [`src/idp_platform/runtime/worker.py`](../src/idp_platform/runtime/worker.py) | How a run is claimed, fenced, invoked, parked, and resumed. |
+| Graph version pins | [`src/idp_platform/runtime/graph_registry.py`](../src/idp_platform/runtime/graph_registry.py) | Graph artifact digest and LangGraph version that a worker must match. |
+| Fenced checkpoints | [`src/idp_platform/runtime/checkpointer.py`](../src/idp_platform/runtime/checkpointer.py) | Lease token checked on every checkpoint write. |
+| Classification and segmentation stages | [`src/idp_platform/runtime/packet_stages.py`](../src/idp_platform/runtime/packet_stages.py) | Stage dispositions and rollup precedence. |
+| Intake routing | [`src/idp_platform/runtime/intake_router.py`](../src/idp_platform/runtime/intake_router.py) | How an upload becomes a packet or package. |
+| Unknown-type onboarding | [`src/idp_platform/runtime/type_onboarding.py`](../src/idp_platform/runtime/type_onboarding.py) | `propose_document_type` when no profile matches. |
+| Model field system prompt | [`src/idp_platform/providers/domain_harness.py`](../src/idp_platform/providers/domain_harness.py) (`_MODEL_FIELD_SYSTEM_PROMPT`) | The only production field-extraction prompt. Models propose JSON; schema and rules decide. |
+| Evaluation system prompt | [`src/idp_platform/evaluation/runner.py`](../src/idp_platform/evaluation/runner.py) (`_EVAL_SYSTEM_PROMPT`) | Held-out evaluation is a proposal, not a production decision. |
+| Model gateway | [`src/idp_platform/providers/model_gateway.py`](../src/idp_platform/providers/model_gateway.py) | All model calls go through this port. |
+| Parser gateway | [`src/idp_platform/providers/parser_gateway.py`](../src/idp_platform/providers/parser_gateway.py) | All parse output goes through this port. |
+
+Node names to keep if you rebuild the graph: `extract`, `validate`, `verify`, `retry`, `rules`, `rollup`, `failed`, `prepare_review`, `review_gate`, `apply_review`, `manifest`.
+
+### 2. Logical definition files (typed contracts)
+
+These Python contracts are the logical schema. Port them first if you are not using this codebase:
+
+| Contract | File | What it defines |
+|---|---|---|
+| Element kinds and field contracts | [`src/idp_platform/contracts/domain.py`](../src/idp_platform/contracts/domain.py) | `Table`, `KeyValue`, `CheckboxMarks`, `FreeText`, `Presence`, `Handwriting`, `Text`, `Derived`; `ElementContract`; `RetryPolicy`; `DomainHarness` |
+| Package status, acceptance, governance | [`src/idp_platform/contracts/base.py`](../src/idp_platform/contracts/base.py) | Run status, acceptance states, governance status |
+| Learning evidence | [`src/idp_platform/contracts/learning.py`](../src/idp_platform/contracts/learning.py) | Event kinds, reason codes, adjudication, consent |
+| Field review | [`src/idp_platform/contracts/field_review.py`](../src/idp_platform/contracts/field_review.py) | Occurrence, decision, adjudication actions |
+| Labels and datasets | [`src/idp_platform/contracts/datasets.py`](../src/idp_platform/contracts/datasets.py) | Label eligibility and `label_set_sha256` |
+| Packet and stages | [`src/idp_platform/contracts/packet.py`](../src/idp_platform/contracts/packet.py) | Packet documents, completeness, comparison findings |
+| Review gate | [`src/idp_platform/contracts/review.py`](../src/idp_platform/contracts/review.py) | Review case and resume payload |
+| Canonical type taxonomy | [`src/idp_platform/domains/document_types.py`](../src/idp_platform/domains/document_types.py) | Recognized vs modeled types and classification markers |
+| Element registry | [`src/idp_platform/elements/__init__.py`](../src/idp_platform/elements/__init__.py) | How skill folders are loaded and pinned |
+| Element executors | [`src/idp_platform/elements/executors.py`](../src/idp_platform/elements/executors.py) | Table, derived, presence, checkbox, text, handwriting, free-text |
+
+### 3. Platform element skills (copy the whole folder)
+
+Each skill folder is one reusable capability. Copy `SKILL.md`, `element_manifest.json`, `errors.md`, and `CHANGELOG.md`. Do not put document-type field names or tenant data in these files.
+
+| Skill | Folder |
+|---|---|
+| Table | [`src/idp_platform/elements/table/v1/`](../src/idp_platform/elements/table/v1/) — [SKILL.md](../src/idp_platform/elements/table/v1/SKILL.md), [element_manifest.json](../src/idp_platform/elements/table/v1/element_manifest.json), [errors.md](../src/idp_platform/elements/table/v1/errors.md), [CHANGELOG.md](../src/idp_platform/elements/table/v1/CHANGELOG.md) |
+| KeyValue | [`src/idp_platform/elements/key_value/v1/`](../src/idp_platform/elements/key_value/v1/) — [SKILL.md](../src/idp_platform/elements/key_value/v1/SKILL.md), [element_manifest.json](../src/idp_platform/elements/key_value/v1/element_manifest.json), [errors.md](../src/idp_platform/elements/key_value/v1/errors.md), [CHANGELOG.md](../src/idp_platform/elements/key_value/v1/CHANGELOG.md) |
+| CheckboxMarks | [`src/idp_platform/elements/checkbox_marks/v1/`](../src/idp_platform/elements/checkbox_marks/v1/) — [SKILL.md](../src/idp_platform/elements/checkbox_marks/v1/SKILL.md), [element_manifest.json](../src/idp_platform/elements/checkbox_marks/v1/element_manifest.json), [errors.md](../src/idp_platform/elements/checkbox_marks/v1/errors.md), [CHANGELOG.md](../src/idp_platform/elements/checkbox_marks/v1/CHANGELOG.md) |
+| FreeText | [`src/idp_platform/elements/free_text/v1/`](../src/idp_platform/elements/free_text/v1/) — [SKILL.md](../src/idp_platform/elements/free_text/v1/SKILL.md), [element_manifest.json](../src/idp_platform/elements/free_text/v1/element_manifest.json), [errors.md](../src/idp_platform/elements/free_text/v1/errors.md), [CHANGELOG.md](../src/idp_platform/elements/free_text/v1/CHANGELOG.md) |
+| Presence | [`src/idp_platform/elements/presence/v1/`](../src/idp_platform/elements/presence/v1/) — [SKILL.md](../src/idp_platform/elements/presence/v1/SKILL.md), [element_manifest.json](../src/idp_platform/elements/presence/v1/element_manifest.json), [errors.md](../src/idp_platform/elements/presence/v1/errors.md), [CHANGELOG.md](../src/idp_platform/elements/presence/v1/CHANGELOG.md) |
+| Handwriting | [`src/idp_platform/elements/handwriting/v1/`](../src/idp_platform/elements/handwriting/v1/) — [SKILL.md](../src/idp_platform/elements/handwriting/v1/SKILL.md), [element_manifest.json](../src/idp_platform/elements/handwriting/v1/element_manifest.json), [errors.md](../src/idp_platform/elements/handwriting/v1/errors.md), [CHANGELOG.md](../src/idp_platform/elements/handwriting/v1/CHANGELOG.md) |
+| Text | [`src/idp_platform/elements/text/v1/`](../src/idp_platform/elements/text/v1/) — [SKILL.md](../src/idp_platform/elements/text/v1/SKILL.md), [element_manifest.json](../src/idp_platform/elements/text/v1/element_manifest.json), [errors.md](../src/idp_platform/elements/text/v1/errors.md), [CHANGELOG.md](../src/idp_platform/elements/text/v1/CHANGELOG.md) |
+| Derived | [`src/idp_platform/elements/derived/v1/`](../src/idp_platform/elements/derived/v1/) — [SKILL.md](../src/idp_platform/elements/derived/v1/SKILL.md), [element_manifest.json](../src/idp_platform/elements/derived/v1/element_manifest.json), [errors.md](../src/idp_platform/elements/derived/v1/errors.md), [CHANGELOG.md](../src/idp_platform/elements/derived/v1/CHANGELOG.md) |
+
+### 4. Document type packs (logical definitions per type)
+
+A type pack is the document-type contract. The Bill of Lading pack is the complete example. Copy its layout, then swap in your own schema and rules.
+
+**Complete example — Bill of Lading v1** ([folder](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/)):
+
+| File | Role |
+|---|---|
+| [SKILL.md](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/SKILL.md) | Type extraction procedure the graph reads and never writes |
+| [schema.json](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/schema.json) | Field names, types, requiredness |
+| [rules.md](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/rules.md) | Deterministic business rules |
+| [traps.md](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/traps.md) | Known false positives |
+| [errors.md](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/errors.md) | Governed error catalog |
+| [element_contract.json](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/element_contract.json) | Which field uses which element skill |
+| [retry_policy.json](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/retry_policy.json) | Bounded retries |
+| [routing_profile.json](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/routing_profile.json) | Model / fixture routing |
+| [cells/table.json](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/cells/table.json) | Table column map for this type |
+| [cells/text.json](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/cells/text.json) | Text anchors |
+| [cells/presence.json](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/cells/presence.json) | Stamp / signature presence |
+| [cells/derived.json](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/cells/derived.json) | Derived formulas |
+| [fixture_parse_artifact.json](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/fixture_parse_artifact.json) | Offline parse fixture |
+| [fixture_expected_extraction.json](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/fixture_expected_extraction.json) | Golden extraction |
+| [README.md](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/README.md) | Pack overview |
+| [CHANGELOG.md](../src/idp_platform/domains/trade_finance/bill_of_lading/v1/CHANGELOG.md) | Version history |
+
+**Other modeled type packs** (same layout; start from `schema.json`, `element_contract.json`, `SKILL.md`):
+
+- Certificate of origin: [`trade_finance/certificate_of_origin/v1/`](../src/idp_platform/domains/trade_finance/certificate_of_origin/v1/)
+- Commercial invoice: [`trade_finance/commercial_invoice/v1/`](../src/idp_platform/domains/trade_finance/commercial_invoice/v1/)
+- Documentary credit: [`trade_finance/documentary_credit/v1/`](../src/idp_platform/domains/trade_finance/documentary_credit/v1/)
+- Insurance document: [`trade_finance/insurance_document/v1/`](../src/idp_platform/domains/trade_finance/insurance_document/v1/)
+- Packing list: [`trade_finance/packing_list/v1/`](../src/idp_platform/domains/trade_finance/packing_list/v1/)
+- Certificate of insurance: [`insurance/certificate_of_insurance/v1/`](../src/idp_platform/domains/insurance/certificate_of_insurance/v1/)
+- Unclassified fallback: [`trade_finance/unclassified/v1/`](../src/idp_platform/domains/trade_finance/unclassified/v1/)
+
+**Cross-document rule catalogs:**
+
+- Trade finance LC rules: [`domains/rule_catalogs/trade_finance/ucp_isbp_lc_v1/`](../src/idp_platform/domains/rule_catalogs/trade_finance/ucp_isbp_lc_v1/)
+- Healthcare claim scrub (second sector example): [`domains/rule_catalogs/healthcare/claim_scrub_v1/`](../src/idp_platform/domains/rule_catalogs/healthcare/claim_scrub_v1/)
+
+### 5. Database schemas (SQL to copy)
+
+Apply in version order. Each file is append-oriented; later files add learning and promotion tables without rewriting earlier ones.
+
+| Phase | Migration | Tables / purpose |
+|---|---|---|
+| M0 | [`001_initial.sql`](../src/idp_platform/storage/migrations/001_initial.sql) | `package_runs`, `execution_events` (append-only), `outbox_events` |
+| M0 | [`002_outbox_claim_fencing.sql`](../src/idp_platform/storage/migrations/002_outbox_claim_fencing.sql) | Outbox claim tokens and fencing |
+| M0 | [`003_execution_context.sql`](../src/idp_platform/storage/migrations/003_execution_context.sql) | Pinned execution context JSON |
+| M1 | [`004_learning_evidence.sql`](../src/idp_platform/storage/migrations/004_learning_evidence.sql) | `learning_evidence_events` |
+| M1 | [`005_review_gate.sql`](../src/idp_platform/storage/migrations/005_review_gate.sql) | Review gate records |
+| M1 | [`006_attempt_ledger.sql`](../src/idp_platform/storage/migrations/006_attempt_ledger.sql) | Attempt ledger |
+| M3 | [`007_packet_foundation.sql`](../src/idp_platform/storage/migrations/007_packet_foundation.sql) | Packets and packet documents |
+| M3 | [`008_document_stage_records.sql`](../src/idp_platform/storage/migrations/008_document_stage_records.sql) | Classification / segmentation stage records |
+| M4 | [`009_learning_candidates.sql`](../src/idp_platform/storage/migrations/009_learning_candidates.sql) | Draft learning candidates |
+| M3 | [`010_packet_comparison_findings.sql`](../src/idp_platform/storage/migrations/010_packet_comparison_findings.sql) | Cross-document findings |
+| M5 | [`011_evaluation_runs.sql`](../src/idp_platform/storage/migrations/011_evaluation_runs.sql) | Held-out evaluation runs |
+| M4 | [`012_field_review.sql`](../src/idp_platform/storage/migrations/012_field_review.sql) | Occurrences, decisions, adjudications |
+| M4 | [`013_learning_labels_datasets.sql`](../src/idp_platform/storage/migrations/013_learning_labels_datasets.sql) | Labels and dataset snapshots |
+| M4 | [`014_hitl_annotations.sql`](../src/idp_platform/storage/migrations/014_hitl_annotations.sql) | HITL annotation regions |
+| M4 | [`015_pattern_memory.sql`](../src/idp_platform/storage/migrations/015_pattern_memory.sql) | Pattern memory proposals |
+| M5 | [`016_release_promotion.sql`](../src/idp_platform/storage/migrations/016_release_promotion.sql) | Releases, approvals, events, freezes |
+| M5 | [`017_routing_decisions.sql`](../src/idp_platform/storage/migrations/017_routing_decisions.sql) | Shadow / canary routing decisions |
+| M5 | [`018_retention_policies.sql`](../src/idp_platform/storage/migrations/018_retention_policies.sql) | Retention policy records |
+| M5 | [`019_calibration_reports.sql`](../src/idp_platform/storage/migrations/019_calibration_reports.sql) | Calibration reports |
+| M4 | [`020_learning_candidate_document_type.sql`](../src/idp_platform/storage/migrations/020_learning_candidate_document_type.sql) | Candidate document-type binding |
+| M5 | [`021_improvement_ledger.sql`](../src/idp_platform/storage/migrations/021_improvement_ledger.sql) | Daily improvement ledger |
+| Types | [`022_tenant_document_types.sql`](../src/idp_platform/storage/migrations/022_tenant_document_types.sql) | Tenant-modeled types |
+| Learning | [`023_tenant_learning_overlays.sql`](../src/idp_platform/storage/migrations/023_tenant_learning_overlays.sql) | Tenant learning overlays |
+
+DDL is also written out, with gates, in the phase pages: [M0](m0-durable-execution-foundation.md), [M1](m1-vertical-slice-baseline.md), [M2](m2-element-harness-attribution.md), [M3](m3-packet-classification-segmentation.md), [M4](m4-adjudication-flywheel-candidates.md), [M5](m5-evaluation-gates-promotion-ops.md).
+
+### 6. Suggested copy order
+
+1. Logical contracts (`contracts/*.py`, `document_types.py`).
+2. SQL migrations 001–023, in order.
+3. Eight element skill folders.
+4. One complete type pack (Bill of Lading) including cells.
+5. Agent graph (`pipeline.py`) and worker / checkpointer / gateways.
+6. System prompts in `domain_harness.py` and `evaluation/runner.py`.
+7. Remaining type packs and rule catalogs.
+
+Keep the invariant: the graph **reads** skill files, cells, and schemas. Only an approved M5 release may change which digest is pinned. The learning plane never writes those files at runtime.
 
 The rest of this page is the technical design. Each phase also has its own full specification, linked above, which includes the same simple summary at the top.
 
