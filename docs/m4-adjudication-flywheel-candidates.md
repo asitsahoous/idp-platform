@@ -1,5 +1,7 @@
 # Milestone M4: Field Review, Adjudication Flywheel, Dataset Snapshots & Candidate Foundation
 
+> **In plain language:** M4 turns human feedback into trusted learning material. Reviewers check and fix extracted fields in a review screen. Admins then decide which fixes are reliable. The reliable ones become training examples, and suggested improvements are saved as drafts only. Nothing goes live from this phase.
+
 Milestone M4 establishes the transition from raw human feedback into governed learning assets. It delivers the **Human-in-the-Loop (HITL) Field Review Queue**, **Administrative Quality Adjudication**, the **Immutable Label Flywheel**, **Deterministic Dataset Snapshots**, and the **Learning Candidate Foundation**.
 
 ---

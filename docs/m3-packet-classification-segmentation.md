@@ -1,5 +1,7 @@
 # Milestone M3: Multi-Document Packets, Pre-Extraction Stages & Cross-Document Verification
 
+> **In plain language:** M3 handles real shipment bundles, where one file contains several documents. It records what type each part is and which page numbers it covers, then checks that the parts agree with each other, such as an invoice amount matching a letter of credit.
+
 Milestone M3 expands the IDP platform from isolated single-document processing to **Multi-Document Packet Orchestration**. It introduces explicit, immutable pre-extraction stage records for **Classification** and **Segmentation**, establishes rigorous 1-based page index preservation, and delivers **Cross-Document Verification** (such as Letter of Credit consistency checks).
 
 ---

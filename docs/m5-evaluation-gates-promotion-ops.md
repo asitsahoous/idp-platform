@@ -1,5 +1,7 @@
 # Milestone M5: Statistical Evaluation, Governed Promotion, Canary Routing & Production Operations
 
+> **In plain language:** M5 controls when an improvement is allowed to go live. It must pass a separate test set and be approved by two different admins. It then rolls out slowly, starting with a small share of traffic, and can be rolled back or automatically pulled back if problems appear. A freeze switch can stop all changes at once, and every step is recorded in a tamper-evident audit log.
+
 Milestone M5 represents the pinnacle of the continuous learning governance framework. It delivers the **Held-Out Evaluation Runner**, **Statistical Evaluation Gates**, **Calibration Verification**, **Dual-Admin Promotion Approval**, the **Governed Release State Machine**, **Deterministic Hash-Bucket Canary Routing**, **Automatic `INVALID_PIN` Demotion**, the **Emergency Learning Freeze**, and the **Cryptographically Hash-Chained Audit Export**.
 
 ---

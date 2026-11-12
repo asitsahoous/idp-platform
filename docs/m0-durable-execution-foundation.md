@@ -1,5 +1,7 @@
 # Milestone M0: Durable Execution, Storage & Audit Foundation
 
+> **In plain language:** M0 is the safety net. It makes sure every document job is written down permanently, cannot be processed twice by accident, and can resume if a worker crashes. Nothing gets lost, and there is a full history of what happened.
+
 Milestone M0 establishes the deterministic execution foundation, PostgreSQL 17 transactional state store, content-addressed artifact repository, and immutable audit log for the IDP platform. It guarantees that every document processing run executes predictably, records an append-only event stream, safely handles worker crashes and retries via lease fencing, and maintains cryptographic provenance.
 
 ---

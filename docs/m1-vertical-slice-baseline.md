@@ -1,5 +1,7 @@
 # Milestone M1: Vertical Slice Baseline & Unified Evidence Capture
 
+> **In plain language:** M1 is the first working version. It handles one document type from start to finish, a Bill of Lading. It also starts saving every human correction in a clean, permanent format, so that feedback is usable later even though nothing learns from it yet.
+
 Milestone M1 delivers the end-to-end extraction baseline for the platform's initial vertical slice—**Bill of Lading (`bill_of_lading/v1`)**—and introduces the unified, append-only **Learning Evidence Capture** protocol (`POST /v1/packages/{run_id}/learning-evidence`). It establishes the strict principle that human correction and audit evidence must be collected in a structured, immutable format from day one, even before downstream learning consumers exist.
 
 ---

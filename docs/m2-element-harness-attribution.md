@@ -1,5 +1,7 @@
 # Milestone M2: Reusable Element Harness, Declarative Contracts & Three-Layer Attribution
 
+> **In plain language:** M2 replaces one-off logic with reusable building blocks. There are 8 general skills, such as reading tables, key-value pairs, checkboxes, and handwriting. Each document type adds only its own specific rules. When something goes wrong, this structure shows whether the fault lies in a general skill, a document-specific setting, or a business rule.
+
 Milestone M2 decouples document understanding mechanics from document type business rules. It introduces the **Element Harness Registry**, the **8 Platform Element Skills**, **Type-by-Element Cells**, and the **Parser Gateway boundary**. In the continuous learning loop, M2 creates the architectural foundation for **Three-Layer Attribution**, ensuring that when a field extraction is corrected, triage targets the exact layer responsible rather than polluting generic mechanics with business semantics.
 
 ---
