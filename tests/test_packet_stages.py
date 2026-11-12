@@ -100,11 +100,11 @@ class DocumentaryCreditTests(unittest.TestCase):
     CREDIT = ("Irrevocable Documentary Credit\nApplicant: Example Importer Ltd\nBeneficiary: Example Exporter Co\n"
               "Credit Amount: USD 100,000.00\nExpiry Date: 2027-03-31").lower()
 
-    def test_the_credit_is_recognised_but_never_extractable(self):
+    def test_the_credit_is_recognised_and_extractable(self):
         from idp_platform.runtime.packet_stages import MARKERS, extraction_registered
         result = classify(self.CREDIT, tuple(sorted(MARKERS)))
         self.assertEqual((result.disposition, result.document_type_id), (StageDisposition.KNOWN, "documentary_credit"))
-        self.assertFalse(extraction_registered("documentary_credit"))
+        self.assertTrue(extraction_registered("documentary_credit"))
         self.assertFalse(extraction_registered(None))
         for registered in ALL:
             self.assertTrue(extraction_registered(registered), registered)
