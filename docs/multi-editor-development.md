@@ -1,7 +1,7 @@
 # Multi-Editor Development Protocol
 
 This repository supports work from Codex, Cursor, VS Code, and other editors.
-Every editor follows this file and `docs/application-completion-plan.md`.
+Every editor follows this file, `docs/README.md`, and `docs/learning-loop.md`. The older completion plan is archived at `docs/archive/application-completion-plan.md`.
 
 ## Start of a module
 

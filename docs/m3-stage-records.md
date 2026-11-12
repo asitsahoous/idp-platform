@@ -1,5 +1,7 @@
 # M3 classification and segmentation records
 
+> Canonical M3 overview: [m3-packet-classification-segmentation.md](m3-packet-classification-segmentation.md). This file is the HTTP and rollup increment.
+
 This increment captures explicit stage results. It does not run a classifier,
 split PDFs, create extraction runs, execute packet comparisons, or accept a
 packet. The current package upload remains canonical parse-artifact JSON.

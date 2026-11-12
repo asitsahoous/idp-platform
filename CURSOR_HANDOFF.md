@@ -18,12 +18,14 @@ uv run python scripts/verify_build_complete.py --full
 `./scripts/run_studio_mac.sh` (API + worker, one DB). Mint JWT: `uv run idp dev-token`
 with test OIDC env vars from that doc.
 
+Docs index: `docs/README.md` (open files on `main`).  
+Walkthrough: `docs/learning-loop.md`.  
 Build completion criteria: `docs/BUILD_COMPLETE.md`.  
-Platform status (strategy + engineering): `docs/platform-status-2026-11-10.md`.  
+Platform status snapshot (archived): `docs/archive/platform-status-2026-11-10.md`.  
 E2E / journeys: `docs/e2e-verification.md`, `scripts/journey_qa.py`.
 
 Optional: run `./scripts/align-local-with-github.sh` after clone or when
-Codex/Cursor paths may have diverged (see `docs/local-repo-reconciliation.md`).
+Codex/Cursor paths may have diverged (see `docs/archive/local-repo-reconciliation.md`).
 
 Cloud Agent dev (Linux VM): `.cursor/cloud-install.sh` then
 `.cursor/cloud-start.sh` (also wired in Cursor environment settings).
@@ -70,7 +72,7 @@ controlled error but passes its assertion.
 
 On 2026-11-10, the strict PostgreSQL acceptance suite is **49/49 OK** on
 `main` (routing fix, Studio/intake, registry, segment fan-out, LC packet attach). See
-`docs/2026-11-07-implementation-closure.md` and `docs/2026-11-07-idp-completion-checkpoint.md`.
+`docs/archive/2026-11-07-implementation-closure.md` and `docs/archive/2026-11-07-idp-completion-checkpoint.md`.
 CI `static` runs corpus + taxonomy verifiers; acceptance is `m0-acceptance`.
 
 ## Iron Mountain Studio continuation plan

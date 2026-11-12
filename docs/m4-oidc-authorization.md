@@ -1,5 +1,7 @@
 # M4 OIDC identity and authorization
 
+> Canonical M4 overview: [m4-adjudication-flywheel-candidates.md](m4-adjudication-flywheel-candidates.md). This file is the identity increment.
+
 Every `/v1/` request is authenticated before routing. The only tenant
 authority is the validated JWT `tenant_id` claim. `X-Tenant-ID` is not a
 route parameter and cannot change the request scope.

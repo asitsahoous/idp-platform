@@ -1,5 +1,7 @@
 # Table and Derived Executors
 
+> Canonical M2 overview: [m2-element-harness-attribution.md](m2-element-harness-attribution.md). This file is the executor increment.
+
 This module provides the first reusable runtime mechanics behind the Table
 and Derived element skills. It proves the separation required by the harness:
 the platform owns table structure and arithmetic mechanics; a type-by-element

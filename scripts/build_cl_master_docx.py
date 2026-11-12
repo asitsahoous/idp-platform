@@ -25,8 +25,8 @@ OUT = ROOT / "docs" / "IDP_Continual_Learning_Master_Guide.docx"
 ARTIFACTS = Path("/opt/cursor/artifacts")
 
 REPO = "https://github.com/asitsahoous/idp-platform"
-BRANCH = "cursor/mac-local-setup-7580"
-PR_URL = "https://github.com/asitsahoous/idp-platform/pull/40"
+BRANCH = "main"
+PR_URL = "https://github.com/asitsahoous/idp-platform"
 BLOB = f"{REPO}/blob/{BRANCH}"
 
 DRIVE_FOLDERS = {
@@ -474,7 +474,7 @@ def build() -> Path:
         ["Stratum size", "Each document type needs at least `IDP_HELDOUT_MIN_PER_TYPE` labels (default 3, minimum 1)", "INCONCLUSIVE", "IMPLEMENTED"],
         ["Calibration (model-backed releases only)", "Report with at least 50 samples, ECE at most 0.10, and at most 30 days old (`evaluation/calibration.py`)",
          "INCONCLUSIVE", "IMPLEMENTED"],
-        ["Four-score scorecard", "Proposed in `docs/scorecard-proposal.md`; not wired as a gate", "n/a", "PLANNED"],
+        ["Four-score scorecard", "Proposed in `docs/archive/scorecard-proposal.md`; not wired as a gate", "n/a", "PLANNED"],
     ], [1.5, 3.0, 1.4, 0.8])
     para(doc, "**Outcome and state.** PASS moves the release to EVALUATED. FAIL and INCONCLUSIVE both move it to INCONCLUSIVE. Evaluation is allowed "
               "only from DRAFT or INCONCLUSIVE. Approval reads the latest evaluation and requires PASS.")
@@ -669,7 +669,7 @@ def build() -> Path:
         ["Five separate evaluation sets", "PLANNED", "Two implemented"],
         ["Blind production audit sampling", "PLANNED", "Described in docs"],
         ["Monthly fine-tuning loop and model candidates", "PLANNED", "Design reference DR-6"],
-        ["Four-score scorecard as a gate", "PLANNED", "Proposal in `docs/scorecard-proposal.md`"],
+        ["Four-score scorecard as a gate", "PLANNED", "Proposal in `docs/archive/scorecard-proposal.md`"],
         ["Shadow comparison against the incumbent", "PLANNED", "Shadow only records"],
         ["Repeated-evaluation guard", "OPEN RISK", "Section 8"],
         ["Per-release monitoring metrics", "PARTIAL", "Decision counts and tripwire list only"],
@@ -702,7 +702,7 @@ def build() -> Path:
         ["Candidate foundation (M4)", f"[`docs/m4-candidate-foundation.md`]({BLOB}/docs/m4-candidate-foundation.md)"],
         ["Playground and promotion plan (M5)", f"[`docs/m5-playground-promotion-plan.md`]({BLOB}/docs/m5-playground-promotion-plan.md)"],
         ["M5 operations", f"[`docs/m5-operations.md`]({BLOB}/docs/m5-operations.md)"],
-        ["Scorecard proposal", f"[`docs/scorecard-proposal.md`]({BLOB}/docs/scorecard-proposal.md)"],
+        ["Scorecard proposal", f"[`docs/archive/scorecard-proposal.md`]({BLOB}/docs/archive/scorecard-proposal.md)"],
         ["Document type taxonomy", f"[`docs/document-type-taxonomy.md`]({BLOB}/docs/document-type-taxonomy.md)"],
         ["Rule catalog and discrepancy engine", f"[`docs/rule-catalog-and-discrepancy-engine.md`]({BLOB}/docs/rule-catalog-and-discrepancy-engine.md)"],
         ["Model reasoning allocation (development)", f"[`docs/model-reasoning-allocation.md`]({BLOB}/docs/model-reasoning-allocation.md)"],

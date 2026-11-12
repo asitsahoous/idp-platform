@@ -1,5 +1,7 @@
 # M4 candidate foundation
 
+> Canonical M4 overview: [m4-adjudication-flywheel-candidates.md](m4-adjudication-flywheel-candidates.md). This file is the candidate-draft increment.
+
 Candidate snapshots are immutable `DRAFT` records, not executable runtime
 configuration. They can be created only from stored evidence that is a GOLD
 correction or adjudication, explicitly grants `candidate_generation`, matches

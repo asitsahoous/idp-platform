@@ -4,17 +4,16 @@ Local-first, sector-neutral intelligent document processing platform. Trade Fina
 
 ## Start here
 
-- PLAN.md — build sequence and acceptance reviews
-- BUILD_LOG.md — reusable decisions and rationale
-- docs/learning-loop.md — selected agent runtime and planned learning lifecycle
-- docs/model-reasoning-allocation.md — model and reasoning allocation policy for implementation work
-- docs/model-providers.md — local model host choice and setup
-- docs/drive-index.md — metadata index of the Google Drive "IDP 2027 Strategy" folder (Drive is the source of truth)
-- `docs/code-and-build-audit-2026-11-04.md` — current honest delivery status and source-derived audit
+- [docs/README.md](docs/README.md) — documentation index (always open files on `main`)
+- [docs/learning-loop.md](docs/learning-loop.md) — walkthrough, architecture diagram, skill files, SQL, rebuild catalog
+- [docs/local-setup-mac.md](docs/local-setup-mac.md) — run Studio on a Mac
+- PLAN.md — original build sequence
+- BUILD_LOG.md — decision log
+- STATUS.md — integration notes
 
 ## Current state
 
-The local stack now has PostgreSQL-backed package intake, immutable learning-evidence capture, an append-only execution event log, a transactional outbox, lease/fencing records, durable review parking/resume, filesystem artifact storage, a FastAPI API, and a LangGraph checkpoint adapter. The first executable workflow is Trade Finance → Bill of Lading v1 over the supplied synthetic parse artifact. The API worker accepts canonical parse-artifact JSON for this first slice; it does not yet parse PDFs or images. See PLAN.md for milestone boundaries and BUILD_LOG.md for decisions.
+The stack on `main` includes durable PostgreSQL execution (M0), Bill of Lading and other Trade Finance type packs (M1), the eight-element harness (M2), packet classification/segmentation (M3), HITL review and candidate drafts (M4), and governed evaluation/promotion (M5). Studio serves `/playground`. Intake can use fixture JSON or a local Docling parser path. Details: [docs/README.md](docs/README.md).
 
 ## Planned layout
 
@@ -113,7 +112,6 @@ curl -X POST http://127.0.0.1:8000/v1/packages/<run-id>/learning-evidence \
   }'
 ```
 
-The next M3 increment provides immutable classification and segmentation result
-capture, logical packet documents with original source page references, and
-packet/document HTTP inspection. See [docs/m3-stage-records.md](docs/m3-stage-records.md)
-for the API boundary, disposition rules, and the work still deferred.
+Packet classification, segmentation, and HTTP inspection are documented in
+[docs/m3-packet-classification-segmentation.md](docs/m3-packet-classification-segmentation.md)
+and [docs/m3-stage-records.md](docs/m3-stage-records.md).

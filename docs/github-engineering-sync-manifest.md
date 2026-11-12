@@ -13,9 +13,9 @@
 
 | Local path | Drive title | Audience |
 |------------|-------------|----------|
-| `docs/platform-status-2026-11-10.md` | [Platform Status 2026-11-10](https://docs.google.com/document/d/17P-uiIeglrgpuVWGw3gaLxYjWCdR5Dxz9qHHd08DUNU/edit) | Leadership, PM, engineering |
+| `docs/archive/platform-status-2026-11-10.md` | [Platform Status 2026-11-10](https://docs.google.com/document/d/17P-uiIeglrgpuVWGw3gaLxYjWCdR5Dxz9qHHd08DUNU/edit) | Leadership, PM, engineering |
 | `docs/e2e-verification.md` | [E2E Verification Runbook](https://docs.google.com/document/d/1JO85n0Gqau4qGrVU96UQpNmAJcF6y_luunAdZ21qtRM/edit) | QA, developers |
-| `docs/drive-ux-completion-checklist.md` | [Drive UX Completion Checklist](https://docs.google.com/document/d/1ihEnIkQFKSVom_Q3BN22j0N8_Xmb0zUO8BXPub_hInQ/edit) | PM, design |
+| `docs/archive/drive-ux-completion-checklist.md` | [Drive UX Completion Checklist](https://docs.google.com/document/d/1ihEnIkQFKSVom_Q3BN22j0N8_Xmb0zUO8BXPub_hInQ/edit) | PM, design |
 | `docs/drive-ux-screen-traceability.md` | [Drive UX Screen Traceability](https://docs.google.com/document/d/1qv185q13g_kG2WdvCa_79wbER8XSkmcTwi_bbQER1Jw/edit) | PM, design |
 | `docs/drive-ux-journey-scripts.md` | [Drive UX Journey Scripts A–E](https://docs.google.com/document/d/1cwiIQ6CgGWiijRPAVLQBB-q481RC4bqB5rmyXzPAN1Y/edit) | QA, PM |
 | `docs/github-engineering-sync-manifest.md` | [GitHub Engineering Sync Manifest](https://docs.google.com/document/d/1xN93Bskr2rgWomZvBzFP_dfrTuM69Nzmm6NGXUTi3xA/edit) | Engineering leads |
@@ -26,7 +26,7 @@
 1. **Runtime behavior:** GitHub `main` (`asitsahoous/idp-platform`)
 2. **Product screens / PRD:** Drive **08 · PRD Story Screens** + **09 · Playground**
 3. **Harness architecture:** Drive **03 · Harness** Word/PDF briefs + repo `docs/architecture.md`
-4. **Status snapshots:** This manifest + dated `platform-status-YYYY-MM-DD.md` on Drive
+4. **Status snapshots:** This manifest + dated `docs/archive/platform-status-YYYY-MM-DD.md` (Drive copy may lag GitHub)
 
 ## Update procedure
 
