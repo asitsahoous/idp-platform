@@ -31,8 +31,8 @@ class RegistryIntegrityTests(unittest.TestCase):
         ids = [p.type_id for p in dt.all_document_types()]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(len(ids), 70)
-        self.assertEqual(len(dt.modeled_document_types()), 6)
-        self.assertEqual(len(dt.recognized_only_document_types()), 64)
+        self.assertEqual(len(dt.modeled_document_types()), 7)
+        self.assertEqual(len(dt.recognized_only_document_types()), 63)
         for p in dt.all_document_types():
             if p.type_id != "unclassified":
                 self.assertTrue(p.markers, p.type_id)

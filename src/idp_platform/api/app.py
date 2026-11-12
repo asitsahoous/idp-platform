@@ -15,7 +15,7 @@ from typing import Annotated, Any
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, model_validator
 
 from idp_platform.auth import Principal, principal_from_request, require_role
@@ -290,6 +290,12 @@ def _learning_authorization(principal: Principal) -> tuple[ConsentState, dict[st
     if len(recognized) != 1:
         raise HTTPException(403, "Principal must assert exactly one valid consent state")
     return recognized[0], {"candidate_generation": "candidate_generation" in principal.permissions}
+
+
+@app.get("/", include_in_schema=False)
+def studio_root() -> RedirectResponse:
+    """Open Studio UI from the default URL (browsers often request ``/``)."""
+    return RedirectResponse(url="/playground", status_code=307)
 
 
 @app.get("/healthz")

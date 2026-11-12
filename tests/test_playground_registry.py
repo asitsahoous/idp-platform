@@ -9,7 +9,7 @@ class PlaygroundRegistryTests(unittest.TestCase):
     def test_registry_counts_taxonomy(self) -> None:
         snap = build_registry_snapshot()
         self.assertGreaterEqual(snap["type_count"], 60)
-        self.assertEqual(snap["modeled_count"], 6)
+        self.assertEqual(snap["modeled_count"], 7)
         self.assertTrue(any(row["type_id"] == "commercial_invoice" for row in snap["types"]))
 
     def test_commercial_invoice_harness_detail(self) -> None:
