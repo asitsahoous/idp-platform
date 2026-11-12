@@ -1,5 +1,23 @@
 # Continuous Learning and Agent Runtime
 
+> **In plain language:** This platform processes documents, then gets better from human corrections, but only through a controlled process. The part that extracts values from documents (the runtime) never changes itself. The part that learns from mistakes (the learning plane) can only propose a change. A change goes live only after tests, two admin approvals, and a slow rollout.
+
+## How to explain this to others
+
+Think of the platform as a document-processing system that gets better over time, but only in controlled steps.
+
+- **M0: Safe foundation.** Every document job is recorded permanently, cannot be processed twice by accident, and can resume if a worker crashes. Nothing gets lost, and there is a full history of what happened. See [`m0-durable-execution-foundation.md`](m0-durable-execution-foundation.md).
+- **M1: First working version.** It handles one document type from start to finish, a Bill of Lading. It also starts saving every human correction in a clean, permanent format, so that feedback is usable later even though nothing learns from it yet. See [`m1-vertical-slice-baseline.md`](m1-vertical-slice-baseline.md).
+- **M2: Reusable building blocks.** Instead of writing separate logic for every document, it uses 8 general skills, such as reading tables, key-value pairs, checkboxes, and handwriting. Each document type then adds only its own specific rules. When something goes wrong, this structure shows whether the fault lies in a general skill, a document-specific setting, or a business rule. See [`m2-element-harness-attribution.md`](m2-element-harness-attribution.md).
+- **M3: Multi-document packets.** Real shipments come as bundles, so this phase splits and tracks them. It records which document type each part is and which page numbers it covers. It also checks that the pieces match each other, such as an invoice amount matching a letter of credit. See [`m3-packet-classification-segmentation.md`](m3-packet-classification-segmentation.md).
+- **M4: Human review and learning data.** Reviewers check and fix extracted fields in a review screen. Admins then mark those fixes as trusted or not. The trusted fixes become training examples, grouped into dataset snapshots. Suggested improvements are saved as drafts only. Nothing goes live from this phase. See [`m4-adjudication-flywheel-candidates.md`](m4-adjudication-flywheel-candidates.md).
+- **M5: Safe promotion of improvements.** A suggested improvement must pass a held-out test set, and two different admins must approve it. It then rolls out slowly, first to a small share of traffic, with the ability to roll back. If something goes wrong, it is automatically pulled back. A freeze switch can stop all changes at once. Everything is logged in a tamper-evident audit trail. See [`m5-evaluation-gates-promotion-ops.md`](m5-evaluation-gates-promotion-ops.md).
+- **After M5: Model training (later).** Only if the data supports it, the system could train a specialist model on a monthly schedule. It would have to beat the current version on cost and accuracy before going live. There is no live, continuous training.
+
+**One-line summary:** M0 keeps the records safe, M1 gets the first document working, M2 and M3 make it general and handle bundles, M4 collects trusted human corrections, and M5 lets improvements go live only after testing, approval, and gradual rollout.
+
+The rest of this page is the technical design. Each phase also has its own full specification, linked above, which includes the same simple summary at the top.
+
 This design follows the supplied Harness Architecture §§7–9 and Implementation Blueprint §14. It keeps learning outside the deterministic package runtime. The runtime only reads approved, pinned artifacts; the learning plane creates candidates and can move a pin only through a governed release.
 
 ## Agent runtime
@@ -74,6 +92,8 @@ still requires a reviewed pack and `_BINDINGS` entry. See
 
 ### Phased services and gates
 
+For a simple walkthrough of each phase, use [How to explain this to others](#how-to-explain-this-to-others) at the top of this page.
+
 Detailed specifications, skill file inventories, gates, and complete database & API schemas are documented in dedicated phase specifications:
 - **M0 Specification:** [`m0-durable-execution-foundation.md`](m0-durable-execution-foundation.md)
 - **M1 Specification:** [`m1-vertical-slice-baseline.md`](m1-vertical-slice-baseline.md)
@@ -104,9 +124,9 @@ No online weight updates are planned. Proposed operating thresholds remain confi
 
 ## Milestone boundary
 
-- M0: durable execution foundation, append-only event log, and checkpointing.
-- M1: fixture baseline plus the final correction/audit evidence record.
-- M2: reusable element harness registry, platform element skills, type-by-element cells, and parser boundary.
-- M3: classification, segmentation, immutable stage records, multi-document packet workflow, and packet-level verification.
-- M4: review queue, adjudication, label eligibility, dataset snapshots, pattern memory, and candidate drafting.
-- M5: evaluation runner, statistical gates, release promotion, canary/shadow routing, tripwires, rollback, and operations.
+- M0: Safe foundation: durable execution, append-only event log, and checkpointing.
+- M1: First working version: fixture baseline plus the final correction/audit evidence record.
+- M2: Reusable building blocks: element harness registry, platform element skills, type-by-element cells, and parser boundary.
+- M3: Multi-document packets: classification, segmentation, immutable stage records, packet workflow, and packet-level verification.
+- M4: Human review and learning data: review queue, adjudication, label eligibility, dataset snapshots, pattern memory, and candidate drafting.
+- M5: Safe promotion: evaluation runner, statistical gates, release promotion, canary/shadow routing, tripwires, rollback, and operations.
