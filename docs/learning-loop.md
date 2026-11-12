@@ -6,15 +6,15 @@ This design follows the supplied Harness Architecture §§7–9 and Implementati
 
 The platform uses LangGraph as a durable, explicit workflow runtime. Each node has a named responsibility, inputs, outputs, and bounded retry behavior. PostgreSQL checkpoints graph state; the separate business tables, append-only execution events, transactional outbox, execution leases, and immutable artifact store remain authoritative for package lifecycle and audit history.
 
-Models are called only through `ModelGateway`. A model can propose schema-bound values, but deterministic schema validation, evidence checks, and domain rules decide whether the result can advance. The graph does not let a model edit domain contracts, policies, or its own workflow. Human review will be a defined graph state/interrupt in the review milestone, not an autonomous agent escalation.
+Models are called only through `ModelGateway`. A model can propose schema-bound values, but deterministic schema validation, evidence checks, and domain rules decide whether the result can advance. The graph does not let a model edit domain contracts, policies, or its own workflow. Human review is a defined graph state/interrupt on the LangGraph checkpoint thread, not an autonomous agent escalation.
 
-The current M1 path is deterministic and does not call an LLM. Ollama with the already-installed Qwen3.5 4B MLX model is the selected local option for later comparisons; the fixture path remains the default until evaluation can compare it. No hosted model is configured.
+The default local path is deterministic and uses fixture providers. Ollama with local models (such as Qwen3.5 4B) and Docling parse adapters are supported behind explicit gateway interfaces (`ModelGateway`, `ParserGateway`) for offline evaluation and live intake; no hosted cloud model is configured by default.
 
 ## Learning loop
 
-The complete learning plane is intentionally phased. Correction evidence starts in M1; its consumers arrive later. This prevents early corrections from being recorded in an incomplete format and later being impossible to use safely.
+The complete learning plane is intentionally phased across platform milestones. Correction evidence starts in M1; its consumers and downstream governance arrive in subsequent milestones. This prevents early corrections from being recorded in an incomplete format and later being impossible to use safely.
 
-### M1 capture: implemented
+### M1 capture: unified evidence format
 
 `POST /v1/packages/{run_id}/learning-evidence` stores an immutable correction, adjudication, or blind-audit event with idempotency protection. Its fixed record includes:
 
@@ -25,10 +25,27 @@ The complete learning plane is intentionally phased. Correction evidence starts 
 
 Creating this event also adds a `LEARNING_EVIDENCE_CAPTURED` entry to the package's append-only execution history. Capture alone has no path to prompts, rules, routing, retrieval, calibration, candidate generation, or model training.
 
-The element-harness registry supplies the later candidate service with a
-pinned platform element skill and a pinned type-by-element cell for every
-declared field. A correction can therefore be attributed against the exact
-three layers it used: element, cell, and document type.
+### M2 element harness and attribution layers
+
+The element-harness registry establishes the three-layer contract structure required for modular learning:
+
+1. **Platform element skills:** 8 reusable capability snapshots (`Table`, `KeyValue`, `CheckboxMarks`, `FreeText`, `Presence`, `Handwriting`, `Text`, `Derived`) with pinned version digests and `errors.md` history.
+2. **Type-by-element cells:** narrow, scoped guidance and executor parameters for one element in one document type (e.g., column mappings or derived field formulas).
+3. **Document type contracts:** schema definition, requiredness, normalization, and business validation rules.
+
+The registry resolves all three and pins their SHA-256 digests into the package execution context. In the learning loop, this enables precise attribution: when a field extraction is corrected, triage attributes the failure to the exact layer that failed—generic element mechanics, type-cell behavior, or document-type business rules. M2 also defines the `ParserGateway` boundary to isolate parser output from downstream extraction.
+
+### M3 classification, segmentation, and packet records
+
+M3 extends the platform from single-document parse slices to multi-document packets and explicit pre-extraction stages:
+
+- **Stage records:** immutable, append-only classification and segmentation stage records (`KNOWN`, `UNKNOWN`, `AMBIGUOUS`, `FAILED`, `INCOMPLETE`) tied to durable source artifact references and 1-based original page indices.
+- **Packet completeness and verification:** multi-document packet lifecycle and set-scoped verification (e.g., Letter of Credit cross-document comparison rules).
+
+In the learning loop, M3 ensures that:
+- Misclassification errors are attributed to document-type classification markers and taxonomy onboarding rather than extraction rules.
+- Multi-page document boundary errors are captured as segmentation evidence with exact physical page bounds.
+- Cross-document verification discrepancies produce reviewer context examples without altering deterministic packet rules.
 
 ### Ownership and lineage
 
@@ -57,15 +74,13 @@ still requires a reviewed pack and `_BINDINGS` entry. See
 
 ### Phased services and gates
 
-1. **M1:** capture correction, adjudication, and blind-audit evidence in the final event format. This is implemented.
-2. **M4:** candidate-draft foundation is implemented: immutable draft records
-   can be derived from GOLD correction/adjudication evidence only when stored
-   consent and explicit permission allow it. Type-cell drafts are bound to the
-   source package's document type. Label/dataset registries, OIDC review and
-   adjudication surface remain later M4 increments. Candidate drafting may be
-   assisted; attribution and eligibility are deterministic checks.
-3. **M5:** evaluation runner, statistical evaluation, calibration registry, release/promotion service, canary control, monitoring, tripwires, rollback, and daily improvement ledger.
-4. **After M5:** evidence-gated monthly specialist-model candidate window. Fine-tuning is episodic consolidation, never online updates.
+1. **M0 (Durable Execution & Audit Foundation):** PostgreSQL 17 checkpoints, append-only execution events (`LEARNING_EVIDENCE_CAPTURED`, `EXECUTION_COMPLETED`), transactional outbox, lease/fencing, and SHA-256 artifact storage. Provides the immutable audit trail, idempotency guarantees, and run execution-context snapshots required for complete lineage.
+2. **M1 (Vertical Slice Baseline & Evidence Capture):** Single-type workflow baseline (Bill of Lading) and the unified, append-only `learning-evidence` capture contract (`POST /v1/packages/{run_id}/learning-evidence`). Captures reviewer corrections, reasons, evidence regions, consent states, permission scopes, and provenance before any downstream learning services exist.
+3. **M2 (Element Harness, Declarative Contracts & Attribution Layers):** Reusable element harness registry, 8 platform element skills, and type-by-element cells with pinned digests in execution context. Separates generic element mechanics from type semantics so candidate mining and triage can attribute corrections to the exact layer that failed. Defines the `ParserGateway` boundary to isolate parser output.
+4. **M3 (Classification, Segmentation, Packet Records & Cross-Document Verification):** Immutable classification and segmentation stage records with original 1-based page indices, multi-document packet completeness, and cross-document verification (LC packet checks). In the learning loop, isolates classification and page boundary errors from extraction errors, and captures reviewer context for multi-document discrepancy resolution.
+5. **M4 (Review Queue, Adjudication, Label Flywheel & Candidate Foundation):** Field-level HITL review surface, reviewer decisions with reason codes, administrative adjudication (GOLD, REVIEWED, WEAK, EXCLUDED, CONFLICTED), immutable label creation (CORRECT + GOLD/REVIEWED), dataset snapshots with sorted label digests (`label_set_sha256`), tenant consent and permission enforcement, and candidate draft generation across the three learning levels (`ELEMENT_SKILL`, `TYPE_ELEMENT_CELL`, `DOCUMENT_TYPE`) and pattern memory proposals.
+6. **M5 (Evaluation Gates, Promotion, Shadow/Canary Routing, Rollback & Operations):** Held-out evaluation runner with server-side outcome determination (PASS, FAIL, INCONCLUSIVE), statistical evaluation (critical escape veto, downstream decision correctness, minimum stratum size), calibration verification (ECE ≤ 0.10, samples ≥ 50, age ≤ 30 days), dual-admin approval, governed release state machine (`DRAFT`, `EVALUATED`, `INCONCLUSIVE`, `APPROVED`, `SHADOW`, `CANARY`, `ACTIVE`, `ROLLED_BACK`, `DEMOTED`), deterministic hash-bucket canary routing (0–25%), automatic `INVALID_PIN` demotion, tripwires, emergency platform learning freeze, daily improvement ledger, and hash-chained audit export.
+7. **After M5 (Fine-Tuning Loop & Model Candidates):** Evidence-gated monthly specialist-model training windows. Fine-tuning is episodic consolidation, never online updates. Group-aware splits, shadow/canary evaluation against incumbents, strict cost break-even analysis, and qualification sequence (checkbox/presence → OCR lines → table → key-value → classifier).
 
 The evaluation registry will keep five separate, lineage-grouped sets: development, regression bank, sealed acceptance, blind production audit, and challenge sets. The candidate miner cannot read sealed acceptance or canary data. An insufficient sample yields `inconclusive`; the incumbent stays active.
 
@@ -81,7 +96,9 @@ No online weight updates are planned. Proposed operating thresholds remain confi
 
 ## Milestone boundary
 
-- M0: durable execution foundation.
+- M0: durable execution foundation, append-only event log, and checkpointing.
 - M1: fixture baseline plus the final correction/audit evidence record.
-- M4: review, adjudication, label eligibility, datasets, and candidates.
-- M5: evaluation gates, promotion, replay, monitoring, and rollback.
+- M2: reusable element harness registry, platform element skills, type-by-element cells, and parser boundary.
+- M3: classification, segmentation, immutable stage records, multi-document packet workflow, and packet-level verification.
+- M4: review queue, adjudication, label eligibility, dataset snapshots, pattern memory, and candidate drafting.
+- M5: evaluation runner, statistical gates, release promotion, canary/shadow routing, tripwires, rollback, and operations.
