@@ -27,15 +27,33 @@ function idempotencyKey() {
   return String(Date.now()) + "-" + Math.random().toString(16).slice(2);
 }
 
+async function mintDevTokenIfEnabled() {
+  if (token()) return true;
+  let enabled = false;
+  try {
+    const caps = await fetch("/v1/playground/capabilities");
+    if (caps.ok) enabled = !!(await caps.json()).dev_token_enabled;
+  } catch (e) { /* stay unauthenticated */ }
+  if (!enabled) return false;
+  const response = await fetch("/v1/playground/dev-token", { method: "POST", headers: { "X-Studio-Tenant": "studio-tenant" } });
+  if (!response.ok) return false;
+  const body = await response.json();
+  sessionStorage.setItem("idp-token", body.token);
+  who.textContent = "Dev token stored (expires in " + body.expires_in_seconds + "s).";
+  return true;
+}
+
 function requirePlaygroundToken(notice) {
   if (token()) return true;
-  const msg = "Mint a dev token or paste a Bearer JWT, click Use token, then Run intake.";
+  const msg = "Mint a dev token or paste a Bearer JWT, click Use token, then run a sample.";
   if (notice) setNotice(notice, msg, true);
   else fail(new Error(msg));
   const field = document.getElementById("token");
   if (field) field.focus();
   const whoEl = document.getElementById("who");
-  if (whoEl && !whoEl.textContent) whoEl.textContent = msg;
+  if (whoEl) whoEl.textContent = msg;
+  const mint = document.getElementById("dev-token");
+  if (mint && !mint.classList.contains("hidden")) mint.focus();
   return false;
 }
 
@@ -385,20 +403,53 @@ async function showReviewQueue() {
     roadmap2027Drawer());
 }
 
-async function submitQuickRun(sampleId, status, lens) {
-  const response = await api("/v1/playground/quick-run", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey() },
-    body: JSON.stringify({ sample_id: sampleId }),
+let quickRunBusy = false;
+
+async function submitQuickRun(sampleId, status, lens, trigger) {
+  if (!sampleId) {
+    if (status) setNotice(status, "No sample is wired for this processor.", true);
+    return;
+  }
+  if (quickRunBusy) {
+    if (status) setNotice(status, "A sample is already submitting…", false);
+    return;
+  }
+  if (!(await mintDevTokenIfEnabled()) && !requirePlaygroundToken(status)) return;
+  const restore = [];
+  const markBusy = (btn, label) => {
+    if (!btn) return;
+    restore.push([btn, btn.disabled, btn.textContent]);
+    btn.disabled = true;
+    btn.textContent = label;
+  };
+  quickRunBusy = true;
+  markBusy(trigger, "Running…");
+  view.querySelectorAll("button").forEach((btn) => {
+    if (btn.textContent.trim() === "Run" || btn.textContent.trim() === "Try sample") markBusy(btn, "Running…");
   });
-  const result = await response.json();
-  if (result.intake) sessionStorage.setItem("idp-last-intake", JSON.stringify(result.intake));
-  sessionStorage.setItem("idp-session-sample", sampleId);
-  sessionStorage.setItem("idp-session-run", result.run_id);
-  if (lens) sessionStorage.setItem("idp-session-lens", lens);
-  if (status) setNotice(status, "Queued " + sampleId, false);
-  const activeLens = lens || sessionStorage.getItem("idp-session-lens") || "parse";
-  await showRun(result.run_id, activeLens);
+  try {
+    if (status) setNotice(status, "Submitting " + sampleId + " (parse can take several seconds)…", false);
+    const response = await api("/v1/playground/quick-run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey() },
+      body: JSON.stringify({ sample_id: sampleId }),
+    });
+    const result = await response.json();
+    if (!result.run_id) throw new Error("Server response missing run_id");
+    if (result.intake) sessionStorage.setItem("idp-last-intake", JSON.stringify(result.intake));
+    sessionStorage.setItem("idp-session-sample", sampleId);
+    sessionStorage.setItem("idp-session-run", result.run_id);
+    if (lens) sessionStorage.setItem("idp-session-lens", lens);
+    if (status) setNotice(status, "Queued " + sampleId + " · opening job " + short(result.run_id), false);
+    const activeLens = lens || sessionStorage.getItem("idp-session-lens") || "parse";
+    await showRun(result.run_id, activeLens);
+  } catch (error) {
+    if (status) setNotice(status, error.message, true);
+    else fail(error);
+    restore.forEach(([btn, disabled, text]) => { btn.disabled = disabled; btn.textContent = text; });
+  } finally {
+    quickRunBusy = false;
+  }
 }
 
 function howItWorksStrip() {
@@ -440,8 +491,8 @@ function tryLocalCards(samples) {
         if (drop) drop.scrollIntoView({ behavior: "smooth" });
         setNotice(status, "Use the upload dropzone below.", false);
       }),
-      invoice ? card("Invoice fixture", invoice.label, "Try extract sample", () => submitQuickRun(invoice.id, status, "extract").catch((e) => { setNotice(status, e.message, true); })) : null,
-      mixed ? card("Mixed packet", mixed.label, "Try split sample", () => submitQuickRun(mixed.id, status, "split").catch((e) => { setNotice(status, e.message, true); })) : null,
+      invoice ? card("Invoice fixture", invoice.label, "Try extract sample", (ev) => submitQuickRun(invoice.id, status, "extract", ev.currentTarget).catch((e) => { setNotice(status, e.message, true); })) : null,
+      mixed ? card("Mixed packet", mixed.label, "Try split sample", (ev) => submitQuickRun(mixed.id, status, "split", ev.currentTarget).catch((e) => { setNotice(status, e.message, true); })) : null,
       card("Browse types", "Registered types, harnesses, and model profiles (read-only).", "Open Types", () => open("Types")),
     ),
     status);
@@ -452,7 +503,7 @@ function quickRunPanel(samples) {
   const status = el("p", { class: "hint" });
   const row = el("div", { class: "tiles" }, samples.map((sample) => el("button", {
     type: "button",
-    onclick: () => submitQuickRun(sample.id, status).catch((e) => { setNotice(status, e.message, true); }),
+    onclick: (ev) => submitQuickRun(sample.id, status, null, ev.currentTarget).catch((e) => { setNotice(status, e.message, true); }),
   }, sample.label)));
   return section("Quick test samples", el("p", { class: "hint" }, "One-click governed runs using pinned fixtures (no pipeline editing)."), row, status);
 }
@@ -563,20 +614,29 @@ async function showProcessorWorkspace(processor) {
   renderTabs("Playground");
   sessionStorage.setItem("idp-session-lens", processor);
   const contract = await json("/v1/playground/contract");
-  const samples = (contract.quick_samples || []).filter((s) => s.processor === processor);
-  const defaultId = PROCESSOR_DEFAULT_SAMPLE[processor];
+  const samples = (contract.quick_samples || []).filter((s) => {
+    if (s.processor === processor) return true;
+    if (processor === "classify" && s.processor === "parse") return true;
+    return false;
+  });
+  const defaultId = PROCESSOR_DEFAULT_SAMPLE[processor] || (samples[0] && samples[0].id);
   const status = el("p", { class: "hint" });
-  const result = el("div", { class: "pane" }, el("p", { class: "hint" }, "Result appears after Run or Try sample."));
+  const result = el("div", { class: "pane" }, el("p", { class: "hint" }, "Result appears after Run sample or Try sample."));
   let pendingFile = null;
   const drop = workspaceDropzone((file) => { pendingFile = file; });
-  const runFile = async () => {
-    if (!requirePlaygroundToken(status)) return;
+  const runFile = async (trigger) => {
     if (!pendingFile) {
-      setNotice(status, "Choose a PDF or image on the dropzone first, then click Run.", true);
+      if (defaultId) {
+        await submitQuickRun(defaultId, status, processor, trigger);
+        return;
+      }
+      if (!(await mintDevTokenIfEnabled()) && !requirePlaygroundToken(status)) return;
+      setNotice(status, "Choose a PDF or image on the dropzone first, or use Run sample under Samples.", true);
       const zone = view.querySelector(".drop");
       if (zone) zone.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
+    if (!(await mintDevTokenIfEnabled()) && !requirePlaygroundToken(status)) return;
     setNotice(status, "Submitting " + pendingFile.name + "…", false);
     const body = new FormData();
     body.append("file", pendingFile);
@@ -589,9 +649,9 @@ async function showProcessorWorkspace(processor) {
   view.replaceChildren(
     el("p", { class: "breadcrumb" }, "Playground / ", processorTitle(processor)),
     el("p", {},
-      el("button", { type: "button", onclick: () => submitQuickRun(defaultId, status, processor).catch((e) => { setNotice(status, e.message, true); }) }, "Try sample"),
+      el("button", { type: "button", onclick: (ev) => submitQuickRun(defaultId, status, processor, ev.currentTarget).catch((e) => { setNotice(status, e.message, true); }) }, "Try sample"),
       " ",
-      el("button", { type: "button", onclick: () => runFile().catch((e) => { setNotice(status, e.message, true); }) }, "Run"),
+      el("button", { type: "button", onclick: (ev) => runFile(ev.currentTarget).catch((e) => { setNotice(status, e.message, true); }) }, "Run file"),
       " ",
       el("button", { type: "button", onclick: () => openApiIntegration(processor === "extract" ? "quick" : "intake", null, defaultId) }, "API Integration"),
       " ",
@@ -601,12 +661,13 @@ async function showProcessorWorkspace(processor) {
       el("div", { class: "pane" }, drop),
       el("div", { class: "pane" },
         processorConfigPanel(processor, contract),
-        samples.length ? section("Samples", el("ul", {}, samples.map((s) => el("li", {},
+        samples.length ? section("Samples", el("p", { class: "hint" }, "Each Run sample submits a pinned fixture. Parse can take several seconds."), el("ul", {}, samples.map((s) => el("li", {},
           s.label, " ",
           el("button", {
             type: "button",
-            onclick: () => submitQuickRun(s.id, status, processor).catch((e) => { setNotice(status, e.message, true); }),
-          }, "Run"))))) : null),
+            class: "sample-run",
+            onclick: (ev) => submitQuickRun(s.id, status, processor, ev.currentTarget).catch((e) => { setNotice(status, e.message, true); }),
+          }, "Run sample"))))) : el("p", { class: "hint" }, "No built-in samples for this processor.")),
       el("div", { class: "pane" }, result)),
   );
 }
@@ -819,7 +880,7 @@ function lanePane(data) {
     el("li", {}, el("strong", {}, row.stage), " · ", chip(row.disposition || "recorded"),
       row.document_type_id ? " · " + row.document_type_id : "",
       row.reason_code ? " (" + row.reason_code + ")" : "")));
-  const packetList = data.packets.length ? el("ul", { class: "timeline" },
+  const packetList = (data.packets || []).length ? el("ul", { class: "timeline" },
     data.packets.map((p) => el("li", {}, short(p.packet_id), " ", p.document_type_id, " ", chip(p.status)))) : el("p", { class: "hint" }, "Not linked to a packet.");
   const fanout = data.segment_fanout && data.segment_fanout.packet_id
     ? el("p", { class: "hint" }, "LC packet ", short(data.segment_fanout.packet_id), " · ", childIdsText(data.segment_fanout.child_run_ids))
@@ -1365,7 +1426,7 @@ async function submitUpload(event) {
 const STAGE_CLASS = { "not executed": "neutral", recorded: "teal", KNOWN: "teal", complete: "teal", "in progress": "amber" };
 
 function stageBar(stages) {
-  return el("ol", { class: "stagebar" }, stages.map((s) => el("li", { class: "stage-step " + (STAGE_CLASS[s.state] || "amber") },
+  return el("ol", { class: "stagebar" }, (stages || []).map((s) => el("li", { class: "stage-step " + (STAGE_CLASS[s.state] || "amber") },
     el("strong", {}, s.stage), el("span", {}, s.state), s.detail ? el("small", {}, s.detail) : null)));
 }
 
@@ -1459,9 +1520,11 @@ async function showRun(runId, lens) {
         intakeBanner(intakeMeta),
         section("Run " + data.run.run_id,
           el("p", {}, "Status: ", statusChip(data.run.status), " at node ", data.run.current_node || "-"),
-          ["PENDING", "RUNNING"].includes(data.run.status)
-            ? el("p", { class: "hint" }, "Jobs stay queued until the local worker is running (e.g. uv run idp worker in a second terminal).")
-            : null,
+          data.run.status === "PENDING"
+            ? el("p", { class: "hint" }, "Queued. Start the local worker if this stays PENDING (uv run idp worker).")
+            : data.run.status === "RUNNING"
+              ? el("p", { class: "hint" }, "Worker is running this job…")
+              : null,
           stageBar(data.stages)),
         packageResumePanel(runId, data.run.status, data.run.current_node),
       epic05ProvenanceSection(data.artifacts, data.pins),
@@ -1488,7 +1551,7 @@ async function showRun(runId, lens) {
 }
 
 function packetLinks(runId, data) {
-  if (!data.packets.length) return el("p", {}, "Not part of a packet.");
+  if (!(data.packets || []).length) return el("p", {}, "Not part of a packet.");
   const output = el("div", {});
   return el("div", {}, table([
     { label: "Packet", render: (p) => short(p.packet_id) }, { label: "Document type", key: "document_type_id" }, { label: "Status", key: "status" },
@@ -1639,7 +1702,7 @@ function receiptPanel(occurrence, ui) {
 
 function reviewPanel(runId, data) {
   const occurrences = data.field_occurrences;
-  const source = data.artifacts.find((a) => a.role === "source");
+  const source = (data.artifacts || []).find((a) => a.role === "source");
   const ui = (reviewUi[runId] = reviewUi[runId] || { selected: null, page: 1, receipt: null, showBoxes: true });
   const root = el("div", {});
   const ctx = { image: null, drawing: false, start: null, drawn: null, drawEnabled: false };
@@ -1653,7 +1716,7 @@ function reviewPanel(runId, data) {
     } catch (e) { fail(e); }
   } }, "Prepare review items from manifest");
 
-  const missing = data.missing_evidence.length ? el("div", { class: "exceptions" }, el("h3", {}, "Missing evidence"),
+  const missing = (data.missing_evidence || []).length ? el("div", { class: "exceptions" }, el("h3", {}, "Missing evidence"),
     data.missing_evidence.map((f) => el("div", { class: "card exception" }, el("strong", {}, f), " ", chip("exception: missing evidence", "red"),
       el("p", { class: "hint" }, "No source region was recorded, so this field cannot be reviewed against the page. Escalate it outside this screen."))))
     : null;
@@ -2189,7 +2252,7 @@ document.getElementById("dev-token").addEventListener("click", async () => {
     const body = await response.json();
     sessionStorage.setItem("idp-token", body.token);
     who.textContent = "Dev token stored (expires in " + body.expires_in_seconds + "s).";
-    await open("Process");
+    await routeFromHash().catch(() => open("Process"));
   } catch (error) { who.textContent = error.message; }
 });
 
@@ -2209,7 +2272,8 @@ window.addEventListener("hashchange", () => {
 });
 
 refreshDevTokenButton();
-if (token()) {
-  who.textContent = "Token stored for this tab only.";
-  routeFromHash().catch(() => open("Process"));
-}
+mintDevTokenIfEnabled().then((ok) => {
+  if (!ok && !token()) return;
+  if (!who.textContent) who.textContent = "Token stored for this tab only.";
+  return routeFromHash().catch(() => open("Process"));
+}).catch(fail);
