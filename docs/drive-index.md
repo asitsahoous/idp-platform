@@ -1,11 +1,13 @@
 # Google Drive Index: IDP 2027 Strategy
 
-**Last indexed:** 2026-11-06 (modified times below are UTC dates from Drive metadata)
+**Last indexed:** 2026-11-13 (folder listing originally captured 2026-11-06; engineering-sync folder rechecked 2026-11-13)
 **Root folder:** [IDP 2027 Strategy](https://drive.google.com/drive/folders/1Jid0SQGOoEuakxmWTRl3PbArAEl-Nkel)
+
+**Which Drive files are derived into this repo:** [drive-derived.md](drive-derived.md). Standing contracts extract: [standing-contracts.md](standing-contracts.md). Milestone gates: one file each, [README.md](README.md#phases-one-file-per-milestone).
 
 ## Read this first
 
-- **Drive is the source of truth for strategy files.** This page is an index only. It holds metadata (name, type, link, modified date). No file contents are copied here.
+- **Drive is the source of truth for strategy files.** This page is an index only. It holds metadata (name, type, link, modified date). No file contents are copied here except the small engineering extracts listed in [drive-derived.md](drive-derived.md).
 - **Source-of-authority ranking** (highest wins on conflict):
   1. Nov 4 alignment decisions
   2. Implementation Blueprint
@@ -97,7 +99,7 @@ Sharing was read with `get_file_permissions` on the root folder and each of the 
 | 01 · Figures | Folder | [open](https://drive.google.com/drive/folders/1n1zcJGiUQyHRVpcf-WmS3hiBhGOBZmpn) | 2026-11-04 | Architecture diagrams (PNG/SVG) |
 | 02 · Figma Import Pack | Folder | [open](https://drive.google.com/drive/folders/1WcfVDKVFqXOjEX95V3pnVr9Dv0SRKAiB) | 2026-11-04 | SVGs and README for importing diagrams into Figma |
 | 03 · Build Contract — Bill of Lading (M1) | Folder | [open](https://drive.google.com/drive/folders/1g_HMOeIASLzWdXqKcJoJexOI485YKfbf) | 2026-11-04 | M1 build contract assets (skill, schema, fixtures, rules) |
-| 04 · GitHub idp-platform engineering sync | Folder | [open](https://drive.google.com/drive/folders/1566YOAiY9PAtOXmLRclCAXAF_G2Qa7FP) | 2026-11-10 | Mirrors archived `docs/archive/platform-status-*`, E2E runbooks, Drive UX traceability from GitHub `main` — [manifest](github-engineering-sync-manifest.md) |
+| 04 · GitHub idp-platform engineering sync | Folder | [open](https://drive.google.com/drive/folders/1566YOAiY9PAtOXmLRclCAXAF_G2Qa7FP) | 2026-11-12 | Mirrors status, E2E, UX traceability, and the Continual Learning Google Doc from GitHub `main` — [manifest](github-engineering-sync-manifest.md), [derived map](drive-derived.md) |
 | API Surface Design: Stage Endpoints on a Governed Harness | DOCX | [open](https://docs.google.com/document/d/1sE0nXJmD9HsEFbyTCSGo-0T-829R-3Qi/edit?usp=drivesdk&rtpof=true&sd=true) | 2026-11-04 | API surface design for stage endpoints |
 | Architecture (markdown source).md | MD | [open](https://drive.google.com/file/d/1tgTpkFu9PWa6cCysOJEOR_jddpGKWqjy/view?usp=drivesdk) | 2026-11-05 | Markdown source of the architecture doc (Architecture v3 is likely this; unverified) |
 | Concept Note: IDP Claims Packet (One-Pager) | DOCX | [open](https://docs.google.com/document/d/1DZw_V_8e6uFknL99Bofzt6d3QdofqwRu/edit?usp=drivesdk&rtpof=true&sd=true) | 2026-11-04 | Claims packet concept one-pager |

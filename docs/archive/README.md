@@ -16,7 +16,7 @@ For current docs, start at [../README.md](../README.md) and [../learning-loop.md
 | [test-environment-setup-checkpoint.md](test-environment-setup-checkpoint.md) | Use [../local-setup-mac.md](../local-setup-mac.md) |
 | [application-completion-plan.md](application-completion-plan.md) | Plan; work is on `main` |
 | [local-repo-reconciliation.md](local-repo-reconciliation.md) | One-time editor reconciliation |
-| [scorecard-proposal.md](scorecard-proposal.md) | Proposal, not shipped contract |
+| [scorecard-proposal.md](scorecard-proposal.md) | Historical proposal; current grouping is [../evaluation-scorecard.md](../evaluation-scorecard.md) |
 | [m2-element-harness-registry.md](m2-element-harness-registry.md) | Replaced by [../m2-element-harness-attribution.md](../m2-element-harness-attribution.md) |
 | [drive-ux-alignment-final-plan.md](drive-ux-alignment-final-plan.md) | Completed Drive UX plan |
 | [drive-ux-completion-checklist.md](drive-ux-completion-checklist.md) | Completed checklist |

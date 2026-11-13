@@ -311,7 +311,7 @@ def build() -> Path:
          "`src/idp_platform/learning/tenant_overlays.py`, `storage/tenant_type_repository.py`", "IMPLEMENTED"],
         ["Closed-loop evaluation", "Mine, activate, re-score on the synthetic corpus",
          "`src/idp_platform/learning/loop.py`, `scripts/run_continual_learning_eval.py`", "IMPLEMENTED (synthetic)"],
-        ["Operations", "Metrics, hash-chained audit export, recovery report", "`src/idp_platform/api/ops.py`, `docs/m5-operations.md`", "IMPLEMENTED"],
+        ["Operations", "Metrics, hash-chained audit export, recovery report", "`src/idp_platform/api/ops.py`, `docs/m5-evaluation-gates-promotion-ops.md`", "IMPLEMENTED"],
         ["Blind audit, fine-tuning, examination agent", "Planned capabilities", "`docs/learning-loop.md`, `docs/rule-catalog-and-discrepancy-engine.md`", "PLANNED"],
     ], [1.6, 2.2, 2.2, 1.0])
 
@@ -673,7 +673,7 @@ def build() -> Path:
         ["Shadow comparison against the incumbent", "PLANNED", "Shadow only records"],
         ["Repeated-evaluation guard", "OPEN RISK", "Section 8"],
         ["Per-release monitoring metrics", "PARTIAL", "Decision counts and tripwire list only"],
-        ["Audit export hash chain", "IMPLEMENTED (per docs)", "`docs/m5-operations.md`; not re-run for this guide"],
+        ["Audit export hash chain", "IMPLEMENTED (per docs)", "`docs/m5-evaluation-gates-promotion-ops.md`; not re-run for this guide"],
         ["Strict acceptance suite", "Reported earlier", "`verify_build_complete --full` 49/49 on `main` earlier in this engagement; not re-run for this guide"],
     ], [2.6, 1.6, 2.5])
     figure(doc, "drive-fig06-two-learning-loops.png", "DR-6", "Two learning loops: a fast loop of files and memory, and a periodic fine-tuning loop (Drive figure 6). "
@@ -697,12 +697,11 @@ def build() -> Path:
     table(doc, ["Item", "Link"], [
         ["Pull request with this guide and Mac setup", f"[PR #40]({PR_URL})"],
         ["Learning loop design", f"[`docs/learning-loop.md`]({BLOB}/docs/learning-loop.md)"],
-        ["Dataset and label design (M4)", f"[`docs/m4-label-datasets.md`]({BLOB}/docs/m4-label-datasets.md)"],
-        ["Field review design (M4)", f"[`docs/m4-field-review.md`]({BLOB}/docs/m4-field-review.md)"],
-        ["Candidate foundation (M4)", f"[`docs/m4-candidate-foundation.md`]({BLOB}/docs/m4-candidate-foundation.md)"],
-        ["Playground and promotion plan (M5)", f"[`docs/m5-playground-promotion-plan.md`]({BLOB}/docs/m5-playground-promotion-plan.md)"],
-        ["M5 operations", f"[`docs/m5-operations.md`]({BLOB}/docs/m5-operations.md)"],
-        ["Scorecard proposal", f"[`docs/archive/scorecard-proposal.md`]({BLOB}/docs/archive/scorecard-proposal.md)"],
+        ["M4 review, labels, candidates, OIDC", f"[`docs/m4-adjudication-flywheel-candidates.md`]({BLOB}/docs/m4-adjudication-flywheel-candidates.md)"],
+        ["M5 evaluation, promotion, playground, ops", f"[`docs/m5-evaluation-gates-promotion-ops.md`]({BLOB}/docs/m5-evaluation-gates-promotion-ops.md)"],
+        ["Standing contracts (Drive extract)", f"[`docs/standing-contracts.md`]({BLOB}/docs/standing-contracts.md)"],
+        ["Drive → GitHub derived map", f"[`docs/drive-derived.md`]({BLOB}/docs/drive-derived.md)"],
+        ["Four-score evaluation grouping", f"[`docs/evaluation-scorecard.md`]({BLOB}/docs/evaluation-scorecard.md)"],
         ["Document type taxonomy", f"[`docs/document-type-taxonomy.md`]({BLOB}/docs/document-type-taxonomy.md)"],
         ["Rule catalog and discrepancy engine", f"[`docs/rule-catalog-and-discrepancy-engine.md`]({BLOB}/docs/rule-catalog-and-discrepancy-engine.md)"],
         ["Model reasoning allocation (development)", f"[`docs/model-reasoning-allocation.md`]({BLOB}/docs/model-reasoning-allocation.md)"],
