@@ -2,7 +2,7 @@
 
 Open this file on **`main`**: [github.com/asitsahoous/idp-platform/blob/main/docs/learning-loop.md](https://github.com/asitsahoous/idp-platform/blob/main/docs/learning-loop.md). Documentation index: [README.md](README.md).
 
-> **In plain language:** This platform processes documents, then gets better from human corrections, but only through a controlled process. The part that extracts values from documents (the runtime) never changes itself. The part that learns from mistakes (the learning plane) can only propose a change. A change goes live only after tests, two admin approvals, and a slow rollout.
+> **In plain language:** Across the IDP portfolio, strategy is three pillars (Adoption, IP, Trust). This project is the IP-pillar proving ground: a **vertical Trade Finance package** plus a **continual learning loop**. The platform processes documents, then gets better from human corrections, but only through a controlled process. The part that extracts values from documents (the runtime) never changes itself. The part that learns from mistakes (the learning plane) can only propose a change. A change goes live only after tests, two admin approvals, and a slow rollout. Portfolio mapping: [`idp-portfolio-strategy.md`](idp-portfolio-strategy.md).
 
 ## How to explain this to others
 
