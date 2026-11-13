@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build a local-first intelligent document processing platform whose runtime and contracts can serve multiple sectors. Trade Finance is the first proving workflow, beginning with the Bill of Lading (M1) build contract and expanding to multi-document packet checks. Sector support will come through versioned domain packs rather than sector-specific branches in shared runtime code.
+Build a local-first intelligent document processing platform whose runtime and contracts can serve multiple sectors. The IDP portfolio strategy is Adoption / IP / Trust; this repository is scoped to **verticalized IDP** and the **continual learning loop** under the IP pillar ([docs/idp-portfolio-strategy.md](docs/idp-portfolio-strategy.md)). Trade Finance is the product-build vertical, beginning with the Bill of Lading (M1) build contract and expanding to multi-document packet checks. Sector support will come through versioned domain packs rather than sector-specific branches in shared runtime code. The Tax GTM pack and standalone Trust SKUs are portfolio work outside this repo.
 
 ## Principles
 

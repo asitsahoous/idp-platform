@@ -1,9 +1,10 @@
 # IDP Platform
 
-Local-first, sector-neutral intelligent document processing platform. Trade Finance is the first proving workflow, starting with the supplied Bill of Lading M1 contract.
+Local-first, sector-neutral intelligent document processing platform. The **IDP portfolio** is the three strategic pillars (Adoption, IP, Trust). **This repository** is the proving project for two IP-pillar items: **verticalized IDP** (Trade Finance package) and the **continual learning loop**. Mapping: [docs/idp-portfolio-strategy.md](docs/idp-portfolio-strategy.md).
 
 ## Start here
 
+- [docs/idp-portfolio-strategy.md](docs/idp-portfolio-strategy.md) — portfolio pillars vs this repo's charter
 - [docs/README.md](docs/README.md) — documentation index (always open files on `main`)
 - [docs/learning-loop.md](docs/learning-loop.md) — walkthrough, architecture diagram, skill files, SQL, rebuild catalog
 - [docs/local-setup-mac.md](docs/local-setup-mac.md) — run Studio on a Mac

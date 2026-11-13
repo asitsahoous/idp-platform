@@ -1,6 +1,6 @@
 # Google Drive Index: IDP 2027 Strategy
 
-**Last indexed:** 2026-11-13 (folder listing originally captured 2026-11-06; engineering-sync folder rechecked 2026-11-13)
+**Last indexed:** 2026-11-13 (folder listing originally captured 2026-11-06; `01 · Strategy` and engineering-sync rechecked 2026-11-13)
 **Root folder:** [IDP 2027 Strategy](https://drive.google.com/drive/folders/1Jid0SQGOoEuakxmWTRl3PbArAEl-Nkel)
 
 **Which Drive files are derived into this repo:** [drive-derived.md](drive-derived.md). Standing contracts extract: [standing-contracts.md](standing-contracts.md). Milestone gates: one file each, [README.md](README.md#phases-one-file-per-milestone).
@@ -8,12 +8,14 @@
 ## Read this first
 
 - **Drive is the source of truth for strategy files.** This page is an index only. It holds metadata (name, type, link, modified date). No file contents are copied here except the small engineering extracts listed in [drive-derived.md](drive-derived.md).
+- **Start in `01 · Strategy` with** [READ FIRST — Three pillars mapped to the 2027 execution plan](https://docs.google.com/document/d/1QTA7TLfdpvMWKDQ8xX7HIKqfYaFS7_L6IevJDqZ62mc/edit). That doc is the map from the executive **Adoption / IP / Trust** deck onto the October thesis and PRD. Repo copy of the decision: [decisions/idp-three-pillars-mapping.md](decisions/idp-three-pillars-mapping.md).
 - **Source-of-authority ranking** (highest wins on conflict):
-  1. Nov 4 alignment decisions
-  2. Implementation Blueprint
-  3. Architecture v3
-  4. PRD
-  5. Strategy / story screens
+  1. Three-pillar executive frame (Adoption / IP / Trust) and the READ FIRST mapping
+  2. Nov 4 alignment decisions (Trade Finance first as product-build; Tax is GTM reuse)
+  3. Implementation Blueprint
+  4. Architecture v3
+  5. PRD
+  6. Story screens / older strategy decks
 - **Decisions the build depends on** are written as Markdown in `docs/decisions/`, with a link back to the Drive source.
 - **Purposes are unverified.** Every one-line purpose is inferred from the file or folder name only. No content was read. Treat each as a guess until confirmed.
 - Video entries are links only (nothing downloaded).
@@ -76,11 +78,15 @@ Sharing was read with `get_file_permissions` on the root folder and each of the 
 
 ## 01 · Strategy
 
-| Name | Type | Link | Modified | Purpose (unverified) |
+| Name | Type | Link | Modified | Purpose |
 |---|---|---|---|---|
-| IDP 2027 Strategy and Execution | GDoc | [open](https://docs.google.com/document/d/1wLaRq1v6MkbAcCh0ND1DlHkzGad2p-AQbni6GXwr8b4/edit?usp=drivesdk) | 2026-11-04 | Main strategy and execution narrative |
-| IDP 2027 Strategy Deck | PPTX | [open](https://docs.google.com/presentation/d/1s9uNUF13WdY23s10nvJpCslxxUyL-Cnb/edit?usp=drivesdk&ouid=107011635240000864480&rtpof=true&sd=true) | 2026-11-04 | Slide deck of the strategy |
-| IDP 2027 Strategy: Own the Error Budget | GDoc | [open](https://docs.google.com/document/d/1fcaiI7okz_Wyq2eda5fO89j0mov4qjE00X9Wz3LtpaI/edit?usp=drivesdk) | 2026-11-04 | Strategy thesis centred on error budgets |
+| READ FIRST — Three pillars mapped to the 2027 execution plan | GDoc | [open](https://docs.google.com/document/d/1QTA7TLfdpvMWKDQ8xX7HIKqfYaFS7_L6IevJDqZ62mc/edit?usp=drivesdk) | 2026-11-13 | **Start here.** Maps Adoption / IP / Trust onto the October thesis and PRD; records conflict resolutions |
+| IDP Strategic Pillars | GSlides | [open](https://docs.google.com/presentation/d/1_TggX_BDprXBSalGEMXKCpZhAH4r5oK0g1MPmp99ZN0/edit?usp=drivesdk) | 2026-11-13 | Current executive deck (Adoption, IP, Trust; one win per pillar by December) |
+| IDP 2027 Strategy and Execution | GDoc | [open](https://docs.google.com/document/d/1wLaRq1v6MkbAcCh0ND1DlHkzGad2p-AQbni6GXwr8b4/edit?usp=drivesdk) | 2026-11-04 | Detailed build plan: 17 feature picks, 12-epic PRD, H1 sequencing |
+| IDP 2027 Strategy Deck | PPTX | [open](https://docs.google.com/presentation/d/1s9uNUF13WdY23s10nvJpCslxxUyL-Cnb/edit?usp=drivesdk&ouid=107011635240000864480&rtpof=true&sd=true) | 2026-11-11 | 15-slide version of the October thesis (closed loop / governed records / outcome pricing). Keep; not the executive pillar names |
+| IDP 2027 Strategy: Own the Error Budget | GDoc | [open](https://docs.google.com/document/d/1fcaiI7okz_Wyq2eda5fO89j0mov4qjE00X9Wz3LtpaI/edit?usp=drivesdk) | 2026-11-11 | Strategy thesis: north star is cost per accepted page, review included |
+
+Sima Zarei’s earlier Q4 draft [IDP Strategy: The Three Strategic Pillars](https://docs.google.com/presentation/d/1gojLEVN4VsW0BM3aAd-EsCE6oW_iunKwV6577aI8B1Q/edit?usp=drivesdk) (goal “by November end”) is **not** current. Use the `01 · Strategy` deck above.
 
 ## 02 · Leadership Meetings
 
