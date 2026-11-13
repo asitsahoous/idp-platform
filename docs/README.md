@@ -71,6 +71,7 @@ Each page starts with a plain-language summary, then gates, skills, and schemas.
 - [git-workflow.md](git-workflow.md)
 - [multi-editor-development.md](multi-editor-development.md)
 - [decisions/ux-alignment-goal-seek.md](decisions/ux-alignment-goal-seek.md)
+- [decisions/idp-three-pillars-mapping.md](decisions/idp-three-pillars-mapping.md)
 
 ## Archive
 

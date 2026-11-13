@@ -68,4 +68,6 @@ Adoption and Trust portfolio wins (enterprise implementations, SI PLG, forensic 
 
 ## Source
 
-Executive alignment deck: *IDP Strategy — The Three Strategic Pillars* (2027 IDP Strategic Pillars & Priorities). This page is the GitHub mapping of that deck onto `idp-platform`.
+- Executive deck: [IDP Strategic Pillars](https://docs.google.com/presentation/d/1_TggX_BDprXBSalGEMXKCpZhAH4r5oK0g1MPmp99ZN0/edit) in Drive `01 · Strategy`.
+- Mapping onto the October thesis and PRD: [READ FIRST — Three pillars mapped to the 2027 execution plan](https://docs.google.com/document/d/1QTA7TLfdpvMWKDQ8xX7HIKqfYaFS7_L6IevJDqZ62mc/edit). Decision record: [`decisions/idp-three-pillars-mapping.md`](decisions/idp-three-pillars-mapping.md).
+- This page is the GitHub mapping of that frame onto `idp-platform` (IP pillar only: Trade Finance product-build + continual learning).
