@@ -2,6 +2,8 @@
 
 > **In plain language:** M4 turns human feedback into trusted learning material. Reviewers check and fix extracted fields in a review screen. Admins then decide which fixes are reliable. The reliable ones become training examples, and suggested improvements are saved as drafts only. Nothing goes live from this phase.
 
+This is the **single M4 specification**. Former increment notes (`m4-field-review.md`, `m4-label-datasets.md`, `m4-candidate-foundation.md`, `m4-oidc-authorization.md`) are merged into [section 6](#6-review-surface-labels-candidates-and-oidc-code).
+
 Milestone M4 establishes the transition from raw human feedback into governed learning assets. It delivers the **Human-in-the-Loop (HITL) Field Review Queue**, **Administrative Quality Adjudication**, the **Immutable Label Flywheel**, **Deterministic Dataset Snapshots**, and the **Learning Candidate Foundation**.
 
 ---
@@ -249,13 +251,54 @@ CREATE TABLE learning_candidates (
 
 ---
 
-## 6. Verification & Implementation References
+## 6. Review surface, labels, candidates, and OIDC (code)
+
+### Review plane
+
+Three separate append-only facts:
+
+1. A field occurrence ties a document field to its original value and one or more parser-grounded regions.
+2. A signed reviewer records an `ACCEPT`, `CORRECT`, `ABSTAIN`, or `ESCALATE` decision. Only `CORRECT` can contain a corrected value.
+3. A signed admin records a later quality adjudication (`GOLD`, `REVIEWED`, `WEAK`, `EXCLUDED`, or `CONFLICTED`).
+
+Every write is tenant scoped, idempotency keyed, and append-only. Reviewer and adjudicator identities come from verified OIDC `sub` claims; request bodies cannot select them. The review surface is server-rendered at `/review/packages/{run_id}` and `/playground`. It only displays stored, evidence-addressed records; all writes remain authenticated API calls. Neither a correction nor an adjudication modifies a live rule, prompt, model, route, skill, or type×element cell.
+
+### Labels and dataset snapshots
+
+`learning_labels` stores an immutable label only after an adjudicated field correction. The repository accepts `GOLD` and `REVIEWED` corrections only. Each label persists the source run, field occurrence, evidence regions, element type, and adjudication ID.
+
+`dataset_snapshots` stores a tenant-scoped, append-only `DRAFT` membership set. Its SHA-256 pin is computed over sorted label IDs, so membership—not submission order—is reproducible. Creating a dataset does not imply evaluation eligibility or deployment.
+
+### Candidate drafts
+
+Candidate snapshots are immutable `DRAFT` records, not executable runtime configuration. They can be created only from stored evidence that is a GOLD correction or adjudication, explicitly grants `candidate_generation`, matches the requested element kind, and has the required training consent.
+
+Type-by-element cell candidates are bound to the document type of the evidence's originating package run. A request cannot redirect one document type's correction to another type. Platform element candidates require platform-element-training consent and cannot name a document type.
+
+The candidate API has only create and tenant-scoped list operations. There is no endpoint to edit a candidate, write an active skill/cell, alter prompts or routes, train a model, or promote a candidate.
+
+### OIDC identity and authorization
+
+Every `/v1/` request is authenticated before routing. The only tenant authority is the validated JWT `tenant_id` claim. `X-Tenant-ID` is not a route parameter and cannot change the request scope.
+
+The verifier requires `exp`, `iss`, `aud`, `sub`, and `tenant_id`. In normal operation, configure exactly one asymmetric trust source:
+
+- `IDP_OIDC_PUBLIC_KEY_PEM` for a pinned RS256 public key; or
+- `IDP_OIDC_JWKS_URL` for an RS256 OIDC JWKS endpoint.
+
+`IDP_OIDC_TEST_MODE=true` is solely for local/test environments and requires `IDP_OIDC_HS256_TEST_KEY`; it is rejected in any other environment. The `mint_local_test_token` helper exists for deterministic development and test issuance, not as a production issuer.
+
+Corrections, review decisions, and candidate actions require a signed `reviewer` or `admin` role. Learning consent and candidate-generation permission are projected from the signed `consent` and `permissions` claims. Validation covers invalid issuer, audience, signature, missing bearer token, role denial, authenticated cross-tenant denial, and forged tenant-header invariance.
+
+---
+
+## 7. Verification & Implementation References
 
 - **Field Review Service:** `src/idp_platform/review/service.py`
 - **Adjudication Engine:** `src/idp_platform/review/adjudication.py`
 - **Dataset Snapshot Manager:** `src/idp_platform/learning/datasets.py`
 - **Candidate Generator:** `src/idp_platform/learning/candidates.py`
-- **Review & Adjudication Unit Tests:** `tests/test_field_review.py`
+- **Review / OIDC tests:** `tests/test_field_review.py`, `tests/test_oidc_jwks_and_compose.py`, `tests/test_auth.py`
 - **Dataset Snapshot Unit Tests:** `tests/test_learning_datasets.py`
 - **Acceptance Verification Command:**
   ```bash

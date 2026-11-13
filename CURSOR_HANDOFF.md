@@ -78,7 +78,7 @@ CI `static` runs corpus + taxonomy verifiers; acceptance is `m0-acceptance`.
 ## Iron Mountain Studio continuation plan
 
 Read `docs/iron-mountain-studio-build-plan.md` and
-`docs/m5-playground-promotion-plan.md` fully before making any change. The
+`docs/m5-evaluation-gates-promotion-ops.md` fully before making any change. The
 Studio plan is the source of truth for automatic intake, classify/split,
 operator/developer UX, reference-study boundaries, visual language, runtime
 contracts, module order, and acceptance gates.

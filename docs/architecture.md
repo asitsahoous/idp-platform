@@ -47,17 +47,23 @@ Shared code owns package/document/field/evidence identifiers, workflow state, st
 
 The first type pack is Trade Finance → Bill of Lading v1. Its rules must not leak into global workflow logic. The M1 graph is deterministic and does not call any model. Ollama is installed as an optional local comparison host; no external model, customer corpus, hosted parser, or cloud service is used in the first slice. PostgreSQL 17 stores business records, event history, outbox, and leases. LangGraph's checkpoint tables remain separate by responsibility. Local file artifacts live below the ignored `.data/` directory.
 
+## Drive parent architecture
+
+The full Architecture v3 markdown (~736 lines) stays on Drive: [Architecture (markdown source)](https://drive.google.com/file/d/1tgTpkFu9PWa6cCysOJEOR_jddpGKWqjy/view). This file is the **implemented** M0/M1 boundary. Standing contracts extracted from Drive: [standing-contracts.md](standing-contracts.md). What to copy vs leave on Drive: [drive-derived.md](drive-derived.md).
+
 ## Source diagrams
 
-Consult the supplied versions of:
+Local copies used by the master guide: [figures/continual-learning/README.md](figures/continual-learning/README.md).
 
-- fig1-system-architecture.svg
-- fig2-endpoint-flows.svg
-- fig3-trade-data-flow.svg
-- fig4-harness-anatomy.svg
-- fig6-learning-loops.svg
-- fig7-memory-architecture.svg
-- 11-google-cloud-deployment.svg
-- 12-state-and-memory.svg
-- 14-walkthrough-governance.svg
+Drive originals (03 · Figures), not checked into git as SVG:
+
+- [fig1-system-architecture.svg](https://drive.google.com/file/d/1bmndTrdzImOWDWJfT4L1BHvycUUtiZBl/view)
+- [fig2-endpoint-flows.svg](https://drive.google.com/file/d/1YqeAUiuleurZ_mewmdewb7UmxYyTB0Ys/view)
+- [fig3-trade-data-flow.svg](https://drive.google.com/file/d/1XBfV0jaHSeJMslnt5WNIBlNgmloa8h0p/view)
+- [fig4-harness-anatomy.svg](https://drive.google.com/file/d/1N3Z8fNWEsYJsyQ_lpe6i3Z5kXeBN3Hcx/view)
+- [fig6-learning-loops.svg](https://drive.google.com/file/d/1oqMo58BLl8dKDHXtI94UHoKjF8D6ptWS/view)
+- [fig7-memory-architecture.svg](https://drive.google.com/file/d/1p5j3fHs02iXzO72WCHzH2K7kT4Jr8Px-/view)
+- [11-google-cloud-deployment.svg](https://drive.google.com/file/d/1Bviuyns0hORzPeERfOOchonUnVxjU6oT/view)
+- [12-state-and-memory.svg](https://drive.google.com/file/d/16PxfXurS-Xv7UtYcD7GSCFvl8CAOyfWV/view)
+- [14-walkthrough-governance.svg](https://drive.google.com/file/d/1dS1QLv_ZSva5zOgSfHcg1LzbjjjjDAx4/view)
 

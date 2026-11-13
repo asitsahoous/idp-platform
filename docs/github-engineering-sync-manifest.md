@@ -20,6 +20,9 @@
 | `docs/drive-ux-journey-scripts.md` | [Drive UX Journey Scripts A–E](https://docs.google.com/document/d/1cwiIQ6CgGWiijRPAVLQBB-q481RC4bqB5rmyXzPAN1Y/edit) | QA, PM |
 | `docs/github-engineering-sync-manifest.md` | [GitHub Engineering Sync Manifest](https://docs.google.com/document/d/1xN93Bskr2rgWomZvBzFP_dfrTuM69Nzmm6NGXUTi3xA/edit) | Engineering leads |
 | `CURSOR_HANDOFF.md` | [Coding Agent Handoff](https://docs.google.com/document/d/1VT1NpKy4Dxn0WOL1eV8kOTBayRBpcAvUGKDKbdhHPAk/edit) | Cursor / Codex agents |
+| `docs/learning-loop.md` (+ HTML/Word exports) | [Continual Learning, Dataset Augmentation & Promotion Guide](https://docs.google.com/document/d/1u5YjtW_68abVa06mUp3vVld2r-mHtzbRqcGk_ZhqWD4/edit) | Engineers, reviewers |
+
+Also derived in-repo (not necessarily re-uploaded as Google Docs): [drive-derived.md](drive-derived.md), [standing-contracts.md](standing-contracts.md), [evaluation-scorecard.md](evaluation-scorecard.md), one milestone spec each for M0–M5.
 
 ## Source-of-truth hierarchy
 
@@ -38,5 +41,6 @@
 ## Not mirrored (stay in repo only)
 
 - `samples/` binaries, `tests/`, lockfiles, `.cursor/` boot scripts  
-- Large architecture markdown (`docs/architecture.md`) — use Harness **Architecture (markdown source).md** on Drive as primary narrative; link from status doc  
+- Large Architecture v3 and Implementation Blueprint markdown — stay on Drive; extracts are `docs/architecture.md` and the M0–M5 specs  
+- Strategy, interviews, competitive decks, partner HTML, story-screen PNG trees  
 - Secrets and env templates
