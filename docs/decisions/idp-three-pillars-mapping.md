@@ -23,3 +23,11 @@ The October 2026 thesis (*Own the Error Budget*) and the Strategy and Execution 
 4. **Timing.** December is the executive scoreboard. H1 2027 remains the engineering sequence for remaining PRD epics.
 
 Repo charter: [`idp-portfolio-strategy.md`](../idp-portfolio-strategy.md).
+
+Drive current written editions (October originals are archive):
+
+- [Own the Error Budget (three-pillar frame)](https://docs.google.com/document/d/1-OeOUaexfMk4G7xzJGav9KnDceiFaA-8nvLF-2hM5u8/edit)
+- [Strategy and Execution (three-pillar frame)](https://docs.google.com/document/d/1O6RaOY57y4ehm3NZg-PaUBM_i0kegDTElORvIdWLYdE/edit)
+- [Cover notes for strategy decks](https://docs.google.com/document/d/15L6B6fiBs_sLr4cIx-jNEodjRc3odREGTtFG82U8fs0/edit)
+
+Local mirrors: [`docs/strategy/`](../strategy/).

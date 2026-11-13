@@ -11,6 +11,7 @@ The IDP **portfolio** strategy is Adoption / IP / Trust. This GitHub project imp
 | Topic | File |
 |---|---|
 | Portfolio three pillars vs this repo | [idp-portfolio-strategy.md](idp-portfolio-strategy.md) |
+| Drive strategy editions (mirrors) | [strategy/README.md](strategy/README.md) |
 | Simple walkthrough, architecture diagram, skill/SQL rebuild catalog | [learning-loop.md](learning-loop.md) |
 | Runtime architecture (M0/M1 path) | [architecture.md](architecture.md) |
 | Mac / local Studio setup | [local-setup-mac.md](local-setup-mac.md) |
