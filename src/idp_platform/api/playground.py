@@ -56,6 +56,7 @@ def _jsonable(value):
 _SHELL = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Iron Mountain IDP Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/playground/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/playground/assets/playground.css"></head>
 <body><header><div><p class="brand-title">Iron Mountain <span class="brand-accent">InSight DXP</span> · IDP Studio</p>
 <p class="sub">Local-first processing · data stays on this machine</p></div>
@@ -72,12 +73,26 @@ def playground_shell() -> HTMLResponse:
     return HTMLResponse(_SHELL, headers=_SHELL_HEADERS)
 
 
+_FAVICON_SVG = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+    b'<rect width="16" height="16" rx="3" fill="#174A7E"/>'
+    b'<text x="8" y="12" text-anchor="middle" font-size="10" fill="#fff">I</text></svg>'
+)
+
+
 @router.get("/playground/assets/{name}")
 def playground_asset(name: str) -> Response:
+    if name == "favicon.svg":
+        return Response(_FAVICON_SVG, media_type="image/svg+xml", headers=_SHELL_HEADERS)
     types = {"playground.js": "text/javascript", "playground.css": "text/css"}
     if name not in types:
         raise HTTPException(404, "Not found")
     return Response((_STATIC / name).read_bytes(), media_type=types[name], headers=_SHELL_HEADERS)
+
+
+@router.get("/favicon.ico", include_in_schema=False)
+def playground_favicon() -> Response:
+    return Response(_FAVICON_SVG, media_type="image/svg+xml", headers=_SHELL_HEADERS)
 
 
 @router.get("/v1/playground/runs")
@@ -145,13 +160,22 @@ def run_detail(request: Request, run_id: UUID) -> JSONResponse:
         "field_occurrences": occurrences,
         "missing_evidence": missing_evidence,
         "stage_records": stage_records,
-        "stages": _stage_bar(stage_records, manifest_ref, extraction, occurrences, parse_ref),
+        "stages": _stage_bar(
+            stage_records, manifest_ref, extraction, occurrences, parse_ref, run_status=run.get("status")
+        ),
         "packets": state.playground.packet_links(principal.tenant_id, run_id),
         "onboarding_loop": state.playground.onboarding_loop(run_id),
     }))
 
 
-def _stage_bar(stage_records: list[dict], manifest_ref: Any, extraction: Any, occurrences: list[dict], parse_ref: Any = None) -> list[dict]:
+def _stage_bar(
+    stage_records: list[dict],
+    manifest_ref: Any,
+    extraction: Any,
+    occurrences: list[dict],
+    parse_ref: Any = None,
+    run_status: str | None = None,
+) -> list[dict]:
     """Derive stage states only from recorded evidence; anything unrecorded is 'not executed'."""
     def latest(stage: str) -> dict | None:
         rows = [r for r in stage_records if r["stage"] == stage]
@@ -160,14 +184,17 @@ def _stage_bar(stage_records: list[dict], manifest_ref: Any, extraction: Any, oc
     classification = latest("CLASSIFICATION")
     segmentation = latest("SEGMENTATION")
     decided = sum(1 for o in occurrences if o["decisions"])
+    live = run_status in {"PENDING", "RUNNING"}
+    parse_state = "recorded" if (manifest_ref or parse_ref) else ("in progress" if live else "not executed")
+    extract_state = "recorded" if extraction is not None else ("in progress" if live else "not executed")
     return [
         {"stage": "intake", "state": "recorded", "detail": "source bound"},
         {"stage": "classify", "state": classification["disposition"] if classification else "not executed",
          "detail": classification["document_type_id"] or classification["reason_code"] if classification else None},
         {"stage": "split", "state": segmentation["disposition"] if segmentation else "not executed",
          "detail": segmentation["reason_code"] if segmentation else None},
-        {"stage": "parse", "state": "recorded" if (manifest_ref or parse_ref) else "not executed", "detail": None},
-        {"stage": "extract", "state": "recorded" if extraction is not None else "not executed", "detail": None},
+        {"stage": "parse", "state": parse_state, "detail": None},
+        {"stage": "extract", "state": extract_state, "detail": None},
         {"stage": "review", "state": ("in progress" if decided < len(occurrences) else "complete") if occurrences else "not executed",
          "detail": f"{decided}/{len(occurrences)} fields decided" if occurrences else None},
         {"stage": "manifest", "state": "recorded" if manifest_ref else "not executed", "detail": None},
