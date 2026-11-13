@@ -2,6 +2,8 @@
 
 > **In plain language:** M2 replaces one-off logic with reusable building blocks. There are 8 general skills, such as reading tables, key-value pairs, checkboxes, and handwriting. Each document type adds only its own specific rules. When something goes wrong, this structure shows whether the fault lies in a general skill, a document-specific setting, or a business rule.
 
+This is the **single M2 specification**. Former increment notes (`m2-table-derived-executors.md`, `m2-checkbox-presence-executors.md`, `m2-free-text-handwriting-executors.md`) are merged into [section 6](#6-dedicated-element-executors-code).
+
 Milestone M2 decouples document understanding mechanics from document type business rules. It introduces the **Element Harness Registry**, the **8 Platform Element Skills**, **Type-by-Element Cells**, and the **Parser Gateway boundary**. In the continuous learning loop, M2 creates the architectural foundation for **Three-Layer Attribution**, ensuring that when a field extraction is corrected, triage targets the exact layer responsible rather than polluting generic mechanics with business semantics.
 
 ---
@@ -222,14 +224,44 @@ When M2 executes a package run, `package_runs.execution_context` records the exa
 
 ---
 
-## 6. Verification & Implementation References
+## 6. Dedicated element executors (code)
+
+These executors live in `src/idp_platform/elements/executors.py`. Platform skills own mechanics; type-by-element cells own mapping; the type pack owns business rules. Corrections cannot edit an active executor; they become M4/M5 candidates only.
+
+### Table and Derived
+
+The table executor accepts a type cell's explicit column mapping. It preserves cell-level evidence, ignores headers, recognizes configured total labels, and continues data rows across multiple table elements and pages. Total rows are returned as separate cross-check evidence and never become data rows.
+
+The derived executor performs deterministic decimal summation only. It needs a declared source key, a bounded scale, at least one row, and the source-column evidence. It cannot use a model or a displayed footer value as a substitute for the declared input rows.
+
+**Bill of Lading proving path:** the table cell declares the six goods columns and `TOTAL` as a cross-check label. Its derived cell declares that `gross_weight_kg` is the two-decimal sum of the goods-line weight column. The domain harness still enforces that the displayed footer must equal that sum, and retains its bounded retry trace.
+
+### Checkbox and Presence
+
+Checkbox/mark handling returns `checked`, `unchecked`, `ambiguous`, or `obscured`, with the mark region and optional parser confidence. The executor never turns ambiguity into a guessed answer.
+
+Presence handling is separate. It determines only whether an expected marked, signature, stamp, or text region is visibly present, absent, or ambiguous. A present signature or stamp is not a claim of authenticity, authority, or legal validity.
+
+The Bill of Lading presence cell declares the expected signature region, allowed canonical element kind, and its illegibility token. The generic presence executor supplies the evidence-backed presence result; the type harness retains the trade-specific legibility and endorsement rule.
+
+### Free text and handwriting
+
+The `FreeText` executor returns only the ordered `text_block` regions declared by a pinned type-by-element cell. It does not expand a search region, reorder spans, summarize, or infer a business conclusion.
+
+The `Handwriting` executor consumes only canonical `handwriting_region` lines. Each line retains its parser candidate, confidence, page, and crop box. A line below the cell-pinned threshold is an explicit abstention; it is never repaired, substituted, or promoted to a document decision.
+
+The Certificate of Insurance fixture is the second runnable domain proof (two-span coverage narrative plus one handwritten underwriter note). This remains fixture-only: the saved parse JSON is the parser boundary.
+
+---
+
+## 7. Verification & Implementation References
 
 - **Registry Implementation:** `src/idp_platform/elements/registry.py`
 - **Element Executors:** `src/idp_platform/elements/executors.py`
 - **Parser Gateway:** `src/idp_platform/parsers/gateway.py`
-- **Attribution Unit Tests:** `tests/test_m2_element_harness.py`
+- **Attribution / executor tests:** `tests/test_m2_element_harness.py`, `tests/test_table_derived_executors.py`, `tests/test_free_text_handwriting_executors.py`
 - **Acceptance Verification Command:**
   ```bash
-  python -m unittest tests/test_m2_element_harness.py
-  python scripts/verify_build_complete.py --phase m2
+  uv run python -m unittest tests.test_m2_element_harness tests.test_table_derived_executors tests.test_free_text_handwriting_executors
+  uv run python scripts/verify_build_complete.py --full
   ```

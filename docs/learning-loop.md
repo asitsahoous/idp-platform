@@ -336,6 +336,9 @@ Detailed specifications, skill file inventories, gates, and complete database & 
 - **M3 Specification:** [`m3-packet-classification-segmentation.md`](m3-packet-classification-segmentation.md)
 - **M4 Specification:** [`m4-adjudication-flywheel-candidates.md`](m4-adjudication-flywheel-candidates.md)
 - **M5 Specification:** [`m5-evaluation-gates-promotion-ops.md`](m5-evaluation-gates-promotion-ops.md)
+- **Standing contracts (Drive extract):** [`standing-contracts.md`](standing-contracts.md)
+- **Drive → GitHub map:** [`drive-derived.md`](drive-derived.md)
+- **Four-score grouping:** [`evaluation-scorecard.md`](evaluation-scorecard.md)
 
 1. **M0 (Durable Execution & Audit Foundation):** PostgreSQL 17 checkpoints, append-only execution events (`LEARNING_EVIDENCE_CAPTURED`, `EXECUTION_COMPLETED`), transactional outbox, lease/fencing, and SHA-256 artifact storage. Provides the immutable audit trail, idempotency guarantees, and run execution-context snapshots required for complete lineage. See [`m0-durable-execution-foundation.md`](m0-durable-execution-foundation.md).
 2. **M1 (Vertical Slice Baseline & Evidence Capture):** Single-type workflow baseline (Bill of Lading) and the unified, append-only `learning-evidence` capture contract (`POST /v1/packages/{run_id}/learning-evidence`). Captures reviewer corrections, reasons, evidence regions, consent states, permission scopes, and provenance before any downstream learning services exist. See [`m1-vertical-slice-baseline.md`](m1-vertical-slice-baseline.md).

@@ -2,6 +2,10 @@
 
 This is the durable decision and rationale log for the local IDP platform build. It records inputs, decisions, reasons, and open questions to make the approach repeatable; it does not attempt to reproduce private hidden chain-of-thought.
 
+## 2026-11-13 — Consolidate milestone docs + Drive extracts
+
+One spec file per milestone (M0–M5). Merged increment notes (M2 executors, M3 stage HTTP, M4 review/labels/OIDC, M5 playground/ops) into those files. Added Drive-derived `docs/drive-derived.md`, `docs/standing-contracts.md`, `docs/evaluation-scorecard.md`, and a figures README. Full Architecture v3 and Implementation Blueprint stay on Drive.
+
 ## 2026-11-10 — Strategy + engineering doc sync (GitHub ↔ Drive)
 
 Published **platform status 2026-11-10**, E2E runbook updates (49 acceptance, `journey_qa.py`), and Drive UX completion metrics on `main`. Added `docs/github-engineering-sync-manifest.md` describing which repo docs mirror to Google Drive **03 / 04 · GitHub idp-platform engineering sync**. Merged Studio fixes PRs [#34](https://github.com/asitsahoous/idp-platform/pull/34)–[#38](https://github.com/asitsahoous/idp-platform/pull/38).

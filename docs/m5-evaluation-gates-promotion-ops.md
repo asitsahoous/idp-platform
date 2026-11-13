@@ -2,6 +2,8 @@
 
 > **In plain language:** M5 controls when an improvement is allowed to go live. It must pass a separate test set and be approved by two different admins. It then rolls out slowly, starting with a small share of traffic, and can be rolled back or automatically pulled back if problems appear. A freeze switch can stop all changes at once, and every step is recorded in a tamper-evident audit log.
 
+This is the **single M5 specification**. Former increment notes (`m5-operations.md`, `m5-playground-promotion-plan.md`) are merged into [section 6](#6-local-playground-promotion-loop-and-operations-code).
+
 Milestone M5 represents the pinnacle of the continuous learning governance framework. It delivers the **Held-Out Evaluation Runner**, **Statistical Evaluation Gates**, **Calibration Verification**, **Dual-Admin Promotion Approval**, the **Governed Release State Machine**, **Deterministic Hash-Bucket Canary Routing**, **Automatic `INVALID_PIN` Demotion**, the **Emergency Learning Freeze**, and the **Cryptographically Hash-Chained Audit Export**.
 
 ---
@@ -269,7 +271,39 @@ CREATE TABLE improvement_ledger_entries (
 
 ---
 
-## 6. Post-M5 Fine-Tuning Qualification
+## 6. Local playground, promotion loop, and operations (code)
+
+### Playground (shipped)
+
+Serve `/playground` from FastAPI (server-rendered; no separate frontend build). The loop on a laptop is:
+
+`upload → parse/extract → inspect evidence → HITL correct/annotate → adjudicate → label/dataset → candidate → held-out evaluation → approve → shadow/canary → rollback/demote`.
+
+No hosted-model API, cloud document transfer, automatic runtime mutation, or automatic promotion is in scope. Persist every annotation as a *new* append-only evidence region. Original extraction and evidence never change. Pattern discovery may create a reviewable governed candidate only.
+
+Studio product detail: [iron-mountain-idp-studio-product.md](iron-mountain-idp-studio-product.md) and [iron-mountain-studio-build-plan.md](iron-mountain-studio-build-plan.md).
+
+### Four-score evaluation (never blended)
+
+The evaluation UI and APIs keep four separate scores. A weighted blend is forbidden because a good accuracy number could hide a critical escape. Full grouping: [evaluation-scorecard.md](evaluation-scorecard.md).
+
+### Operations
+
+**Logs.** JSON lines on stdout (`IDP_LOG_LEVEL`). Each request logs `request_id` (echoed as `X-Request-ID`), the route template, status, duration, `run_id` when the path names a run/package, and a 12-character hash of the tenant. Tokens, document values and clear tenant IDs are never logged.
+
+**Metrics.** `GET /metrics` (Prometheus text): `idp_http_requests_total{method,route,status}` and duration histograms. Labels are route templates and status classes only.
+
+**Audit export.** `GET /v1/audit/export` (admin) or `idp audit-export --tenant T --output F`. NDJSON of governance records only. Each line embeds the previous line's SHA-256; verify with `--verify`.
+
+**Retention.** `POST/GET /v1/retention-policies`. Policy records are append-only; they drive a **report-only** eligibility count. Nothing deletes evidence. Legal hold forces zero purge-eligible records.
+
+**Recovery.** `GET /v1/ops/recovery` or `idp recovery-report` lists stale `PENDING`/`RUNNING` runs without a live lease and unpublished outbox rows. It is read-only. Backups: [local-backup-restore.md](local-backup-restore.md).
+
+**Compose.** `docker compose up --build` after copying `deploy/compose.env.example` to `.env`. Services: Postgres, API, worker, shared artifact volume, in-network Ollama, Prometheus. The API runs real OIDC validation.
+
+---
+
+## 7. Post-M5 Fine-Tuning Qualification
 
 After M5, model weight fine-tuning is supported as an episodic, monthly consolidation loop (never live online training). To qualify for training:
 1. **Qualification Sequence:**
@@ -281,7 +315,7 @@ After M5, model weight fine-tuning is supported as an episodic, monthly consolid
 
 ---
 
-## 7. Verification & Implementation References
+## 8. Verification & Implementation References
 
 - **Evaluation Runner:** `src/idp_platform/evaluations/runner.py`
 - **Release Promotion Engine:** `src/idp_platform/releases/promotion.py`

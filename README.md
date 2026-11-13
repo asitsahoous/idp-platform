@@ -114,5 +114,4 @@ curl -X POST http://127.0.0.1:8000/v1/packages/<run-id>/learning-evidence \
 ```
 
 Packet classification, segmentation, and HTTP inspection are documented in
-[docs/m3-packet-classification-segmentation.md](docs/m3-packet-classification-segmentation.md)
-and [docs/m3-stage-records.md](docs/m3-stage-records.md).
+[docs/m3-packet-classification-segmentation.md](docs/m3-packet-classification-segmentation.md).

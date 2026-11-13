@@ -23,6 +23,9 @@ The IDP **portfolio** strategy is Adoption / IP / Trust. This GitHub project imp
 | Routing complexity | [model-routing-complexity.md](model-routing-complexity.md) |
 | LC / discrepancy rules | [rule-catalog-and-discrepancy-engine.md](rule-catalog-and-discrepancy-engine.md) |
 | Google Drive source index | [drive-index.md](drive-index.md) |
+| Drive → GitHub derived map | [drive-derived.md](drive-derived.md) |
+| Standing contracts (report, domain pack, packet proof, forensic signal) | [standing-contracts.md](standing-contracts.md) |
+| Four-score evaluation grouping | [evaluation-scorecard.md](evaluation-scorecard.md) |
 | Drive ↔ GitHub sync | [github-engineering-sync-manifest.md](github-engineering-sync-manifest.md) |
 | Shareable HTML / Word master guide | [IDP_Continual_Learning_Master_Guide.html](IDP_Continual_Learning_Master_Guide.html), [IDP_Continual_Learning_Master_Guide.docx](IDP_Continual_Learning_Master_Guide.docx) |
 
@@ -30,16 +33,18 @@ The HTML/Word guides are exports. If they disagree with `learning-loop.md`, trus
 
 ## Phases (one file per milestone)
 
-Each page starts with a plain-language summary, then gates, skills, and schemas.
+Each page starts with a plain-language summary, then gates, skills, schemas, and the code that used to live in separate increment notes.
 
-| Phase | Canonical spec | Extra implementation notes |
-|---|---|---|
-| M0 Durable execution | [m0-durable-execution-foundation.md](m0-durable-execution-foundation.md) | — |
-| M1 Vertical slice + evidence | [m1-vertical-slice-baseline.md](m1-vertical-slice-baseline.md) | — |
-| M2 Element harness | [m2-element-harness-attribution.md](m2-element-harness-attribution.md) | [table/derived](m2-table-derived-executors.md), [checkbox/presence](m2-checkbox-presence-executors.md), [free-text/handwriting](m2-free-text-handwriting-executors.md) |
-| M3 Packets and stages | [m3-packet-classification-segmentation.md](m3-packet-classification-segmentation.md) | [HTTP stage records](m3-stage-records.md) |
-| M4 Review and candidates | [m4-adjudication-flywheel-candidates.md](m4-adjudication-flywheel-candidates.md) | [field review](m4-field-review.md), [labels](m4-label-datasets.md), [candidates](m4-candidate-foundation.md), [OIDC](m4-oidc-authorization.md) |
-| M5 Evaluation and promotion | [m5-evaluation-gates-promotion-ops.md](m5-evaluation-gates-promotion-ops.md) | [operations](m5-operations.md), [playground plan](m5-playground-promotion-plan.md) |
+| Phase | Spec |
+|---|---|
+| M0 Durable execution | [m0-durable-execution-foundation.md](m0-durable-execution-foundation.md) |
+| M1 Vertical slice + evidence | [m1-vertical-slice-baseline.md](m1-vertical-slice-baseline.md) |
+| M2 Element harness + executors | [m2-element-harness-attribution.md](m2-element-harness-attribution.md) |
+| M3 Packets, stages, HTTP | [m3-packet-classification-segmentation.md](m3-packet-classification-segmentation.md) |
+| M4 Review, labels, candidates, OIDC | [m4-adjudication-flywheel-candidates.md](m4-adjudication-flywheel-candidates.md) |
+| M5 Evaluation, promotion, playground, ops | [m5-evaluation-gates-promotion-ops.md](m5-evaluation-gates-promotion-ops.md) |
+
+Merged increment filenames (do not recreate): `m2-table-derived-executors.md`, `m2-checkbox-presence-executors.md`, `m2-free-text-handwriting-executors.md`, `m3-stage-records.md`, `m4-field-review.md`, `m4-label-datasets.md`, `m4-candidate-foundation.md`, `m4-oidc-authorization.md`, `m5-operations.md`, `m5-playground-promotion-plan.md`.
 
 ## Studio / product
 
