@@ -178,4 +178,5 @@ Non-negotiable guardrails for every artifact you generate:
 Next Tasks to Execute:
 1. Decompose EPIC-1.1..1.3, EPIC-2.1..2.3, and EPIC-3.1..3.2 stories (S01–S27) into engineering sub-stories with Gherkin acceptance criteria, API contracts, and Jira CSV import rows matching the depth of EPIC-3.3 (S28-1..S28-7).
 2. Scaffold the Python FastAPI reference service for POST /v1/idp/cross-doc/analyze, PATCH /v1/idp/cases/{case_id}/events (with ETag If-Match 409 handling & dirty-node DAG recalculation), and POST /v1/idp/cross-doc/feedback backed by PostgreSQL (PG_TRGM + KLEAR tables) and Apache Age Cypher queries.
-3. Build the React + TypeScript UI components for DXP Designer Rule Studio and DXP Runtime 5-Bucket Dual-BBox HITL Workspace. suite_v2_02_Master_Execution_Tracker_and_Jira_Import_IDP_2027_Master_Execution_Tracker_and_Jira_Import_V2.xlsx
+3. Build the React + TypeScript UI components for DXP Designer Rule Studio and DXP Runtime 5-Bucket Dual-BBox HITL Workspace (reference: Master Execution Tracker V2 xlsx in Project uploads).
+```
