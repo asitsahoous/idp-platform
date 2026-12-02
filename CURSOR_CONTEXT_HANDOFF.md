@@ -47,9 +47,9 @@ Shift InSight IDP from a raw extraction feature into **Measured, Auditable Excep
 
 ---
 
-## 3. Complete Reconciled 2027 Backlog (3 Pillars · 9 Epics · 35 Stories · 509 PD)
+## 3. Complete Reconciled 2027 Backlog (3 Pillars · 14 Epics · 55 Stories · 696 PD)
 
-### Pillar 01: Adoption & Distribution (184 PD across 12 Stories)
+### Pillar 01: Adoption & Distribution (core EPIC-1.1–1.3 + **1.4 internal adoption** S30–S49)
 - **EPIC-1.1: Deployment Toolkit & Scale (88 PD)** — *Win Gate: 2nd deployment effort drops >=50% + >=1 SI partner delivers on toolkit*
   - `S01` (20 PD, 2.4, Vamsi): Standalone AI Processor Application (`DXP-29589` spillover; runs stateless REST/batch without DXP ECM repo).
   - `S02` (15 PD, 2.4, Platform/DevOps): Deployment Toolkit v1 (SHA-256 versioned tenant bundles, KL-divergence drift detection, `<5s` rollback).
@@ -98,6 +98,18 @@ Shift InSight IDP from a raw extraction feature into **Measured, Auditable Excep
   - `S28-6` (16 PD, 2.4, Praneeth/Platform): Reactive Dirty-Node Delta Rerun Orchestrator (`PATCH /v1/idp/cases/{id}/events`, `<400ms` SLA, `If-Match` HTTP `409` optimistic locking, `Idempotency-Key`) & `POST /v1/idp/cross-doc/feedback`.
   - `S28-7` (20 PD, 2.4–3.0, UI/Full-Stack): DXP Designer Rule/Learning Studio (`UI_01`, `UI_05`) & DXP Runtime 5-Bucket Dual-BBox HITL Workspace (`UI_02`–`UI_04`).
   - `S29` (10 PD, 3.0, Trust/Solutions): Blind Prevalence-Calibrated Forensic Partner Bake-Off (Resistant AI / Inscribe / Socure; Iron Verify excluded).
+
+### 1.4 Internal adoption & large internal programs (S30–S49 · EPIC-1.4–1.8)
+
+> **Reframed 2026-12-02:** Former Pillar 04 stories roll under **Pillar 01** so regional leads and large internal programs (SCB, Wells Fargo, Insignia, Sedgwick, APAC/LATAM) can use **DXP as IDP** without custom one-offs. Two *new* flagship deployments remain on **`S03`** / **`S05`**; **existing** customer commitments surface as prioritized platform gaps in this epic set. Full tables: `docs/internal-adoption-backlog.md`.
+
+- **EPIC-1.4 (multi-tenant & ops):** Conductor UI for support (`S30`), capacity calculator (`S31` PD TBD), uploader throttling visibility (`S32`), tenant throughput dashboard (`S33`). **Overlap:** **`S03`**, **`S05`**.
+- **EPIC-1.5 (IPA triggers):** Custom context states (`S34`), field-scoped metadata triggers for SCB/Insignia (`S35`), doc-type filters (`S36`), HAL wait-task platform node in 2.3.p2 (`S37`). **Overlap:** **`S21`**.
+- **EPIC-1.6 (RFP document automation):** 2.3 custom eForms (`S38` ~2 sprints), HTML→DOCX (`S39`), LLM flow diagram embed (`S40`), Appraise inline DOCX (**contracting**, `S41`).
+- **EPIC-1.7 (LATAM HITL extensibility — Pravin):** Table columns, validations, bbox disable, exceptions-only view, admin/labeler, configurable extract/split (`S42`–`S47`). **Overlap:** **`S28-7`**.
+- **EPIC-1.8 (2.4 customer commitments):** Wells Fargo HITL/SLM (`S48` PD TBD), SCB OpenDecision/JEv + Insignia **DXP-36610/DXP-36772** + Sedgwick platform IDP (`S49` PD TBD). **Overlap:** **`S27`**, Sedgwick **`S03`** (Rajesh/**Amudha**/FDE).
+
+**Stakeholder priority:** **Paras Bansal**, **Ajay**, **Rajesh**, **Anand**, **Pravin Jesudas**, **Amudha** (see `preferences.md`).
 
 ---
 
