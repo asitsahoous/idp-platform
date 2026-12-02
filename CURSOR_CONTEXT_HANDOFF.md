@@ -99,6 +99,18 @@ Shift InSight IDP from a raw extraction feature into **Measured, Auditable Excep
   - `S28-7` (20 PD, 2.4–3.0, UI/Full-Stack): DXP Designer Rule/Learning Studio (`UI_01`, `UI_05`) & DXP Runtime 5-Bucket Dual-BBox HITL Workspace (`UI_02`–`UI_04`).
   - `S29` (10 PD, 3.0, Trust/Solutions): Blind Prevalence-Calibrated Forensic Partner Bake-Off (Resistant AI / Inscribe / Socure; Iron Verify excluded).
 
+### 3.1 Pillar 04 — Regional Delivery & DXP Platform Enablement (S30–S49 · EPIC-4.1–4.5)
+
+> **Added 2026-12-02** from APAC requirements (Paras/Jiji/Balaji) and `2.4 IDP Items` customer tabs. Core **S01–S29** unchanged. Full tables: Project store `docs/apac-2.4-regional-backlog.md`.
+
+- **EPIC-4.1 (APAC multi-tenant & ops):** Conductor UI for support (`S30`), capacity calculator (`S31` PD TBD), uploader throttling visibility (`S32`), tenant throughput dashboard (`S33`). **Overlap:** deployment/VPC **`S03`**, **`S05`**.
+- **EPIC-4.2 (IPA triggers):** Custom context states (`S34`), field-scoped metadata triggers for SCB/Insignia (`S35`), doc-type filters (`S36`), HAL wait-task platform node in 2.3.p2 (`S37`). **Overlap:** **`S21`**.
+- **EPIC-4.3 (RFP document automation):** 2.3 custom eForms (`S38` ~2 sprints), HTML→DOCX (`S39`), LLM flow diagram embed (`S40`), Appraise inline DOCX (**contracting**, `S41`).
+- **EPIC-4.4 (LATAM HITL extensibility — Pravin):** Table columns, validations, bbox disable, exceptions-only view, admin/labeler, configurable extract/split (`S42`–`S47`). **Overlap:** **`S28-7`**.
+- **EPIC-4.5 (2.4 customer commitments):** Wells Fargo HITL/SLM (`S48` PD TBD), SCB OpenDecision/JEv + Insignia **DXP-36610/DXP-36772** + Sedgwick platform IDP (`S49` PD TBD). **Overlap:** redaction **`S27`**, Sedgwick **`S03`**.
+
+**Stakeholder priority:** Pravin Jesudas, Paras Bansal, Rajesh, Anand (see Project `preferences.md`).
+
 ---
 
 ## 4. Technical Architecture Reference (EPIC-3.3 & Trade Finance Flagship)
