@@ -106,3 +106,8 @@ Before treating local recovery as operationally proven, perform a user-approved 
 - Learning loop end to end on synthetic fixtures: tests/acceptance/test_m5_learning_loop.py.
 - Docling could not be run on this machine (fails safe / appears to need model downloads); image/PDF parse unverified.
 - Caution: M0 durability tests assume no foreign pending outbox events in the acceptance DB; use a fresh idp_acceptance_* DB after ad-hoc runs.
+
+## Confidence Engine (V4.2) checkpoint (2026-12-08)
+- Implemented V4.2 raw confidence signals and immutable `Candidate` SHA-256 digest binding (`src/idp_platform/evaluation/confidence_signals.py`), L2 logistic estimator + monotone `ScalarCalibrator` + exact Clopper–Pearson certification + fail-closed `certify_decision` (`src/idp_platform/evaluation/confidence_engine.py`), and portable `idp.score-artifact/1` `SHADOW_ONLY` scoring (`src/idp_platform/evaluation/score_artifact.py`).
+- Fixed null-retry confidence overwrite in `src/idp_platform/providers/domain_harness.py` and added `P0-04A` packet splitting hard zero-gates (`evaluate_packet_split_gates`) in `src/idp_platform/runtime/packet_stages.py`.
+- Documented in `docs/confidence-engine.md` and `docs/evaluation-scorecard.md`; verified with `tests/test_confidence_engine.py` and `tests/test_calibration_and_cost.py` (11/11 passing).

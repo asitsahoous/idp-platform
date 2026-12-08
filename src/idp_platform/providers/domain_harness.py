@@ -505,10 +505,7 @@ class RoutedDomainHarness:
             provider_ref = response.provider_reference
             usage = dict(response.usage)
             confidence = _extract_confidence(response.output)
-            if confidence is not None:
-                self._field_confidences[field_id] = confidence
-            elif field_id in self._field_confidences:
-                del self._field_confidences[field_id]
+            kept_prior_value = False
             if "normalized_value" in response.output:
                 prior = extraction.get(field_id, {})
                 prior_ev = list(prior.get("evidence", []))
@@ -517,6 +514,7 @@ class RoutedDomainHarness:
                 if norm_val is None and prior.get("normalized_value") is not None and prior_ev:
                     norm_val = prior["normalized_value"]
                     resolved_ev = prior_ev
+                    kept_prior_value = True
                 else:
                     resolved_ev = _resolve_grounded_evidence(
                         parse_artifact, response.output, norm_val, prior_ev
@@ -537,6 +535,12 @@ class RoutedDomainHarness:
                     "null_reason": "missing_source_element",
                     "evidence": [],
                 }
+            if kept_prior_value:
+                confidence = self._field_confidences.get(field_id)
+            elif confidence is not None:
+                self._field_confidences[field_id] = confidence
+            elif field_id in self._field_confidences:
+                del self._field_confidences[field_id]
             report = (
                 self.calibration_reports.get(selection.model_profile)
                 or self.calibration_reports.get(response.provider_reference)

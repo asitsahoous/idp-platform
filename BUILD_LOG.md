@@ -507,3 +507,12 @@ The phase-by-phase implementation plan is in PLAN.md. Append entries here as mea
 - `scripts/verify_build_complete.py` runs static gates; `--full` adds `run_m0_acceptance.py`.
 - `STATUS.md` *Current integration* block marks roadmap closed on `main`.
 
+## 2026-12-08 — V4.2 Confidence Engine signals, certification, and P0-04A split gates
+
+- Added `src/idp_platform/evaluation/confidence_signals.py` (`Candidate` SHA-256 digest binding, `token_signals`, `verify_quote`, `agreement`, `field_correct`, `class_correct`, `attach_score`, `score_matches`).
+- Added `src/idp_platform/evaluation/confidence_engine.py` (`LogisticEstimator`, monotone `ScalarCalibrator` for `identity`/`platt`/`beta`/`isotonic`, exact `clopper_pearson_upper`, `choose_threshold`, `evaluate_policy`, `Certificate`, fail-closed `certify_decision`).
+- Added `src/idp_platform/evaluation/score_artifact.py` (`idp.score-artifact/1` JSON export and `SHADOW_ONLY` out-of-band digest-verified scoring).
+- Fixed null-retry confidence overwrite bug in `src/idp_platform/providers/domain_harness.py` so falling back to attempt 1's value preserves attempt 1's confidence.
+- Added `evaluate_packet_split_gates` (`P0-04A` hard packet zero-gates) in `src/idp_platform/runtime/packet_stages.py`.
+- Added unit tests in `tests/test_confidence_engine.py` and documentation in `docs/confidence-engine.md` and `docs/evaluation-scorecard.md`.
+

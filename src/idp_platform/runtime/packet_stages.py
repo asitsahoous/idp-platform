@@ -213,6 +213,70 @@ def split_pages(
     return segments, (None if segments else "no_pages")
 
 
+def evaluate_packet_split_gates(
+    pages: tuple[int, ...] | list[int],
+    segments: list[dict[str, Any]],
+    *,
+    declared_page_counts: dict[int, int] | None = None,
+    claimant_ids: dict[int, str] | None = None,
+) -> dict[str, Any]:
+    """P0-04A all-or-review hard zero-gates for packet-level page-stream splitting.
+
+    Every gate must pass for ``SPLIT_PACKET``; any violation fails closed to ``REVIEW_REQUIRED``.
+    """
+    failed_gates: list[str] = []
+    expected_pages = sorted(pages)
+    if not expected_pages or not segments:
+        failed_gates.append("empty_packet_or_segments")
+        return {
+            "passed": False,
+            "disposition": "REVIEW_REQUIRED",
+            "failed_gates": failed_gates,
+        }
+
+    assigned: list[int] = []
+    for idx, seg in enumerate(segments):
+        seg_pages = list(seg.get("pages", []))
+        if not seg_pages:
+            failed_gates.append(f"empty_segment:{idx}")
+            continue
+        if seg_pages != sorted(seg_pages) or any(
+            seg_pages[i + 1] != seg_pages[i] + 1 for i in range(len(seg_pages) - 1)
+        ):
+            failed_gates.append(f"non_contiguous_segment:{idx}")
+        assigned.extend(seg_pages)
+
+        if declared_page_counts:
+            declared = [
+                declared_page_counts[p]
+                for p in seg_pages
+                if p in declared_page_counts and declared_page_counts[p] is not None
+            ]
+            if declared and any(d != len(seg_pages) for d in declared):
+                failed_gates.append(f"declared_page_count_mismatch:{idx}")
+
+        if claimant_ids:
+            seg_claimants = {
+                claimant_ids[p].strip()
+                for p in seg_pages
+                if p in claimant_ids and claimant_ids[p] and claimant_ids[p].strip()
+            }
+            if len(seg_claimants) > 1:
+                failed_gates.append(f"mixed_claimant_coherence:{idx}")
+
+    if len(assigned) != len(set(assigned)):
+        failed_gates.append("duplicate_page_assignment")
+    if sorted(set(assigned)) != expected_pages:
+        failed_gates.append("incomplete_or_extra_page_coverage")
+
+    passed = not failed_gates
+    return {
+        "passed": passed,
+        "disposition": "SPLIT_PACKET" if passed else "REVIEW_REQUIRED",
+        "failed_gates": failed_gates,
+    }
+
+
 def _provenance(parse_artifact: dict[str, Any], detail: dict[str, Any]) -> dict[str, object]:
     return {"provider": "local-marker-rules", "version": CLASSIFIER_VERSION,
             "parse_artifact_id": parse_artifact.get("artifact_id"), "source_sha256": parse_artifact.get("source_sha256"),
