@@ -16,6 +16,19 @@ Local-first, sector-neutral intelligent document processing platform. The **IDP 
 
 The stack on `main` includes durable PostgreSQL execution (M0), Bill of Lading and other Trade Finance type packs (M1), the eight-element harness (M2), packet classification/segmentation (M3), HITL review and candidate drafts (M4), and governed evaluation/promotion (M5). Studio serves `/playground`. Intake can use fixture JSON or a local Docling parser path. Details: [docs/README.md](docs/README.md).
 
+## IDP 2027 UI-only prototype (static)
+
+Clickable Iron Mountain InSight DXP IDP 2027 walkthrough: 6 product surfaces, 5 personas, and all 12 PRD epics (66 story journeys). All data is mocked in the frontend. There is no backend.
+
+```sh
+npm install
+npm run dev      # http://127.0.0.1:5173
+npm run build    # static files in dist/
+npm run preview  # http://127.0.0.1:4173
+```
+
+`dist/` is a static site (Vite). Serve that folder from any static host. Primary nav: Playground, Review, Router/Rules, Eval/Flywheel, Trust, Commercials/Partner, plus the Epic catalog (`#/epics/1` … `#/epics/12/12.4`).
+
 ## Planned layout
 
 - src/idp_platform/api/ — local API boundary
