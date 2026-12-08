@@ -14,7 +14,7 @@ The four scores are always shown side by side, each with its own pass / inconclu
 |---|---|---|---|---|
 | 1 | **Extraction quality** | Are the values right and grounded? | `field_exact_match`, `evidence_element_id_agreement`, `field_completeness`, omission and fabrication counts (reported separately) | Evidence agreement is element-id agreement, not geometry/quote grounding |
 | 2 | **Escape safety** | Did anything that needed a human slip through? | `critical_escape`, `exception_detection`, `downstream_decision_correct`, stratified by document type on the held-out gate | High-consequence slices still need an explicit false-accept bound before auto-accept |
-| 3 | **Calibration and routing** | Can confidence be trusted to route? | ECE ≤ 0.10, samples ≥ 50, freshness ≤ 30 days; share routed to review | Per type×element pooling is not built; reports are per model reference |
+| 3 | **Calibration and routing** | Can confidence be trusted to route? | ECE ≤ 0.10, samples ≥ 50, freshness ≤ 30 days; V4.2 `confidence_signals`, `confidence_engine` (Platt/Beta/Isotonic + exact Clopper–Pearson), and `idp.score-artifact/1` (`SHADOW_ONLY`) | Production auto-accept remains gated on disjoint CERT sign-off |
 | 4 | **Economics** | What does an accepted page cost? | `fully_loaded_cost_per_accepted_page` over accepted pages only | Needs real reviewer rate, minutes, and overhead; no invented defaults |
 
 ## Reading rules
