@@ -23,6 +23,7 @@ The IDP **portfolio** strategy is Adoption / IP / Trust. This GitHub project imp
 | Reasoning allocation | [model-reasoning-allocation.md](model-reasoning-allocation.md) |
 | Routing complexity | [model-routing-complexity.md](model-routing-complexity.md) |
 | LC / discrepancy rules | [rule-catalog-and-discrepancy-engine.md](rule-catalog-and-discrepancy-engine.md) |
+| EPIC-3.3 cross-domain & cross-document index | [epic-3-3-cross-domain-index.md](epic-3-3-cross-domain-index.md) |
 | Google Drive source index | [drive-index.md](drive-index.md) |
 | Drive → GitHub derived map | [drive-derived.md](drive-derived.md) |
 | Standing contracts (report, domain pack, packet proof, forensic signal) | [standing-contracts.md](standing-contracts.md) |
