@@ -65,6 +65,10 @@ This page indexes all cross-domain / cross-document specifications, code modules
 
 ### 3.3 UI Screens, Deck, and Walkthrough
 
+**EPIC-3.3 engineer onboarding** · [Narrated engineering walkthrough (11:53)](https://drive.google.com/file/d/1eyBzocd17zDJ_KqwdUOnqNavyKybFvH-/view?usp=drivesdk) · [Engineer handoff ZIP](https://drive.google.com/file/d/1TcEMYG_aL_1_eYJHNBN_URZm3ynaWUIQ/view?usp=drivesdk)
+
+The walkthrough covers the shared engine architecture, the Trade Finance case and the build sequence. The ZIP includes the video, setup guide, captions, transcript and a runnable packet smoke test. Both files are in the IDP 2027 Strategy Drive folder.
+
 | Artifact | Type | Link |
 |---|---|---|
 | Designer & Runtime UI Deck (`EPIC_3_3_Designer_and_Runtime_UI_Deck.pptx`) | PPTX | [open](https://drive.google.com/file/d/1kSCmc2V_arFx9z7KxLt3ZWhlJO2OOl7v/view) |
