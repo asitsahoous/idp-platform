@@ -500,3 +500,20 @@ Video entries are links only.
 | IDP interview Jos/ Asit - 2026/10/27 09:29 PDT - Recording | Video (MP4, ~244 MB) | [open](https://drive.google.com/file/d/1YI1I9L3vFOwUXFsvL5Th3sjkz8adnaDV/view?usp=drivesdk) | 2026-10-27 | Recording of an interview |
 | IDP strategy brainstorming - 2026/10/26 09:01 PDT - Notes by Gemini | GDoc | [open](https://docs.google.com/document/d/11XP5XZ7dYKRElvmNN1axGBNskmW5HJjPEZVrumdmvNk/edit?usp=drivesdk) | 2026-10-26 | Auto-generated meeting notes |
 | Issac- IDP | GDoc | [open](https://docs.google.com/document/d/1kqC2zoTKuHbkHynhi3lJ6Ks6auft4h7JJdGbrCNeYVc/edit?usp=drivesdk) | 2026-10-23 | Short note (about 1 KB) |
+
+## 12 · Confidence Engine
+
+Folder: [12 · Confidence Engine](https://drive.google.com/drive/folders/1QE7vJinUp6nKQWFrsg5feE6rWUyMfsYt) · Repo guide: `docs/confidence-engine.md`
+
+| Name | Type | Link | Modified | Purpose |
+|---|---|---|---|---|
+| 00_START_HERE_V4.2_INTEGRATED.pdf | PDF | [open](https://drive.google.com/file/d/1aU0mc-6oVKUy5OOlDwim-y9YvHwdElEO/view?usp=drivesdk) | 2026-12-08 | V4.2 Confidence Engine overview and reading order |
+| 01_Product_Requirements_V4.2_INTEGRATED.pdf | PDF | [open](https://drive.google.com/file/d/1_YxlmdGuSGmX9xuvF_c7luNaZKvGqUXw/view?usp=drivesdk) | 2026-12-08 | Product requirements |
+| 02_Statistical_Methods_and_Architecture_V4.2_INTEGRATED.pdf | PDF | [open](https://drive.google.com/file/d/1duTSo-rH2OHRpqBanfSz5GytAZXOghJV/view?usp=drivesdk) | 2026-12-08 | Statistical methods, calibration, and Clopper–Pearson certification |
+| 03_Splitting_Engineering_V4.2_INTEGRATED.pdf | PDF | [open](https://drive.google.com/file/d/1zXml6s70sPZCo8e7Fmu2M1aoJRgqyVNf/view?usp=drivesdk) | 2026-12-08 | Page-stream splitting and P0-04A hard zero-gates |
+| 04_Classification_Engineering_V4.2_INTEGRATED.pdf | PDF | [open](https://drive.google.com/file/d/1kfoUBv8YjDEugWto74sQzsOeId_v3Wba/view?usp=drivesdk) | 2026-12-08 | Classification confidence signals |
+| 05_Extraction_Engineering_V4.2_INTEGRATED.pdf | PDF | [open](https://drive.google.com/file/d/1tkslXikpGKpTsh4ySYJY7PnHDMt6xaCa/view?usp=drivesdk) | 2026-12-08 | Extraction confidence signals and candidate binding |
+| 06_Project_Design_and_Runtime_V4.2_INTEGRATED.pdf | PDF | [open](https://drive.google.com/file/d/1-3dEe6QkxzxQ7lhXvoRwJtvNWdvSPKs7/view?usp=drivesdk) | 2026-12-08 | Design and runtime contract |
+| 07_Validation_and_Implementation_V4.2_INTEGRATED.pdf | PDF | [open](https://drive.google.com/file/d/1cIC7TiT0rU_TG7PDwZG2s0J85HbFD8se/view?usp=drivesdk) | 2026-12-08 | Validation and implementation plan |
+| 08_Experimental_Evidence_and_Results_V4.2_INTEGRATED.pdf | PDF | [open](https://drive.google.com/file/d/1xhnu2CwRy15vW1RknTCmlvv_44GQV6bU/view?usp=drivesdk) | 2026-12-08 | Experimental evidence and results |
+| 12_Implementation_Status_and_GitHub_Sync_V4.2 | GDoc | [open](https://docs.google.com/document/d/1ehR0DgF8OaBfnri_3yq68kZpuo09WHGI8OB-xi9m8aU/edit?usp=drivesdk) | 2026-12-08 | Implementation status, test results, and GitHub PR #53 sync |
